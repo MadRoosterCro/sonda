@@ -55,6 +55,8 @@ Run the app in development with `cargo run -p sonda-app`.
   after each module), as text for the terminal and as data for the window. The caller
   answers each step with whether to go on; a read told to stop ends before the next
   module with the `Stopped` error and sends nothing more to the car.
+- `power`: holds sleep off while a recording runs, on macOS with the system's own
+  `caffeinate`. Shared by the command line and the app.
 - `drive`: the recording loop with automatic reconnect. `files`: names and writes
   reports. Both are shared by the command line and the app.
 - `sim`: a simulated car used by `--sim` and by tests.
@@ -167,8 +169,9 @@ when the owner asked for the Tauri app the same day.
 - DoIP is not confirmed on a real car.
 - The programming date layout was not compared against ISTA.
 - No duplication checker is set up yet. It would be a new dev dependency.
-- The app records at a fixed 5 rows per second and does not keep the computer awake
-  while recording. The command line does both.
+- The app records at a fixed 5 rows per second; the command line lets it be set.
+- Only macOS is kept awake while recording. On other systems the user is told to turn
+  sleep off. A closed lid puts a laptop to sleep on every system.
 - The app was built and started on macOS only. Its window was checked in a browser
   with simulated data, not inside the app itself. Windows, Linux, iOS and Android
   builds were not tried. Mobile builds need the Tauri CLI, Xcode and Android Studio.

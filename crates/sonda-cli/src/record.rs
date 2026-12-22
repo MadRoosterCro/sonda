@@ -6,35 +6,25 @@ use std::sync::Arc;
 
 use sonda_core::drive::{self, Event, Plan};
 use sonda_core::i18n::tr;
+use sonda_core::power::Awake;
 use sonda_core::{Error, Result};
 
 use crate::context::Ctx;
 
-/// Keeps a Mac awake while recording. The lid must stay open.
-fn keep_awake() {
-    if !cfg!(target_os = "macos") {
-        println!(
-            "{}",
-            tr(
-                "Turn off sleep on this computer yourself while recording.",
-                "Sam isključi spavanje računala dok snimanje traje.",
-            )
-        );
-        return;
-    }
-    let pid = std::process::id().to_string();
-    let spawned = std::process::Command::new("caffeinate")
-        .args(["-dimsu", "-w", &pid])
-        .spawn();
-    if spawned.is_ok() {
-        println!(
-            "{}",
-            tr(
-                "The Mac stays awake while recording. THE LID MUST STAY OPEN.",
-                "Mac ostaje budan dok snimanje traje. POKLOPAC MORA OSTATI OTVOREN.",
-            )
-        );
-    }
+/// Says whether the computer will stay awake by itself. The lid must stay open.
+fn tell_awake(awake: &mut Awake) {
+    let text = if awake.is_on() {
+        tr(
+            "The Mac stays awake while recording. THE LID MUST STAY OPEN.",
+            "Mac ostaje budan dok snimanje traje. POKLOPAC MORA OSTATI OTVOREN.",
+        )
+    } else {
+        tr(
+            "Turn off sleep on this computer yourself while recording.",
+            "Sam isključi spavanje računala dok snimanje traje.",
+        )
+    };
+    println!("{text}");
 }
 
 fn show(value: Option<f64>) -> String {
@@ -85,7 +75,8 @@ pub fn run(ctx: &Ctx, hz: f64, duration: Option<f64>) -> Result<ExitCode> {
     let flag = stop.clone();
     ctrlc::set_handler(move || flag.store(true, Ordering::Relaxed))
         .map_err(|e| Error::Io(format!("cannot install the Ctrl+C handler: {e}")))?;
-    keep_awake();
+    let mut awake = Awake::start();
+    tell_awake(&mut awake);
     let plan = Plan::new(ctx.file_path("drive", "csv"), hz, duration);
     let Some(summary) = drive::run(&ctx.options, &plan, &stop, &mut print_event)? else {
         let nothing = tr(

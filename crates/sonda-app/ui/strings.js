@@ -75,7 +75,9 @@ const STRINGS = {
     },
     record: {
       title: "Record a drive",
-      text: "Records live engine data to a CSV file until you stop it. If the connection drops, it reconnects by itself. Keep the computer awake and the lid open.",
+      text: "Records live engine data to a CSV file until you stop it. If the connection drops, it reconnects by itself. Keep the lid open.",
+      awakeOn: "Sonda keeps this computer awake while it records. The lid must stay open.",
+      awakeOff: "Sonda cannot keep this computer awake. Turn off sleep yourself while it records.",
       start: "Start recording",
       stop: "Stop",
       idle: "Not recording.",
@@ -262,7 +264,9 @@ const STRINGS = {
     },
     record: {
       title: "Snimi vožnju",
-      text: "Snima podatke motora uživo u CSV datoteku dok ga ne zaustaviš. Ako veza pukne, sam se ponovno spaja. Računalo mora ostati budno, a poklopac otvoren.",
+      text: "Snima podatke motora uživo u CSV datoteku dok ga ne zaustaviš. Ako veza pukne, sam se ponovno spaja. Poklopac mora ostati otvoren.",
+      awakeOn: "Sonda drži računalo budnim dok snima. Poklopac mora ostati otvoren.",
+      awakeOff: "Sonda ne može držati ovo računalo budnim. Sam isključi spavanje dok snima.",
       start: "Pokreni snimanje",
       stop: "Zaustavi",
       idle: "Snimanje ne radi.",

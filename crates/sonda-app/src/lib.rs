@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use commands::Request;
 use serde_json::Value;
+use sonda_core::power::Awake;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const RECORD_EVENT: &str = "record";
@@ -27,6 +28,8 @@ struct Reading {
 struct Recording {
     stop: Arc<AtomicBool>,
     active: Arc<AtomicBool>,
+    /// Whether the computer is kept awake for the recording that is running.
+    awake: Arc<AtomicBool>,
 }
 
 /// Reports and recordings go to `Documents/Sonda`, or the app's own folder.
@@ -98,21 +101,27 @@ fn analyse_recording(app: AppHandle, request: Request, name: String) -> Result<V
     commands::analyse_recording(&request.lang, &out_dir(&app)?, &name)
 }
 
-/// Starts recording in the background. Progress arrives as `record` events.
+/// Starts recording in the background. Progress arrives as `record` events. The answer
+/// says whether the computer is kept awake for as long as the recording runs.
 #[tauri::command]
 fn start_recording(
     app: AppHandle,
     state: State<Recording>,
     request: Request,
     hz: f64,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let out = out_dir(&app)?;
     if state.active.swap(true, Ordering::SeqCst) {
         return Err("a recording is already running".into());
     }
     state.stop.store(false, Ordering::SeqCst);
     let (stop, active) = (state.stop.clone(), state.active.clone());
+    let mut awake = Awake::start();
+    let kept_awake = awake.is_on();
+    state.awake.store(kept_awake, Ordering::SeqCst);
     std::thread::spawn(move || {
+        // lives as long as the recording does
+        let _awake = awake;
         let mut emit = |event: Value| {
             let _ = app.emit(RECORD_EVENT, event);
         };
@@ -120,7 +129,7 @@ fn start_recording(
         active.store(false, Ordering::SeqCst);
         let _ = app.emit(RECORD_EVENT, last);
     });
-    Ok(())
+    Ok(kept_awake)
 }
 
 #[tauri::command]
@@ -128,9 +137,12 @@ fn stop_recording(state: State<Recording>) {
     state.stop.store(true, Ordering::SeqCst);
 }
 
+/// Whether a recording runs, and whether the computer is kept awake for it.
 #[tauri::command]
-fn is_recording(state: State<Recording>) -> bool {
-    state.active.load(Ordering::SeqCst)
+fn is_recording(state: State<Recording>) -> Value {
+    let active = state.active.load(Ordering::SeqCst);
+    let awake = active && state.awake.load(Ordering::SeqCst);
+    serde_json::json!({ "active": active, "awake": awake })
 }
 
 // The window's own colour before the page draws, so a dark system shows no white

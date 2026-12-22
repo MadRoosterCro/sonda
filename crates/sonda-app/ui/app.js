@@ -50,7 +50,7 @@ const tabLinks = {};
 function newRecording() {
   return {
     active: false, stopping: false, offline: false, last: null, message: null, link: null,
-    path: null, at: null,
+    path: null, at: null, awake: null,
     columns: [], rows: 0, rate: null, rpm: null, speedKmh: null, coolantC: null,
   };
 }
@@ -615,7 +615,9 @@ async function startRecording() {
   state.rec = { ...newRecording(), active: true };
   drawRecording();
   try {
-    await invoke("start_recording", { request: request(), hz: RECORD_HZ });
+    const awake = await invoke("start_recording", { request: request(), hz: RECORD_HZ });
+    state.rec.awake = awake === true;
+    drawRecording();
   } catch (error) {
     onRecordEvent({ kind: "failed", message: String(error) });
   }
@@ -651,8 +653,9 @@ function listenForRecording() {
   events.listen("record", (message) => onRecordEvent(message.payload));
   events.listen("progress", (message) => onProgress(message.payload));
   events.listen("open-settings", () => selectView("prefs"));
-  invoke("is_recording", {}).then((active) => {
-    state.rec.active = active === true;
+  invoke("is_recording", {}).then((running) => {
+    state.rec.active = Boolean(running) && running.active === true;
+    if (state.rec.active) state.rec.awake = running.awake === true;
     drawRecording();
   });
 }

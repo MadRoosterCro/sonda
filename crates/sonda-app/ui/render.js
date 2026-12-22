@@ -419,7 +419,10 @@ function renderRecord(t, rec, common, hz) {
   const head = panelHead(recordMessage(t, rec), recordStatus(t, rec, hz));
   const number = (value) => formatNumber(value, common.locale);
   const progress = el("p", "caption muted", t.progress(number(rec.rows), number(rec.rate)));
-  const nodes = [panel(head, progress, rec.path ? code(rec.path, true) : null)];
+  const awake = rec.active && rec.awake !== null
+    ? el("p", "note", rec.awake ? t.awakeOn : t.awakeOff)
+    : null;
+  const nodes = [panel(head, progress, rec.path ? code(rec.path, true) : null, awake)];
   if (rec.active) {
     const readouts = el("div", "readouts");
     readouts.append(
