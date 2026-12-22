@@ -466,7 +466,8 @@ async function run(view, action) {
   finishRun(view, action, generation, data, error);
   drawTabs();
   drawActions();
-  if (state.view === view) showView(view);
+  // the live chart waited for this read to end, whichever screen started it
+  if (state.view === view || state.view === "pids") showView(state.view);
 }
 
 function buildActions(box, view) {
@@ -830,6 +831,8 @@ function onRecordEvent(event) {
   }
   if (event.kind === "no_connection") rec.offline = true;
   drawRecording();
+  // the live chart, if open, stood aside for the recording
+  if (!rec.active && state.view === "pids") showView("pids");
 }
 
 function listenForRecording() {
