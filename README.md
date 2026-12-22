@@ -2,23 +2,77 @@
 
 Read-only diagnostics for BMW F/G-series cars over an ENET cable.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/faults-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/faults-light.png">
+  <img src="docs/screenshots/faults-light.png" width="800" alt="The Faults view of Sonda: six modules answered, three faults listed with code, module and status, read from the simulated car">
+</picture>
+
 Sonda reads fault memory, software versions, programming dates and live engine data.
-It cannot clear faults, code, or program anything. It runs entirely on your computer:
-no account, no server, no telemetry, and no network traffic except to the car.
+It records a drive and charts what the engine was asked for against what it delivered.
+
+- **Read only.** It cannot clear faults, code, or program anything. Every request
+  passes one allowlist before it is sent.
+- **Local only.** It runs entirely on your computer: no account, no server, no
+  telemetry, and no network traffic except to the car.
+- **Try it without a car.** A simulated car with made-up data is built in. Every
+  picture on this page shows it.
+- **Window and command line.** Both do the same reads and write the same files.
+- **English and Croatian.**
 
 Status: early. Confirmed on one car, a 2019 G20 320d, over HSFZ. DoIP is implemented
-from the public protocol description and has not been confirmed on a real car.
+from the public protocol description and has not been confirmed on a real car. The
+window was built and run on macOS only. The command line has no system-specific parts
+but was not run on Windows or Linux.
 
-## Build
+## What you need
+
+- A BMW F- or G-series car and an ENET cable (OBD to Ethernet), for a real read.
+- [Rust](https://www.rust-lang.org/tools/install), to build it. There are no ready
+  downloads yet.
+
+## Get it
+
+    git clone https://github.com/MadRoosterCro/sonda.git
+    cd sonda
+    cargo run -p sonda-app
+
+The first build takes a few minutes. In the window, open Settings, turn on
+"Simulated car" and press "Check connection" to look around without a car.
+
+For the command line:
 
     cargo build --release
+    target/release/sonda --sim faults
 
-The program is `target/release/sonda`.
-
-## Use
+## With a real car
 
 Connect the ENET cable, switch the ignition on and start the engine. On G-series cars
-the engine, gearbox and stability modules only answer with the engine running.
+the engine, gearbox and stability modules only answer with the engine running. Then
+check the connection first; the reads are offered once the car has answered.
+
+## The window
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/analysis-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/analysis-light.png">
+  <img src="docs/screenshots/analysis-light.png" width="800" alt="The Analysis view: boost pressure commanded against actual over 60 seconds, with two stretches marked as deviating by 61 percent">
+</picture>
+
+*Analysis: a recording charted as commanded against actual. A marked stretch is a
+place to look, not a diagnosis.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/record-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/record-light.png">
+  <img src="docs/screenshots/record-light.png" width="800" alt="The Recording view while recording at 5 rows per second: engine speed, road speed and coolant temperature as large readouts">
+</picture>
+
+*Recording: live values while the drive is written to a CSV file.*
+
+Reports and recordings are saved to `Documents/Sonda`.
+
+## The command line
 
     sonda check              find the car, connect, show the VIN
     sonda faults             read the fault memory of all modules
@@ -34,19 +88,6 @@ Options that work with every command:
     --out DIR      where reports and recordings are saved (default: sonda-data)
     --hide-vin     hide the serial part of the VIN on screen and in saved files
     --ip ADDRESS   address of the car, if discovery fails
-
-Try it without a car:
-
-    sonda --sim faults
-
-## App
-
-There is also a window version, built with Tauri. It is early: it checks the
-connection, reads faults, software versions and live values, records a drive, and
-charts a recording: what the engine was asked for against what it delivered.
-Reports and recordings are saved to `Documents/Sonda`.
-
-    cargo run -p sonda-app
 
 ## What "read-only" means
 
@@ -66,13 +107,15 @@ reaches the network. See `crates/sonda-core/src/safety.rs`.
 
 ## Privacy
 
-Reports and recordings contain your VIN unless you use `--hide-vin`. They stay in the
-output folder on your computer. Nothing is uploaded.
+Reports and recordings contain your VIN unless you use `--hide-vin`, or "Hide the VIN" in
+the window's settings. They stay in the output folder on your computer. Nothing is
+uploaded. Hide the VIN before you share a file or a screenshot.
 
-## Project documents
+## Development
 
-- `docs/PROJECT.md`: facts about the project (stack, commands, architecture).
-- `docs/PROCESS.md`: how work on the project is done.
+The checks a change must pass, the architecture and the known gaps are in
+`docs/PROJECT.md`. How work on the project is done is in `docs/PROCESS.md`. Found a
+problem or read a car Sonda has not seen? Open an issue, without your VIN in it.
 
 ## License
 

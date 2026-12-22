@@ -117,6 +117,10 @@ App:
 - The app saves reports and recordings to `Documents/Sonda`. Recording runs on its
   own thread and reports to the window through `record` events.
 
+The pictures in `README.md` are in `docs/screenshots`, one light and one dark per
+view, 2240 pixels wide and shown at 800. They show the simulated car only. Retake them
+when a pictured view changes.
+
 ## Invariants
 
 - Nothing that changes the car is ever sent: no clearing, coding, programming,
