@@ -36,7 +36,7 @@ const FORMATS = new Map();
 
 // Numbers follow the chosen language, with at most one decimal.
 function formatNumber(value, locale) {
-  if (typeof value !== "number" || !Number.isFinite(value)) return DASH;
+  if (!Number.isFinite(value)) return DASH;
   if (!FORMATS.has(locale)) {
     FORMATS.set(locale, new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }));
   }

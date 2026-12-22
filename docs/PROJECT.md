@@ -26,14 +26,14 @@ Run from the repository root. A change is done when all of these pass, in this o
     cargo check --workspace --all-targets
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
-    node --check crates/sonda-app/ui/app.js
-    node --check crates/sonda-app/ui/render.js
-    node --check crates/sonda-app/ui/strings.js
+    find crates/sonda-app/ui -maxdepth 1 -name '*.js' -exec node --check {} \;
+    node --test "crates/sonda-app/ui-tests/*.test.mjs"
     cargo fmt --check
 
 Run the app in development with `cargo run -p sonda-app`.
 
-`cargo fmt` runs last. If it rewrites files, repeat the three checks before it.
+`cargo fmt` runs last. If it rewrites files, repeat the checks before it. The two
+`node` lines need Node 22 or newer on the developer's machine; the app itself does not.
 
 ## Architecture
 
@@ -75,8 +75,10 @@ App:
   VIN is the same for every car of one model, so nothing is marked when the VIN is
   hidden in this report or in the newest one that could be the same car. Faults of a
   module the earlier read could not read are not marked either.
-- `sonda-app/ui`: `strings.js` (interface text), `render.js` (JSON to DOM), `app.js`
-  (settings, tabs, calls). Text is always inserted as text, never as HTML.
+- `sonda-app/ui`: `strings.js` (interface text), `settings.js` (what a setting may
+  be), `render.js` (JSON to DOM), `app.js` (navigation, calls). Their tests are in
+  `sonda-app/ui-tests` and run with Node's own test runner, with no package to
+  install. Text is always inserted as text, never as HTML.
 - The content security policy allows only the app's own files and the bridge to Rust.
   Object prototypes are frozen (`freezePrototype`). Settings read from storage are
   untrusted: only known keys of the right type are kept.
@@ -175,7 +177,9 @@ when the owner asked for the Tauri app the same day.
 - The app was built and started on macOS only. Its window was checked in a browser
   with simulated data, not inside the app itself. Windows, Linux, iOS and Android
   builds were not tried. Mobile builds need the Tauri CLI, Xcode and Android Studio.
-- The window's scripts have no automated test in the repository.
+- The window's scripts are tested only where they touch no page: settings, number
+  format, the texts of both languages and the chart's deviation data. What is drawn
+  and how the views change is checked by hand.
 - The adapter step lists every interface with a 169.254.x.x address. It cannot tell
   whether the cable is plugged in: the adapter library reports no link state, and a
   system may keep such an address on an unplugged adapter.
