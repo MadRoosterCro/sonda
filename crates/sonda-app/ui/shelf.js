@@ -11,6 +11,7 @@ const SHELF_ICONS = {
   close: [["path", { d: "M6 6l12 12M18 6L6 18" }]],
   warning: [["path", { d: "M12 4 2.5 20h19zM12 10v4M12 17h.01" }]],
   search: [["circle", { cx: 11, cy: 11, r: 6 }], ["path", { d: "M20 20l-4-4" }]],
+  print: [["path", { d: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z" }]],
   expand: [["path", { d: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" }]],
   collapse: [["path", { d: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" }]],
 };

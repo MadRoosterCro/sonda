@@ -158,6 +158,13 @@ fn read_pids(app: AppHandle, unsaved: State<Unsaved>, request: Request) -> Resul
     Ok(keep_unsaved(&unsaved, "pids", reply))
 }
 
+/// Opens the system's print dialog for the window. The page lays itself out for paper,
+/// and the dialog is also what saves a PDF.
+#[tauri::command]
+fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.print().map_err(|e| e.to_string())
+}
+
 /// Shows a file Sonda saved, by its name, in the system's file manager. The program
 /// is fixed and the file is one in Sonda's own folder.
 #[tauri::command(async)]
@@ -409,6 +416,7 @@ pub fn run() {
             read_pids,
             save_again,
             show_saved,
+            print_page,
             adapters,
             list_recordings,
             remove_recordings,

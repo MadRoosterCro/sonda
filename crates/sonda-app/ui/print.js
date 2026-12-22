@@ -1,0 +1,306 @@
+// The page that is printed: what was read, laid out for paper as the design system's
+// `sd-print` sets out. Always light, and state is said by shape and word, never by
+// colour alone. The first part has no DOM in it, so it can be tested alone.
+
+// Charts of the most marked deviations on the page, at most.
+const PRINT_CHARTS = 3;
+// The drawing of a printed chart, in the units of its viewBox: the whole of it, and
+// the room kept around the lines for the figures and the names of the lines.
+const PRINT_CHART = { width: 640, height: 170, left: 46, right: 96, top: 12, bottom: 22 };
+// Lines across a printed chart, the lowest and the highest value among them.
+const PRINT_GRID_LINES = 3;
+// The pattern a deviation is filled with on paper; `sd-print` refers to it by name.
+const HATCH = { id: "sd-hatch", size: 6, width: 1.2, turn: 45 };
+const PRINT_CLASS = "print-sheet";
+const DOT = " \u00b7 ";
+
+// The deviation of a trace that is furthest from what was asked.
+function worstGap(trace) {
+  return trace.gaps.reduce((worst, gap) => {
+    return !worst || Math.abs(gap.percent) > Math.abs(worst.percent) ? gap : worst;
+  }, null);
+}
+
+// The traces that are charted on paper: those with a deviation, the largest first.
+function printedTraces(traces, limit) {
+  const size = (trace) => Math.abs(worstGap(trace).percent);
+  const marked = traces.filter((trace) => trace.gaps.length);
+  return marked.sort((a, b) => size(b) - size(a)).slice(0, limit);
+}
+
+// Which parts the page has: only what was read is printed.
+function printParts(results) {
+  const { faults, versions, analysis } = results;
+  return {
+    faults: Boolean(faults && faults.report),
+    versions: Boolean(versions && versions.report),
+    analysis: Boolean(analysis && Array.isArray(analysis.traces)),
+  };
+}
+
+// The points of one line as SVG path data. A missing value breaks the line.
+function pathData(xs, ys) {
+  let [data, pen] = ["", "M"];
+  xs.forEach((x, index) => {
+    if (ys[index] === null) {
+      pen = "M";
+      return;
+    }
+    data += `${pen}${x.toFixed(1)} ${ys[index].toFixed(1)} `;
+    pen = "L";
+  });
+  return data.trim();
+}
+
+// Places the values of a trace in the drawing: time across, value up.
+function printScale(trace) {
+  const box = PRINT_CHART;
+  const values = [...trace.actual, ...(trace.setpoint || [])].filter((value) => value !== null);
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const [from, to] = [trace.t[0], trace.t[trace.t.length - 1]];
+  const [wide, tall] = [box.width - box.left - box.right, box.height - box.top - box.bottom];
+  const share = (value, start, end) => (end === start ? 0 : (value - start) / (end - start));
+  return {
+    low, high, from, to,
+    x: (time) => box.left + share(time, from, to) * wide,
+    y: (value) => box.height - box.bottom - share(value, low, high) * tall,
+  };
+}
+
+// The time a part was read, as the newest of the times the reads were saved at.
+function readTime(results) {
+  const times = [results.faults, results.versions]
+    .map((reply) => (reply && reply.savedAt ? new Date(reply.savedAt).getTime() : NaN))
+    .filter((time) => !Number.isNaN(time));
+  return times.length ? new Date(Math.max(...times)) : null;
+}
+
+// ---- drawing ----
+
+function printSection(title, ...parts) {
+  const section = el("section");
+  section.append(el("h2", "", title), ...parts.filter(Boolean));
+  return section;
+}
+
+// A table for paper. A cell is text or a node; `mono` lists the columns of codes.
+function printTable(headers, rows, mono) {
+  const table = el("table");
+  const head = el("tr");
+  head.append(...headers.map((text) => el("th", "", text)));
+  const top = el("thead");
+  top.append(head);
+  const body = el("tbody");
+  for (const cells of rows) {
+    const row = el("tr");
+    cells.forEach((cell, index) => {
+      const node = el("td", mono.includes(index) ? "c" : "");
+      node.append(cell);
+      row.append(node);
+    });
+    body.append(row);
+  }
+  table.append(top, body);
+  return table;
+}
+
+function hatchDefs() {
+  const holder = svg("svg", { width: 0, height: 0, class: "print-defs", "aria-hidden": "true" });
+  const pattern = svg("pattern", {
+    id: HATCH.id, width: HATCH.size, height: HATCH.size, patternUnits: "userSpaceOnUse",
+    patternTransform: `rotate(${HATCH.turn})`,
+  });
+  pattern.append(svg("line", {
+    x1: 0, y1: 0, x2: 0, y2: HATCH.size, stroke: "currentColor", "stroke-width": HATCH.width,
+  }));
+  const defs = svg("defs");
+  defs.append(pattern);
+  holder.append(defs);
+  return holder;
+}
+
+function printHead(t, results, about) {
+  const head = el("header", "sd-print__head");
+  const brand = el("div", "print-brand");
+  const mark = document.querySelector(".sd-nav__brand .mark");
+  if (mark) brand.append(mark.cloneNode(true));
+  brand.append(el("span", "", "Sonda"));
+  const when = readTime(results) || new Date();
+  const day = dateText(when, t.locale, { day: "numeric", month: "numeric", year: "numeric" });
+  const stamp = `${day} ${t.shelf.at} ${timeText(when, t.locale, false)}`;
+  const side = el("div", "print-title");
+  const app = about.version ? `Sonda ${about.version}` : null;
+  side.append(el("h1", "", t.print.title), el("div", "", [stamp, app].filter(Boolean).join(DOT)));
+  head.append(brand, side);
+  return head;
+}
+
+// What is known of the car. A field that was not read is left out, not printed empty.
+function printVehicle(t, conn, faults) {
+  const report = faults ? faults.report : null;
+  const online = report ? report.modules.filter((module) => !module.note).length : null;
+  const fields = [
+    // the car the printed faults were read from, before the car that is connected now
+    [t.print.vin, report ? report.vin : conn.vin],
+    [t.print.protocol, report ? report.link : conn.link],
+    [t.print.modules, online === null ? null : formatNumber(online, t.locale)],
+  ];
+  const list = el("dl");
+  for (const [name, value] of fields.filter((field) => field[1])) {
+    const item = el("div");
+    item.append(el("dt", "", name), el("dd", "", value));
+    list.append(item);
+  }
+  return list.children.length ? printSection(t.print.vehicle, list) : null;
+}
+
+function printFaultRow(t, module, fault) {
+  const { short } = moduleParts(module.name);
+  const address = "0x" + module.address.toString(16).toUpperCase().padStart(2, "0");
+  const stored = storedText(t.faults, fault, t.locale);
+  const said = [t.faults.unknown, fault.status_text.join("; "), stored].filter(Boolean);
+  const state = status(KIND_STATUS[fault.kind] || "", t.faults.kinds[fault.kind] || fault.kind);
+  return [fault.code, el("span", "print-keep", `${short} ${address}`), said.join(". "), state];
+}
+
+// Every fault that was read, whatever filter the screen has.
+function printFaults(t, reply) {
+  const modules = reply.report.modules;
+  const sorted = faultGroups(modules, FAULT_FILTERS[0]);
+  const counts = kindCounts(modules.flatMap((module) => module.faults));
+  const clean = sorted.clean.length;
+  const title = [
+    t.print.faults,
+    kindTexts(t.faults, counts, t.locale).join(", "),
+    clean ? counted(t.faults.cleanWords, clean, t.locale) : null,
+  ].filter(Boolean).join(" \u00b7 ");
+  const rows = sorted.groups.flatMap((group) => {
+    return group.faults.map((fault) => printFaultRow(t, group.module, fault));
+  });
+  const p = t.print;
+  const silent = sorted.silent.map((module) => module.name).join(", ");
+  return printSection(
+    title,
+    reply.engineSilent ? el("div", "", `${t.incomplete}. ${t.engineSilent}`) : null,
+    rows.length ? printTable([p.code, p.module, p.description, p.state], rows, [0]) : null,
+    silent ? el("div", "", `${t.faults.silent}: ${silent}`) : null,
+  );
+}
+
+function printVersions(t, reply) {
+  const v = t.versions;
+  // one code on a line, so a long list cannot push the table off the page
+  const list = (items) => {
+    const cell = el("div");
+    cell.append(...(items && items.length ? items : [DASH]).map((item) => el("div", "", item)));
+    return cell;
+  };
+  const rows = reply.report.modules.map((module) => {
+    if (module.note) return [module.name, module.note, DASH, DASH];
+    const date = programmedText(v, module, t.locale);
+    const when = module.layout_confirmed ? date : `${date}. ${v.unreliable}`;
+    return [module.name, when, list(module.calid), list(module.cvn)];
+  });
+  const verdict = reply.verdict;
+  return printSection(
+    t.print.software,
+    reply.engineSilent ? el("div", "", `${t.incomplete}. ${t.engineSilent}`) : null,
+    printTable([t.print.module, v.programmed, t.print.calid, t.print.cvn], rows, [2, 3]),
+    el("div", "", v.verdict[verdict.kind](verdictDates(verdict, t.locale))),
+  );
+}
+
+function printChartLines(t, trace, scale) {
+  const xs = trace.t.map(scale.x);
+  const line = (values, name) => {
+    const ys = values.map((value) => (value === null ? null : scale.y(value)));
+    return svg("path", { class: name, d: pathData(xs, ys) });
+  };
+  const end = (values) => {
+    const value = values ? lastValue(values) : null;
+    return value === null ? null : scale.y(value);
+  };
+  const [actual, commanded] = labelPlaces(end(trace.actual), end(trace.setpoint), LABEL_GAP);
+  const x = PRINT_CHART.width - PRINT_CHART.right + 8;
+  const name = (y, text, kind) => svg("text", { class: kind, x, y: y + 4 }, text);
+  return [
+    trace.setpoint ? line(trace.setpoint, "setpoint") : null,
+    line(trace.actual, "actual"),
+    commanded === null ? null : name(commanded, t.setpoint, "lbl lbl--ref"),
+    actual === null ? null : name(actual, t.actual, "lbl"),
+  ].filter(Boolean);
+}
+
+// One trace drawn for paper: a deviation is a hatched band, never a colour.
+function printChart(t, trace, locale) {
+  const box = PRINT_CHART;
+  const scale = printScale(trace);
+  const chart = svg("svg", { viewBox: `0 0 ${box.width} ${box.height}`, role: "img" });
+  chart.setAttribute("aria-label", t.chartLabel(trace.label, trace.gaps.length));
+  const [right, floor] = [box.width - box.right, box.height - box.bottom];
+  const figure = (x, y, anchor, text) => {
+    return svg("text", { class: "axis", x, y, "text-anchor": anchor }, text);
+  };
+  for (let step = 0; step < PRINT_GRID_LINES; step += 1) {
+    const value = scale.low + ((scale.high - scale.low) * step) / (PRINT_GRID_LINES - 1);
+    const y = scale.y(value);
+    chart.append(
+      svg("line", { class: "grid", x1: box.left, x2: right, y1: y, y2: y }),
+      figure(box.left - 6, y + 4, "end", formatNumber(value, locale)),
+    );
+  }
+  for (const gap of trace.gaps) {
+    const [from, to] = [scale.x(gap.from), scale.x(gap.to)];
+    const band = { class: "gap", x: from, y: box.top, width: to - from, height: floor - box.top };
+    chart.append(svg("rect", band));
+  }
+  const seconds = (value) => `${formatNumber(Math.round(value), locale)} s`;
+  chart.append(
+    ...printChartLines(t, trace, scale),
+    figure(box.left, box.height - 4, "start", seconds(scale.from)),
+    figure(right, box.height - 4, "end", seconds(scale.to)),
+  );
+  return chart;
+}
+
+function printAnalysis(t, data) {
+  const a = t.analysis;
+  const flagged = data.traces.filter((trace) => trace.gaps.length).length;
+  const seconds = formatNumber(Math.round(data.duration_s), t.locale);
+  const said = el("div");
+  const read = a.summary(formatNumber(data.rows, t.locale), seconds);
+  said.append(el("b", "", verdict(a, data.traces, flagged)), ` ${read}`);
+  const figures = printedTraces(data.traces, PRINT_CHARTS).map((trace) => {
+    const figure = el("figure", "sd-trace");
+    const head = el("div", "sd-trace__head");
+    const worst = percentText(worstGap(trace).percent, t.locale);
+    const title = `${trace.label} \u00b7 ${trace.unit} \u00b7 ${t.print.deviation(worst)}`;
+    head.append(el("span", "sd-trace__title", title));
+    figure.append(head, printChart(a, trace, t.locale));
+    return figure;
+  });
+  const when = titleText(t.shelf, startOf(data.name), t.locale);
+  return printSection(`${t.print.analysis} \u00b7 ${when}`, said, ...figures);
+}
+
+// The whole page. `results` is what the screens read. `about` holds what is known of
+// the connection, the app's own version when it is known, and whether the car that
+// was read is the simulated one.
+function printSheet(t, results, about) {
+  const parts = printParts(results);
+  const sheet = el("div", `sd-print ${PRINT_CLASS}`);
+  sheet.dataset.theme = "light";
+  const foot = el("footer", "sd-print__foot");
+  foot.append(el("span", "", t.print.readOnly));
+  sheet.append(...[
+    hatchDefs(),
+    printHead(t, results, about),
+    about.sim ? el("div", "", t.simNote) : null,
+    printVehicle(t, about.conn, parts.faults ? results.faults : null),
+    parts.faults ? printFaults(t, results.faults) : null,
+    parts.versions ? printVersions(t, results.versions) : null,
+    parts.analysis ? printAnalysis(t, results.analysis) : null,
+    foot,
+  ].filter(Boolean));
+  return sheet;
+}

@@ -64,12 +64,17 @@ function wordOf(forms) {
   return (rule) => forms[rule] || forms.other;
 }
 
-// "2 active · 1 stored": the kinds a module has, each with its count.
-function countsText(t, counts, locale) {
+// The kinds a list has, each with its count: "2 active", "1 stored".
+function kindTexts(t, counts, locale) {
   const parts = KIND_ORDER.map((kind, index) => {
     return counts[index] ? counted(wordOf(t.kindWords[kind]), counts[index], locale) : null;
   });
-  return parts.filter(Boolean).join(" \u00b7 ");
+  return parts.filter(Boolean);
+}
+
+// "2 active · 1 stored": the kinds a module has.
+function countsText(t, counts, locale) {
+  return kindTexts(t, counts, locale).join(" \u00b7 ");
 }
 
 function faultFilterOf(value) {

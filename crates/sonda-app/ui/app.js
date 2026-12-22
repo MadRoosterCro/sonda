@@ -35,6 +35,8 @@ const state = {
   generation: 0,
   // The last data each view read, so leaving a view does not lose a slow read.
   results: {},
+  // The app's own version, for the printed page. Outside the app there is none.
+  version: null,
   // The names of the recordings, newest first, and all the core says about them.
   recordings: [],
   library: cleanLibrary(null),
@@ -345,6 +347,7 @@ function showView(view) {
     },
     redraw: () => showView(view),
     retry: () => saveAgain(view),
+    print: PRINTED_VIEWS.includes(view) ? printReport : null,
   };
   showResult(RENDERERS[view](t[view], data, t, actions));
 }
@@ -848,8 +851,39 @@ function onKey(event) {
   if (event.key === ",") selectView("prefs");
   else if (index >= 0 && !tabDisabled(VIEWS[index])) selectView(VIEWS[index]);
   else if (event.key.toLowerCase() === "r") checkNow();
+  else if (event.key.toLowerCase() === "p") printReport();
   else if (index < 0) return;
   event.preventDefault();
+}
+
+// The screens whose result is on the printed page.
+const PRINTED_VIEWS = ["faults", "versions"];
+
+// Whether what would be printed was read from the simulated car.
+function printedSim() {
+  const analysis = state.results.analysis;
+  const open = analysis ? recordingNamed(analysis.name) : null;
+  return state.settings.sim || Boolean(open && open.sim);
+}
+
+// Lays out what was read for paper and opens the system's print dialog, which also
+// saves a PDF. With nothing read there is nothing to print.
+function printReport() {
+  const parts = printParts(state.results);
+  if (!Object.values(parts).some(Boolean)) return setStatus(strings().nothingToPrint, false);
+  // an open menu would lie over the page
+  setMenu(false);
+  for (const old of document.querySelectorAll(`.${PRINT_CLASS}`)) old.remove();
+  const about = { conn: state.conn, version: state.version, sim: printedSim() };
+  document.body.append(printSheet(strings(), state.results, about));
+  const bridge = window.__TAURI__ && window.__TAURI__.core;
+  if (!bridge) return window.print();
+  invoke("print_page").catch((error) => setStatus(String(error), true));
+}
+
+async function readVersion() {
+  const app = window.__TAURI__ && window.__TAURI__.app;
+  state.version = app ? await app.getVersion().catch(() => null) : null;
 }
 
 function checkNow() {
@@ -864,6 +898,7 @@ function bindWindow() {
   window.addEventListener("focus", () => root.classList.remove("is-inactive"));
   document.addEventListener("keydown", onKey);
   bindMenu();
+  readVersion();
   byId("progress-stop").addEventListener("click", stopRead);
 }
 

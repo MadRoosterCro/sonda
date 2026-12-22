@@ -67,8 +67,11 @@ function dayText(iso, locale) {
   const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
   if (!parts) return iso;
   const [year, month, day] = parts.slice(1).map(Number);
+  const date = new Date(year, month - 1, day);
+  // a day that does not exist would roll over into another one: it is shown as it came
+  if (date.getMonth() !== month - 1 || date.getDate() !== day) return iso;
   const shape = { day: "numeric", month: "numeric", year: "numeric" };
-  return new Intl.DateTimeFormat(locale, shape).format(new Date(year, month - 1, day));
+  return new Intl.DateTimeFormat(locale, shape).format(date);
 }
 
 function button(kind, label, run) {
@@ -168,6 +171,13 @@ function savedRow(common, reply, actions) {
   show.append(el("span", "", common.showInFolder));
   const acts = el("span", "sd-saved__actions");
   acts.append(show);
+  // only a screen whose result is on the printed page offers to print
+  if (actions.print) {
+    const print = smallButton("ghost", "", actions.print, "print");
+    print.setAttribute("aria-label", common.printLabel);
+    print.append(el("span", "", common.printLabel));
+    acts.append(print);
+  }
   row.append(shelfIcon("done"), when, file, acts);
   return row;
 }

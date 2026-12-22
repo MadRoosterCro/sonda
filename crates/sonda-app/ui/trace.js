@@ -14,6 +14,8 @@ const LONG_STEP_S = 1;
 const END_MARK_RADIUS = 3.5;
 const SYNC_KEY = "sonda-traces";
 const LABEL_ROOM = 76;
+// The least room between the names of two lines that end close together.
+const LABEL_GAP = 14;
 // Charts on screen, so they can be redrawn in the other theme and let go afterwards.
 let liveCharts = [];
 
@@ -65,6 +67,17 @@ function lastValue(values) {
   return null;
 }
 
+// Where the names of the two lines stand: at the ends of the lines, moved apart when
+// the ends are closer than `room`. `null` for a line that is not there.
+function labelPlaces(actual, commanded, room) {
+  if (actual === null || commanded === null || Math.abs(actual - commanded) >= room) {
+    return [actual, commanded];
+  }
+  const middle = (actual + commanded) / 2;
+  const up = actual <= commanded ? -1 : 1;
+  return [middle + (up * room) / 2, middle - (up * room) / 2];
+}
+
 // Where the actual line ends, across the chart.
 function lastX(plot, trace) {
   let index = trace.actual.length - 1;
@@ -81,13 +94,8 @@ function drawLabels(plot, t, trace, colors) {
     const value = values ? lastValue(values) : null;
     return value === null ? null : plot.valToPos(value, "y", true);
   };
-  let [actual, commanded] = [at(trace.actual), at(trace.setpoint)];
-  const room = 14 * ratio;
-  if (actual !== null && commanded !== null && Math.abs(actual - commanded) < room) {
-    const middle = (actual + commanded) / 2;
-    const up = actual <= commanded ? -1 : 1;
-    [actual, commanded] = [middle + (up * room) / 2, middle - (up * room) / 2];
-  }
+  const room = LABEL_GAP * ratio;
+  const [actual, commanded] = labelPlaces(at(trace.actual), at(trace.setpoint), room);
   ctx.save();
   // the mark of the first series, a circle, where the actual line ends
   const end = at(trace.actual);

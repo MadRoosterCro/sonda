@@ -24,6 +24,32 @@ h3 { font: 600 18px/24px var(--font-sans); text-wrap: balance; }
 p { text-wrap: pretty; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+/* The printed page is built when printing is asked for and is seen only on paper. */
+.print-sheet { display: none; }
+.print-defs { position: absolute; }
+.print-brand {
+  display: flex; align-items: center; gap: var(--space-2);
+  font: 600 20px/26px var(--font-sans);
+}
+/* one colour: the logo has no orange on paper */
+.print-brand .mark-set, .print-brand .mark-actual { stroke: var(--ink); }
+.print-brand .mark-tip { fill: var(--ink); }
+.print-title { text-align: right; }
+.print-keep { white-space: nowrap; }
+.print-sheet figure { margin: var(--space-2) 0 0; break-inside: avoid; }
+@media print {
+  /* the design's page has its edge as padding; on a report of several pages the top
+     and bottom edge have to be the paper's own, so they repeat on every page */
+  @page { size: A4; margin: 14mm 0; }
+  /* paper is light whatever theme the window has: without this a dark theme would
+     print its own dark ground around the page */
+  html, html[data-theme] { color-scheme: light; }
+  html, body.sd-root { height: auto; background: none; }
+  body { display: block; overflow: visible; }
+  body > :not(.print-sheet) { display: none !important; }
+  .print-sheet { display: flex; width: auto; min-height: 0; padding-top: 0; padding-bottom: 0; }
+}
+
 /* The top bar stands in for the navigation in a narrow window. */
 .sd-topbar { display: none; }
 

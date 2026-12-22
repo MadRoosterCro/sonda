@@ -3,7 +3,9 @@ import { test } from "node:test";
 
 import { loadUi } from "./load.mjs";
 
-const FILES = ["strings.js", "settings.js", "render.js", "trace.js", "library.js", "faults.js"];
+const FILES = [
+  "strings.js", "settings.js", "render.js", "trace.js", "library.js", "faults.js", "print.js",
+];
 const ui = loadUi(FILES);
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
@@ -62,6 +64,7 @@ test("a day from the core is written in the language's own way", () => {
   assert.equal(day("2026-02-24", "en"), "2/24/2026");
   // what is not a day is shown as it came
   assert.equal(day("2026-02", "hr"), "2026-02");
+  assert.equal(day("2026-02-31", "hr"), "2026-02-31");
   assert.equal(day(null, "hr"), null);
   const said = ui("verdictDates")({ kind: "x", gearbox: "2023-04-24", engine: null }, "hr");
   assert.equal(said.gearbox, "24. 04. 2023.");
@@ -254,4 +257,58 @@ test("a group says its kinds with the right word for the count", () => {
   assert.deepEqual({ ...ui("moduleParts")("unknown") }, { short: "unknown", role: "" });
   assert.equal(ui("faultFilterOf")("active"), "active");
   assert.equal(ui("faultFilterOf")("odd"), "all");
+});
+
+test("paper charts the traces with the largest deviations first, and only those", () => {
+  const trace = (label, ...percents) => ({ label, gaps: percents.map((percent) => ({ percent })) });
+  const traces = [trace("a", -20), trace("b"), trace("c", 10, -61), trace("d", 35), trace("e", 5)];
+  const printed = ui("printedTraces")(traces, 3).map((one) => one.label);
+  assert.deepEqual(plain(printed), ["c", "d", "a"]);
+  assert.equal(ui("worstGap")(traces[2]).percent, -61);
+  assert.equal(ui("worstGap")(traces[1]), null);
+});
+
+test("only what was read is printed", () => {
+  const parts = ui("printParts");
+  assert.deepEqual(plain(parts({})), { faults: false, versions: false, analysis: false });
+  const read = { faults: { report: {} }, versions: {}, analysis: { traces: [] } };
+  assert.deepEqual(plain(parts(read)), { faults: true, versions: false, analysis: true });
+});
+
+test("a printed line breaks where a value is missing", () => {
+  const path = ui("pathData");
+  assert.equal(path([0, 1, 2, 3], [5, 6, null, 7]), "M0.0 5.0 L1.0 6.0 M3.0 7.0");
+  assert.equal(path([0, 1], [null, null]), "");
+});
+
+test("a printed chart keeps its lines inside the drawing", () => {
+  const box = ui("PRINT_CHART");
+  const scale = ui("printScale")({ t: [10, 20], actual: [100, null], setpoint: [300, 200] });
+  assert.equal(scale.x(10), box.left);
+  assert.equal(scale.x(20), box.width - box.right);
+  assert.equal(scale.y(100), box.height - box.bottom);
+  assert.equal(scale.y(300), box.top);
+  // one value or one moment has no span: it is drawn at the start, not off the page
+  const flat = ui("printScale")({ t: [5, 5], actual: [7, 7] });
+  assert.equal(flat.x(5), box.left);
+  assert.equal(flat.y(7), box.height - box.bottom);
+});
+
+test("the names of two lines that end close together are moved apart", () => {
+  const places = ui("labelPlaces");
+  assert.deepEqual(plain(places(100, 50, 14)), [100, 50]);
+  assert.deepEqual(plain(places(100, 104, 14)), [95, 109]);
+  assert.deepEqual(plain(places(104, 100, 14)), [109, 95]);
+  assert.deepEqual(plain(places(5, null, 14)), [5, null]);
+  assert.deepEqual(plain(places(null, 3, 14)), [null, 3]);
+});
+
+test("the printed page carries the time of the newest read", () => {
+  const time = ui("readTime");
+  assert.equal(time({}), null);
+  const results = {
+    faults: { savedAt: "2026-12-22T21:04:12" }, versions: { savedAt: "2026-12-22T21:05:40" },
+  };
+  assert.equal(time(results).getMinutes(), 5);
+  assert.equal(time({ faults: { savedAt: "nonsense" } }), null);
 });

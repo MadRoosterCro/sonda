@@ -145,6 +145,16 @@ App:
   or switched off: the navigation and the connection bar stay. A recording holds no
   pulls, so there is no stepping between pulls. Panels are not merged by unit and
   their number is not capped at four yet.
+- Printing (the Print button in the saved row, or Cmd/Ctrl+P) lays out what was read
+  as the design system's `sd-print` page and opens the system's print dialog through
+  the window's own `print`; that dialog also saves a PDF, and there is no PDF library.
+  The page is always light. It holds only what was read in this session: the car as
+  the connection check or the fault read gave it, every fault whatever the filter,
+  the software dates with the verdict, and of the open recording the summary and up
+  to three charts of the largest deviations, hatched. Mileage and a "logged at" column
+  are not printed because Sonda does not read them. With "Hide the VIN" on, the page
+  has the VIN as the core masks it (the last seven characters as stars); it prints no
+  module serial numbers and no file names. The page has no "page n of m".
 - Under 760 px the navigation folds into a top bar with a menu button, the name of the
   screen and the state of the connection; the page then leaves out its own title and
   connection bar, and keeps of that bar only the word that the car is simulated.
