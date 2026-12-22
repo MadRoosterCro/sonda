@@ -99,7 +99,11 @@ App:
   compares chassis number and simulated or real, and stores nothing new. A hidden
   VIN is the same for every car of one model, so nothing is marked when the VIN is
   hidden in this report or in the newest one that could be the same car. Faults of a
-  module the earlier read could not read are not marked either.
+  module the earlier read could not read are not marked either. In the same way it
+  marks a module whose programming date, software units, calibration id or check
+  number differ from the newest saved `versions_*.json` of the same car that read
+  that module, with the earlier date. A software list that was not understood is
+  not compared. The saved files carry no marks.
 - `sonda-app/ui`: `strings.js` (interface text), `settings.js` (what a setting may
   be), `render.js` (JSON to DOM), `app.js` (navigation, calls). Their tests are in
   `sonda-app/ui-tests` and run with Node's own test runner, with no package to

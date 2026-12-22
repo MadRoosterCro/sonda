@@ -1,5 +1,6 @@
-//! What the last saved fault report of the same car held, so the window can mark
-//! the faults that were not there before. It only reads Sonda's own saved reports.
+//! What the last saved report of the same car held, so the window can mark the faults
+//! that were not there before and the modules whose software is not what it was. It
+//! only reads Sonda's own saved reports.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -8,7 +9,8 @@ use serde_json::{json, Value};
 
 use crate::commands::stamp;
 
-const PREFIX: &str = "faults_";
+const FAULTS: &str = "faults_";
+const VERSIONS: &str = "versions_";
 const SUFFIX: &str = ".json";
 const MAX_REPORT_BYTES: u64 = 8 * 1024 * 1024;
 /// How many saved reports are looked at before giving up on finding the same car.
@@ -60,27 +62,92 @@ fn may_be_same(old: &str, vin: &str) -> bool {
     old == vin || (hidden(old) && !shown.is_empty() && vin.starts_with(shown))
 }
 
-/// What the newest saved report of the same car held, simulated or real like
-/// `report`. `None` when the car cannot be told apart for sure: the chassis number is
-/// missing or hidden, in this report or in the newest one that could be this car.
+/// What the newest saved fault report of the same car held.
 pub fn last_read(out: &Path, report: &Value) -> Option<Seen> {
-    let vin = report["vin"].as_str().filter(|vin| !hidden(vin))?;
-    let mut names: Vec<String> = std::fs::read_dir(out)
-        .ok()?
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|name| name.starts_with(PREFIX) && name.ends_with(SUFFIX))
-        .collect();
+    earlier(out, FAULTS, report).first().map(seen_in)
+}
+
+/// The saved software reports of the same car, newest first.
+pub fn earlier_versions(out: &Path, report: &Value) -> Vec<Value> {
+    earlier(out, VERSIONS, report)
+}
+
+/// The saved reports of the same car among the files named `prefix`, newest first,
+/// simulated or real like `report`. It ends at the first report whose car cannot be
+/// told apart for sure, and is empty when this report's chassis number is missing or
+/// hidden.
+fn earlier(out: &Path, prefix: &str, report: &Value) -> Vec<Value> {
+    let Some(vin) = report["vin"].as_str().filter(|vin| !hidden(vin)) else {
+        return Vec::new();
+    };
+    let named = |name: &String| name.starts_with(prefix) && name.ends_with(SUFFIX);
+    let listed = std::fs::read_dir(out).into_iter().flatten();
+    let names = listed.filter_map(|entry| entry.ok()?.file_name().into_string().ok());
+    let mut names: Vec<String> = names.filter(named).collect();
     // the time stamp ends the name, so the newest report comes first
-    names.sort_by(|a, b| stamp(b, PREFIX).cmp(stamp(a, PREFIX)));
-    let newest = names
+    names.sort_by(|a, b| stamp(b, prefix).cmp(stamp(a, prefix)));
+    let could_be = |old: &Value| {
+        let same = old["vin"].as_str().is_some_and(|v| may_be_same(v, vin));
+        same && old["simulation"] == report["simulation"]
+    };
+    let loaded = names
         .iter()
         .take(MAX_REPORTS)
-        .filter_map(|name| load(&out.join(name)))
-        .find(|old| {
-            let same = old["vin"].as_str().is_some_and(|v| may_be_same(v, vin));
-            same && old["simulation"] == report["simulation"]
-        })?;
-    (newest["vin"] == vin).then(|| seen_in(&newest))
+        .filter_map(|name| load(&out.join(name)));
+    loaded
+        .filter(could_be)
+        .take_while(|old| old["vin"] == vin)
+        .collect()
+}
+
+// The date and units of a module, when its software list was read and understood.
+fn listed(module: &Value) -> Option<(&Value, &Value)> {
+    let read = module["note"].is_null() && module["layout_confirmed"] == true;
+    read.then_some((&module["date"], &module["units"]))
+}
+
+// The calibration id and its check number, when the module gave either.
+fn calibration(module: &Value) -> Option<(&Value, &Value)> {
+    let given = |list: &Value| list.as_array().is_some_and(|items| !items.is_empty());
+    let any = given(&module["calid"]) || given(&module["cvn"]);
+    any.then_some((&module["calid"], &module["cvn"]))
+}
+
+// Whether the software differs between two reads of one module, by whatever both
+// reads hold. `None` when they have nothing in common to compare.
+fn differs(before: &Value, now: &Value) -> Option<bool> {
+    let list = listed(before).zip(listed(now)).map(|(old, new)| old != new);
+    let check = calibration(before)
+        .zip(calibration(now))
+        .map(|(old, new)| old != new);
+    match (list, check) {
+        (None, None) => None,
+        (list, check) => Some(list == Some(true) || check == Some(true)),
+    }
+}
+
+fn modules_of(report: &Value) -> impl Iterator<Item = &Value> {
+    report["modules"].as_array().into_iter().flatten()
+}
+
+/// Sets `changed` on every module that an earlier report can be compared with: true
+/// when its programming date, software units, calibration id or check number are not
+/// what they were, with the earlier date in `date_before` when both dates were read.
+/// Each module is set against the newest report in `earlier`, newest first, that
+/// read it; a module none of them read stays unmarked.
+pub fn mark_changed(report: &mut Value, earlier: &[Value]) {
+    for module in report["modules"].as_array_mut().into_iter().flatten() {
+        let same = |before: &&Value| before["address"] == module["address"];
+        let seen = earlier.iter().flat_map(modules_of).filter(same);
+        let found = seen.filter_map(|before| Some((before, differs(before, module)?)));
+        let Some((before, changed)) = found.take(1).next() else {
+            continue;
+        };
+        module["changed"] = json!(changed);
+        if changed && listed(before).is_some() && listed(module).is_some() {
+            module["date_before"] = before["date"].clone();
+        }
+    }
 }
 
 /// Sets `new` on the faults of every module that `seen` had read: true when the
@@ -99,5 +166,97 @@ pub fn mark_new(report: &mut Value, seen: &Seen) {
                 .is_some_and(|code| seen.faults.contains(&(address, code.to_string())));
             fault["new"] = json!(!known);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn module(address: u64, date: &str, cvn: &str) -> Value {
+        json!({
+            "address": address, "date": date, "layout_confirmed": true,
+            "units": [{"class": "SWFL", "id": "0001", "version": "1.2.3"}],
+            "calid": ["CAL"], "cvn": [cvn],
+        })
+    }
+
+    fn marked(now: Value, earlier: &[Value]) -> Value {
+        let mut report = json!({ "modules": [now] });
+        mark_changed(&mut report, earlier);
+        report["modules"][0].clone()
+    }
+
+    fn report(modules: Value) -> Value {
+        json!({ "modules": modules })
+    }
+
+    #[test]
+    fn a_check_number_that_differs_marks_the_module_though_the_date_stands() {
+        let old = [report(json!([module(18, "2023-04-24", "AAAA")]))];
+        let same = marked(module(18, "2023-04-24", "AAAA"), &old);
+        assert_eq!(same["changed"], false);
+        assert!(same.get("date_before").is_none());
+        let tuned = marked(module(18, "2023-04-24", "BBBB"), &old);
+        assert_eq!(tuned["changed"], true);
+        assert_eq!(tuned["date_before"], "2023-04-24");
+        let dated = marked(module(18, "2026-02-24", "AAAA"), &old);
+        assert_eq!(
+            (&dated["changed"], &dated["date_before"]),
+            (&json!(true), &json!("2023-04-24"))
+        );
+    }
+
+    #[test]
+    fn a_software_list_that_was_not_understood_is_not_compared() {
+        let old = [report(json!([module(18, "2023-04-24", "AAAA")]))];
+        let mut odd = module(18, "2001-01-01", "AAAA");
+        odd["layout_confirmed"] = json!(false);
+        odd["units"] = json!([]);
+        // the check number is the same, and the odd list says nothing
+        let now = marked(odd.clone(), &old);
+        assert_eq!(now["changed"], false);
+        assert!(now.get("date_before").is_none());
+        // with no check number either, there is nothing to compare
+        odd["calid"] = json!([]);
+        odd["cvn"] = json!(null);
+        assert!(marked(odd, &old).get("changed").is_none());
+        // a module that refused its software list is still known by its check number
+        let mut refused = module(18, "2023-04-24", "BBBB");
+        refused["note"] = json!("refused");
+        let now = marked(refused, &old);
+        assert_eq!(now["changed"], true);
+        assert!(now.get("date_before").is_none());
+    }
+
+    #[test]
+    fn each_module_is_set_against_the_newest_read_that_covered_it() {
+        let mut silent = module(18, "2023-04-24", "AAAA");
+        silent["note"] = json!("no response");
+        silent["calid"] = json!(null);
+        silent["cvn"] = json!(null);
+        // newest first: a read without the gearbox, then one that had it
+        let earlier = [
+            report(json!([silent, module(16, "2026-02-24", "CCCC")])),
+            report(json!([module(18, "2023-04-24", "AAAA")])),
+        ];
+        let gearbox = marked(module(18, "2027-01-15", "AAAA"), &earlier);
+        assert_eq!(gearbox["changed"], true);
+        assert_eq!(gearbox["date_before"], "2023-04-24");
+        // the newest read that covered a module wins over an older one
+        let both = [
+            report(json!([module(18, "2027-01-15", "AAAA")])),
+            report(json!([module(18, "2023-04-24", "AAAA")])),
+        ];
+        assert_eq!(
+            marked(module(18, "2027-01-15", "AAAA"), &both)["changed"],
+            false
+        );
+        assert!(marked(module(99, "2027-01-15", "AAAA"), &both)
+            .get("changed")
+            .is_none());
+        assert!(marked(module(18, "2027-01-15", "AAAA"), &[])
+            .get("changed")
+            .is_none());
     }
 }

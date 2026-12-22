@@ -214,15 +214,18 @@ pub fn read_versions(
     emit: &mut dyn FnMut(Value) -> bool,
 ) -> Reply {
     let (options, mut session) = connect(request)?;
-    let report = versions::collect(&mut session, &options, all, |step| {
+    let mut report = versions::collect(&mut session, &options, all, |step| {
         emit(progress_json(&step))
     })
     .map_err(text)?;
+    let before = history::earlier_versions(out, &report);
     let files = [(
         output_path(out, "versions", options.sim, "json"),
         pretty(&report),
     )];
     let (saved, save_error) = save_all(&files);
+    // the file keeps the plain report; only the window is told what changed
+    history::mark_changed(&mut report, &before);
     let modules = report["modules"].as_array().cloned().unwrap_or_default();
     let verdict = verdict_json(&verdict_of(&modules));
     let silent = report["engine_silent"] == true;
@@ -463,6 +466,67 @@ mod tests {
         put(&path, &old);
         let fourth = read_faults(&sim(false, "en"), &out.0, &mut |_| true).unwrap();
         assert!(unmarked(&fourth));
+    }
+
+    #[test]
+    fn software_is_marked_changed_only_against_an_earlier_read_of_the_same_car() {
+        let out = Out::new("changed");
+        let read = || read_versions(&sim(false, "en"), true, &out.0, &mut |_| true).unwrap();
+        let first = read();
+        let modules = |reply: &Value| reply["report"]["modules"].as_array().unwrap().clone();
+        assert!(modules(&first).iter().all(|m| m.get("changed").is_none()));
+        // pretend the earlier read saw another date on one module and could not read another
+        let path = PathBuf::from(first["saved"][0].as_str().unwrap());
+        let mut old: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let dated = |m: &Value| m["date"].is_string() && m["note"].is_null();
+        let list = old["modules"].as_array_mut().unwrap();
+        let at = list.iter().position(dated).unwrap();
+        let address = list[at]["address"].clone();
+        list[at]["date"] = json!("2001-02-03");
+        let unread = list
+            .iter()
+            .position(|m| dated(m) && m["address"] != address)
+            .unwrap();
+        let skipped = list[unread]["address"].clone();
+        list[unread]["note"] = json!("no response");
+        list[unread]["calid"] = json!(null);
+        list[unread]["cvn"] = json!(null);
+        put(&path, &old);
+        let second = modules(&read());
+        let of = |address: &Value| second.iter().find(|m| &m["address"] == address).unwrap();
+        assert_eq!(of(&address)["changed"], true);
+        assert_eq!(of(&address)["date_before"], "2001-02-03");
+        assert!(of(&skipped).get("changed").is_none());
+        let rest = second
+            .iter()
+            .filter(|m| m["address"] != address && m["address"] != skipped);
+        let rest: Vec<&Value> = rest.filter(|m| m["note"].is_null()).collect();
+        assert!(
+            !rest.is_empty() && rest.iter().all(|m| m["changed"] == false),
+            "{rest:?}"
+        );
+        assert!(rest.iter().all(|m| m.get("date_before").is_none()));
+        // the saved file itself carries no marks
+        let saved = std::fs::read_to_string(second_path(&out.0)).unwrap();
+        assert!(!saved.contains("date_before") && !saved.contains("\"changed\""));
+        // a fault report of the same car says nothing about software
+        for name in std::fs::read_dir(&out.0).unwrap() {
+            std::fs::remove_file(name.unwrap().path()).unwrap();
+        }
+        read_faults(&sim(false, "en"), &out.0, &mut |_| true).unwrap();
+        assert!(modules(&read()).iter().all(|m| m.get("changed").is_none()));
+    }
+
+    // The newest saved software report in `out`.
+    fn second_path(out: &Path) -> PathBuf {
+        let mut names: Vec<PathBuf> = std::fs::read_dir(out)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.to_string_lossy().contains("versions_"))
+            .collect();
+        names.sort();
+        names.pop().unwrap()
     }
 
     impl Drop for Out {

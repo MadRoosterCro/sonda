@@ -358,14 +358,23 @@ function renderFaults(t, reply, common, actions) {
   ].filter(Boolean);
 }
 
+// The programming date, with the earlier one when the last saved read had another.
+function programmedText(t, module) {
+  const now = module.date || t.unknownDate;
+  const before = module.changed === true ? module.date_before : undefined;
+  if (before === undefined || before === module.date) return now;
+  return t.wasDate(now, before || t.unknownDate);
+}
+
 function versionModule(t, module) {
-  const head = panelHead(module.name);
+  const changed = module.changed === true ? el("span", "sd-new", t.changed) : null;
+  const head = panelHead(module.name, changed);
   if (module.note) return panel(head, el("p", "note", module.note));
   const list = (items) => (items && items.length ? items.join(", ") : DASH);
   const parts = [
     head,
     facts([
-      [t.programmed, module.date || t.unknownDate],
+      [t.programmed, programmedText(t, module)],
       [t.calid, list(module.calid)],
       [t.cvn, list(module.cvn)],
     ]),

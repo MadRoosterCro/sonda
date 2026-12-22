@@ -98,3 +98,18 @@ test("the power panel says the figure, the share, or why there is none", () => {
   assert.deepEqual(missing("gentle"), { note: t.powerMissing.gentle });
   assert.deepEqual(missing("toString"), { note: t.powerNone });
 });
+
+test("a changed programming date is shown with the earlier one", () => {
+  const t = ui("STRINGS").en.versions;
+  const text = (module) => ui("programmedText")(t, module);
+  assert.equal(text({ date: "2026-02-24" }), "2026-02-24");
+  const same = { date: "2026-02-24", changed: false, date_before: "2023-04-24" };
+  assert.equal(text(same), "2026-02-24");
+  const changed = { date: "2026-02-24", changed: true, date_before: "2023-04-24" };
+  assert.equal(text(changed), "2026-02-24 (at the last saved read: 2023-04-24)");
+  // only the units changed: the date stands alone
+  const units = { date: "2026-02-24", changed: true, date_before: "2026-02-24" };
+  assert.equal(text(units), "2026-02-24");
+  assert.match(text({ date: null, changed: true, date_before: "2023-04-24" }), /^cannot interpret/);
+  assert.match(text({ date: "2026-02-24", changed: true, date_before: null }), /read: cannot/);
+});
