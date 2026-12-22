@@ -2,3 +2,4 @@
 /sonda-data
 *.csv
 .DS_Store
+/crates/sonda-app/gen

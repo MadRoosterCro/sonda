@@ -1,0 +1,22 @@
+[package]
+name = "sonda-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sonda desktop and mobile app (Tauri) on top of sonda-core."
+
+[lib]
+name = "sonda_app"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+sonda-core = { path = "../sonda-core" }
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true
