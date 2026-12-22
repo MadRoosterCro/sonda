@@ -28,16 +28,21 @@ Run from the repository root. A change is done when all of these pass, in this o
     cargo test --workspace
     for script in crates/sonda-app/ui/*.js; do node --check "$script"; done
     node --test "crates/sonda-app/ui-tests/*.test.mjs"
+    npx --yes jscpd@5.4.4
     cargo fmt --check
 
 GitHub runs these on every push to `main` and on every pull request that touches more
 than documents (`.github/workflows/checks.yml`, read-only access to the repository).
-Four jobs run side by side on Linux: the window scripts, the formatter, the core with
-the command line, and the app. Linting stands in for `cargo check`. Built dependencies
+Four jobs run side by side on Linux: the window scripts with the check for repeated
+code, the formatter, the core with the command line, and the app. Linting stands in for `cargo check`. Built dependencies
 are kept between runs. The app's code for macOS alone (the Settings menu item, keeping
 the computer awake) is not built there, so it is checked on a Mac before a commit.
 
 Run the app in development with `cargo run -p sonda-app`.
+
+`jscpd` looks for repeated code in `crates` and fails on any passage of 80 tokens or
+more found twice (`.jscpd.json`; files copied from the design system and the chart
+library are left out). It is fetched by `npx` when run and is no part of the build.
 
 `cargo fmt` runs last. If it rewrites files, repeat the checks before it. The two
 `node` lines need Node 22 or newer on the developer's machine; the app itself does not.
@@ -321,7 +326,6 @@ when the owner asked for the Tauri app the same day.
 - A car with no module at the engine address would have every read called incomplete.
   Whether any F- or G-series car is like that was not checked.
 - The programming date layout was not compared against ISTA.
-- No duplication checker is set up yet. It would be a new dev dependency.
 - The app offers 1, 5 or 10 rows per second for a recording; the command line takes
   any rate from 0.1 to 50. The one car it was tried on, a 2019 G20 320d, answered
   about 4.6 rows per second with all values read, whatever rate was asked for.

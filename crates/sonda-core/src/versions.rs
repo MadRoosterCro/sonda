@@ -13,10 +13,10 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
-use crate::progress::Progress;
+use crate::progress::{read_each, scan_reported, Progress};
 use crate::session::{Options, Session};
 use crate::transport::{Car, ENGINE, GEARBOX};
-use crate::uds::{engine_silent, hex, module_name, read_did, scan_modules_while};
+use crate::uds::{engine_silent, hex, module_name, read_did};
 
 const DID_SVK: u16 = 0xF101;
 const HEADER: usize = 17;
@@ -179,38 +179,13 @@ pub fn collect(
     mut progress: impl FnMut(Progress) -> bool,
 ) -> Result<Value> {
     let addresses = if all {
-        let mut going = true;
-        let found = scan_modules_while(&mut session.car, |address, found| {
-            going = progress(Progress::Scan { address, found });
-            going
-        })?;
-        if !going || !progress(Progress::ScanDone) {
-            return Err(Error::Stopped);
-        }
-        found
+        scan_reported(&mut session.car, &mut progress)?
     } else {
         vec![ENGINE, GEARBOX]
     };
-    let total = addresses.len();
-    let mut modules = Vec::new();
-    for (index, address) in addresses.into_iter().enumerate() {
-        let next = Progress::Reading {
-            address,
-            index,
-            total,
-        };
-        if !progress(next) {
-            return Err(Error::Stopped);
-        }
-        modules.push(read_module(&mut session.car, address)?);
-        let step = Progress::Read {
-            address,
-            done: index + 1,
-            total,
-            summary: String::new(),
-        };
-        progress(step);
-    }
+    let modules = read_each(&addresses, &mut progress, |address| {
+        Ok((read_module(&mut session.car, address)?, String::new()))
+    })?;
     Ok(json!({
         "time": crate::clock::iso_seconds(),
         "vin": options.vin(session.vin.as_deref()),

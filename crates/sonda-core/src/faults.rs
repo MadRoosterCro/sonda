@@ -9,10 +9,10 @@ use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
 use crate::i18n::tr;
-use crate::progress::Progress;
+use crate::progress::{read_each, scan_reported, Progress};
 use crate::session::{Options, Session};
 use crate::transport::Car;
-use crate::uds::{engine_silent, hex, module_name, scan_modules_while};
+use crate::uds::{engine_silent, hex, module_name};
 
 /// All status bits except "test not completed" (0x10, 0x40), which are not faults.
 const MASK: u8 = 0xAF;
@@ -191,25 +191,8 @@ pub fn read_module(car: &mut Car, address: u8) -> Result<Value> {
 /// a module is read, the read ends with [`Error::Stopped`] and nothing more is asked
 /// of the car. What it answers to a finished module is not looked at.
 pub fn read_all(car: &mut Car, mut progress: impl FnMut(Progress) -> bool) -> Result<Vec<Value>> {
-    let mut going = true;
-    let addresses = scan_modules_while(car, |address, found| {
-        going = progress(Progress::Scan { address, found });
-        going
-    })?;
-    if !going || !progress(Progress::ScanDone) {
-        return Err(Error::Stopped);
-    }
-    let total = addresses.len();
-    let mut modules = Vec::new();
-    for (index, address) in addresses.into_iter().enumerate() {
-        let next = Progress::Reading {
-            address,
-            index,
-            total,
-        };
-        if !progress(next) {
-            return Err(Error::Stopped);
-        }
+    let addresses = scan_reported(car, &mut progress)?;
+    read_each(&addresses, &mut progress, |address| {
         let module = read_module(car, address)?;
         let summary = match module.get("note").and_then(Value::as_str) {
             Some(note) => note.to_string(),
@@ -219,16 +202,8 @@ pub fn read_all(car: &mut Car, mut progress: impl FnMut(Progress) -> bool) -> Re
                 module["faults"].as_array().map_or(0, Vec::len)
             ),
         };
-        let step = Progress::Read {
-            address,
-            done: index + 1,
-            total,
-            summary,
-        };
-        modules.push(module);
-        progress(step);
-    }
-    Ok(modules)
+        Ok((module, summary))
+    })
 }
 
 pub fn count(modules: &[Value]) -> usize {

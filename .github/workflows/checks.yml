@@ -34,6 +34,9 @@ jobs:
         run: for script in crates/sonda-app/ui/*.js; do node --check "$script"; done
       - name: Tests
         run: node --test "crates/sonda-app/ui-tests/*.test.mjs"
+      # settings in .jscpd.json; the version is fixed so a new release changes nothing here
+      - name: Repeated code
+        run: npx --yes jscpd@5.4.4
 
   format:
     runs-on: ubuntu-latest
