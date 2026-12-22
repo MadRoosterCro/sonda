@@ -81,6 +81,7 @@ main { overflow-y: auto; min-width: 0; }
 .note.error { color: var(--danger); }
 .sd-code { overflow-wrap: anywhere; }
 .sd-faults .sd-code, .sd-chip { overflow-wrap: normal; white-space: nowrap; }
+.sd-faults .sd-code.wrap { overflow-wrap: anywhere; white-space: normal; }
 .sd-faults td:first-child { white-space: nowrap; }
 button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 .saved { display: grid; gap: var(--space-1); }

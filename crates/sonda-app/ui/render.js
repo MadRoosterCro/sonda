@@ -363,7 +363,8 @@ function renderVersions(t, data, common) {
 function signalRow(t, signal) {
   const sample = signal.values.map((v) => `${v.column} = ${v.value}`).join(", ");
   const name = [signal.label + " ", signal.verified ? null : status("caution", t.unverified)];
-  return [code("0x" + signal.pid), name, code(sample), code(signal.raw, true)];
+  const example = el("span", "sd-code wrap", sample);
+  return [code("0x" + signal.pid), name, example, code(signal.raw, true)];
 }
 
 function renderPids(t, data) {
@@ -415,14 +416,18 @@ function readout(t, label, value, unit, rec, locale) {
   return node;
 }
 
-function renderRecord(t, rec, common, hz) {
+// `analyse`, when given, opens the charts of the recording that has just ended.
+function renderRecord(t, rec, common, hz, analyse) {
   const head = panelHead(recordMessage(t, rec), recordStatus(t, rec, hz));
   const number = (value) => formatNumber(value, common.locale);
   const progress = el("p", "caption muted", t.progress(number(rec.rows), number(rec.rate)));
   const awake = rec.active && rec.awake !== null
     ? el("p", "note", rec.awake ? t.awakeOn : t.awakeOff)
     : null;
-  const nodes = [panel(head, progress, rec.path ? code(rec.path, true) : null, awake)];
+  // in a block of its own, so the button keeps its width
+  const next = analyse ? el("div") : null;
+  if (next) next.append(button("secondary", analyse.label, analyse.run));
+  const nodes = [panel(head, progress, rec.path ? code(rec.path, true) : null, awake, next)];
   if (rec.active) {
     const readouts = el("div", "readouts");
     readouts.append(

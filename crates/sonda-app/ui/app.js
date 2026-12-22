@@ -28,7 +28,6 @@ const state = {
   busyView: null,
   // True once a read has run long enough to show its loader.
   loading: false,
-  readStarted: null,
   settings: loadSettings(),
   rec: newRecording(),
   conn: newConnection(),
@@ -188,7 +187,6 @@ function setBusy(action, view) {
   state.busy = action !== null;
   state.busyAction = action;
   state.busyView = view;
-  state.readStarted = null;
   byId("progress").hidden = true;
   byId("progress-stop").disabled = false;
   drawActions();
@@ -208,14 +206,10 @@ function onProgress(step) {
   const t = strings();
   const [done, total] = [count(step.done), count(step.total)];
   const reading = step.phase === "read";
-  if (reading && state.readStarted === null) state.readStarted = Date.now();
-  const left = reading && done > 0 && done < total
-    ? t.left(Math.ceil(((Date.now() - state.readStarted) / done) * (total - done) / 1000))
-    : "";
   const stopping = byId("progress-stop").disabled;
   if (reading) {
     const name = typeof step.name === "string" ? step.name : "";
-    drawProgress(t.readStep(count(step.module), total), name, stopping ? t.stopping : left);
+    drawProgress(t.readStep(count(step.module), total), name, stopping ? t.stopping : "");
   } else {
     drawProgress(t.scanStep(count(step.found)), "", stopping ? t.stopping : "");
   }
@@ -559,15 +553,48 @@ function drawRecordings() {
   drawActions();
 }
 
-async function loadRecordings() {
+// Charts of one recording are not left under the name of another.
+function pickRecording(name) {
+  state.recording = name;
+  const shown = state.results.analysis;
+  if (shown && shown.name !== name) delete state.results.analysis;
+}
+
+// `justRecorded` is the file name of a recording that has just ended. It becomes the
+// chosen one, unless the user is looking at the analysis of another right now.
+async function loadRecordings(justRecorded) {
   try {
     const names = await invoke("list_recordings", {});
     state.recordings = Array.isArray(names) ? names.filter((n) => typeof n === "string") : [];
   } catch {
     state.recordings = [];
   }
+  const away = state.view !== "analysis";
+  if (justRecorded && away && state.recordings.includes(justRecorded)) {
+    pickRecording(justRecorded);
+  }
   drawRecordings();
   if (state.view === "analysis") showView("analysis");
+  // the way to the analysis appears once the new file is in the list
+  if (state.view === "record") drawRecording();
+}
+
+// The file name of the last recording, without its folder.
+function recordedName() {
+  return String(state.rec.path || "").split(/[\\/]/).pop();
+}
+
+// The way from a finished recording straight to its charts. Offered once the file
+// is in the list, so the name is one the core itself gave.
+function analyseAction(t) {
+  const name = recordedName();
+  if (state.rec.last !== "finished" || !state.recordings.includes(name)) return null;
+  const open = () => {
+    pickRecording(name);
+    selectView("analysis");
+    if (state.view === "analysis") run("analysis", ACTIONS.analysis[0]);
+  };
+  return { label: t.record.analyse, run: open };
 }
 
 function drawRecording() {
@@ -575,7 +602,8 @@ function drawRecording() {
   drawActions();
   if (emptyKind("record")) return showView("record");
   const t = strings();
-  showResult(renderRecord(t.record, state.rec, t, state.rec.hz || state.settings.hz));
+  const hz = state.rec.hz || state.settings.hz;
+  showResult(renderRecord(t.record, state.rec, t, hz, analyseAction(t)));
 }
 
 // The age under each live value moves on between the car's answers.
@@ -614,7 +642,7 @@ function onRecordEvent(event) {
     rec.active = false;
     rec.stopping = false;
     rec.last = event.kind;
-    loadRecordings();
+    loadRecordings(recordedName());
   }
   if (event.kind === "connected" || event.kind === "status") rec.offline = false;
   if (event.kind === "status") rec.at = Date.now();

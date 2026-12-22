@@ -176,12 +176,17 @@ when the owner asked for the Tauri app the same day.
 - The programming date layout was not compared against ISTA.
 - No duplication checker is set up yet. It would be a new dev dependency.
 - The app offers 1, 5 or 10 rows per second for a recording; the command line takes
-  any rate from 0.1 to 50. How fast a real car answers was not measured.
+  any rate from 0.1 to 50. The one car it was tried on, a 2019 G20 320d, answered
+  about 4.6 rows per second with all values read, whatever rate was asked for.
+- On that car the engine module gives only the actual boost and rail pressure through
+  the OBD values, not the commanded ones. A recording of it can be compared against
+  commanded for EGR only, and the analysis says so.
 - Only macOS is kept awake while recording. On other systems the user is told to turn
   sleep off. A closed lid puts a laptop to sleep on every system.
-- The app was built and started on macOS only. Its window was checked in a browser
-  with simulated data, not inside the app itself. Windows, Linux, iOS and Android
-  builds were not tried. Mobile builds need the Tauri CLI, Xcode and Android Studio.
+- The app was built and started on macOS only. On 2026-12-22 its window read a real
+  car there: connection check, faults, software of all modules, live values and a
+  recording. Changes since are checked in a browser with simulated data. Windows,
+  Linux, iOS and Android builds were not tried. Mobile builds need the Tauri CLI, Xcode and Android Studio.
 - The window's scripts are tested only where they touch no page: settings, number
   format, the texts of both languages and the chart's deviation data. What is drawn
   and how the views change is checked by hand.

@@ -50,3 +50,16 @@ test("a deviation is written with its direction", () => {
   assert.equal(ui("percentText")(-34), "\u221234 %");
   assert.equal(ui("percentText")(12), "+12 %");
 });
+
+test("a recording is called clean only for values that have a commanded figure", () => {
+  const t = {
+    found: (n) => `found ${n}`, clean: "clean", noSetpoint: "nothing to compare",
+    cleanSome: (n, all) => `clean ${n} of ${all}`,
+  };
+  const [both, alone] = [{ setpoint: [1, 2], gaps: [] }, { setpoint: null, gaps: [] }];
+  const verdict = ui("verdict");
+  assert.equal(verdict(t, [alone, alone], 0), "nothing to compare");
+  assert.equal(verdict(t, [both, alone, alone], 0), "clean 1 of 3");
+  assert.equal(verdict(t, [both, both], 0), "clean");
+  assert.equal(verdict(t, [both, alone], 1), "found 1");
+});

@@ -249,11 +249,19 @@ function traceFigure(t, trace, locale, span) {
   return figure;
 }
 
+// Only a value the car gave a commanded figure for can be said to deviate or not.
+function verdict(t, traces, flagged) {
+  const compared = traces.filter((trace) => Array.isArray(trace.setpoint)).length;
+  if (flagged) return t.found(flagged);
+  if (!compared) return t.noSetpoint;
+  return compared === traces.length ? t.clean : t.cleanSome(compared, traces.length);
+}
+
 function renderAnalysis(t, data, common) {
   const seconds = formatNumber(Math.round(data.duration_s), common.locale);
   const flagged = data.traces.filter((trace) => trace.gaps.length).length;
   const summary = panel(
-    el("h3", "", flagged ? t.found(flagged) : t.clean),
+    el("h3", "", verdict(t, data.traces, flagged)),
     el("p", "note", t.summary(formatNumber(data.rows, common.locale), seconds)),
     code(data.name, true),
     el("p", "note", t.rule),
