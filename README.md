@@ -102,6 +102,9 @@ reaches the network. See `crates/sonda-core/src/safety.rs`.
   means, because BMW's descriptions are not public.
 - The programming date comes from the module's software list. Tuning tools usually do
   not update it, so it shows the last programming with BMW's own tools.
+- The power figure on the analysis view is an estimate from acceleration for the
+  mass you enter. It does not know the road's slope or the wind, and is not a dyno
+  run.
 - Composite diesel values marked `(?)` use a byte layout that was not confirmed on a
   real car. Actual boost pressure is confirmed; EGR, rail pressure, exhaust temperatures and
   DPF pressure are not yet. Raw bytes are always recorded next to the decoded values.

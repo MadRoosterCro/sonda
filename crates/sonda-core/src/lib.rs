@@ -24,6 +24,7 @@ pub mod sim;
 pub mod transport;
 pub mod uds;
 pub mod versions;
+pub mod wheel;
 
 pub use error::{Error, Result};
 pub use transport::Car;

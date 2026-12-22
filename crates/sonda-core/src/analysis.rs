@@ -133,14 +133,14 @@ const TRACES: &[Trace] = &[
 /// One row of a trace: time, actual, commanded.
 type Point = (f64, f64, Option<f64>);
 
-struct Table<'a> {
+pub(crate) struct Table<'a> {
     header: Vec<&'a str>,
-    rows: Vec<Vec<&'a str>>,
-    time: usize,
+    pub(crate) rows: Vec<Vec<&'a str>>,
+    pub(crate) time: usize,
 }
 
 impl<'a> Table<'a> {
-    fn parse(text: &'a str) -> Result<Table<'a>> {
+    pub(crate) fn parse(text: &'a str) -> Result<Table<'a>> {
         // A recording still being written can end in a half-written row.
         let complete = text.rfind('\n').map_or("", |end| &text[..=end]);
         let mut lines = complete.lines();
@@ -157,11 +157,11 @@ impl<'a> Table<'a> {
         Ok(Table { header, rows, time })
     }
 
-    fn column(&self, name: &str) -> Option<usize> {
+    pub(crate) fn column(&self, name: &str) -> Option<usize> {
         self.header.iter().position(|c| *c == name)
     }
 
-    fn number(row: &[&str], index: usize) -> Option<f64> {
+    pub(crate) fn number(row: &[&str], index: usize) -> Option<f64> {
         row.get(index)?
             .parse::<f64>()
             .ok()
@@ -276,6 +276,19 @@ fn trace_json(trace: &Trace, points: &[Point]) -> Value {
 }
 
 /// The charts a recording can give. Values the car did not provide are left out.
+/// The chart of estimated power at the wheels, from `(time, kW)` points.
+pub(crate) fn power_trace(points: &[(f64, f64)]) -> Value {
+    const POWER: Trace = single(
+        "wheel_power",
+        "Power at the wheels (estimate)",
+        "Snaga na kotačima (procjena)",
+        "kW",
+        "",
+    );
+    let points: Vec<Point> = points.iter().map(|p| (p.0, p.1, None)).collect();
+    trace_json(&POWER, &points)
+}
+
 pub fn analyse(csv: &str) -> Result<Value> {
     let table = Table::parse(csv)?;
     let traces: Vec<Value> = TRACES

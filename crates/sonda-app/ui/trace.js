@@ -266,11 +266,46 @@ function renderAnalysis(t, data, common) {
     code(data.name, true),
     el("p", "note", t.rule),
   );
-  if (!data.traces.length) return [summary, panel(el("h3", "", t.noTraces))];
+  const power = powerPanel(t, data, common.locale);
+  if (!data.traces.length) return [summary, power, panel(el("h3", "", t.noTraces))];
+  const drawn = data.power && data.power.trace;
+  const traces = drawn ? [data.power.trace, ...data.traces] : data.traces;
   // one time span for every panel, so the same moment sits at the same place in all
-  const times = data.traces.flatMap((trace) => [trace.t[0], trace.t[trace.t.length - 1]]);
+  const times = traces.flatMap((trace) => [trace.t[0], trace.t[trace.t.length - 1]]);
   const span = [Math.min(...times), Math.max(...times)];
-  return [summary, ...data.traces.map((trace) => traceFigure(t, trace, common.locale, span))];
+  return [summary, power, ...traces.map((trace) => traceFigure(t, trace, common.locale, span))];
+}
+
+// The share of the expected power as plain text, without a sign.
+function shareText(share) {
+  return `${Math.round(share * 100)} %`;
+}
+
+// What the estimate says, or why there is none: a title, the share of the expected
+// power when the engine's figure is known, and a note.
+function powerLines(t, data, locale) {
+  const whole = (value) => formatNumber(Math.round(value), locale);
+  const power = data.power;
+  if (!data.car_known) return { note: t.powerNoCar };
+  if (power.best_kw === null) {
+    const known = Object.hasOwn(t.powerMissing, power.missing);
+    return { note: known ? t.powerMissing[power.missing] : t.powerNone };
+  }
+  const against = [shareText(power.share || 0), whole(power.expected_kw), whole(power.rated_kw)];
+  return {
+    title: t.power(whole(power.best_kw)),
+    share: power.share === null ? null : t.powerShare(...against),
+    note: t.powerHow(whole(power.best_over_s), power.stretches, whole(power.mass_kg)),
+  };
+}
+
+function powerPanel(t, data, locale) {
+  const lines = powerLines(t, data, locale);
+  return panel(
+    lines.title ? el("h3", "", lines.title) : null,
+    lines.share ? el("p", "", lines.share) : null,
+    el("p", "note", lines.note),
+  );
 }
 
 // A new theme means new colours, and a canvas keeps the old ones until redrawn.

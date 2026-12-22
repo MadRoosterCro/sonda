@@ -10,6 +10,7 @@ use std::sync::Arc;
 use commands::Request;
 use serde_json::Value;
 use sonda_core::power::Awake;
+use sonda_core::wheel::Car;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const RECORD_EVENT: &str = "record";
@@ -99,8 +100,15 @@ fn list_recordings(app: AppHandle) -> Result<Value, String> {
 }
 
 #[tauri::command(async)]
-fn analyse_recording(app: AppHandle, request: Request, name: String) -> Result<Value, String> {
-    commands::analyse_recording(&request.lang, &out_dir(&app)?, &name)
+fn analyse_recording(
+    app: AppHandle,
+    request: Request,
+    name: String,
+    mass_kg: Option<f64>,
+    rated_kw: Option<f64>,
+) -> Result<Value, String> {
+    let car = Car::new(mass_kg, rated_kw);
+    commands::analyse_recording(&request.lang, &out_dir(&app)?, &name, car)
 }
 
 /// Starts recording in the background. Progress arrives as `record` events. The answer

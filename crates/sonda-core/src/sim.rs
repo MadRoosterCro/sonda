@@ -40,8 +40,13 @@ fn drive(t: f64) -> (f64, f64, f64) {
     if phase < 8.0 {
         (800.0, 0.0, 0.0)
     } else if phase < 28.0 {
+        // three gears, each run out to 4000 rpm; inside a gear engine speed follows
+        // road speed, as it does in a car
         let x = (phase - 8.0) / 20.0;
-        (1800.0 + 2200.0 * ((x * 3.0) % 1.0), 30.0 + 110.0 * x, 100.0)
+        let speed = 30.0 + 110.0 * x;
+        let top = [30.0 + 110.0 / 3.0, 30.0 + 220.0 / 3.0, 140.0];
+        let gear = ((x * 3.0) as usize).min(2);
+        (4000.0 * speed / top[gear], speed, 100.0)
     } else {
         (1500.0, 140.0 - 110.0 * (phase - 28.0) / 12.0, 0.0)
     }
@@ -217,6 +222,16 @@ impl Link for SimLink {
 mod tests {
     use super::*;
     use crate::transport::Car;
+
+    #[test]
+    fn the_simulated_engine_follows_road_speed_inside_a_gear() {
+        let ratio = |t: f64| drive(t).1 / drive(t).0;
+        // 9 s and 14 s are in first gear, 16 s and 21 s in second
+        assert!((ratio(9.0) - ratio(14.0)).abs() < 1e-9);
+        assert!((ratio(16.0) - ratio(21.0)).abs() < 1e-9);
+        assert!(ratio(16.0) > ratio(14.0) * 1.2);
+        assert!((drive(27.999).0 - 4000.0).abs() < 5.0);
+    }
     use crate::{faults, uds, versions};
 
     fn car() -> Car {

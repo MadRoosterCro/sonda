@@ -76,3 +76,25 @@ test("faults are listed active first, and within a status engine, gearbox, stabi
     "stored 16", "historic 24", "odd 64",
   ]);
 });
+
+test("the power panel says the figure, the share, or why there is none", () => {
+  const t = ui("STRINGS").en.analysis;
+  const lines = (data) => plain(ui("powerLines")(t, data, "en-GB"));
+  const power = {
+    best_kw: 90.4, share: 0.75, expected_kw: 120.4, rated_kw: 140, best_over_s: 2,
+    stretches: 3, mass_kg: 1720,
+  };
+  const full = lines({ car_known: true, power });
+  assert.equal(full.title, "About 90 kW at the wheels.");
+  assert.match(full.share, /about 75 % of the 120 kW .* from a 140 kW engine/);
+  assert.match(full.note, /mass of 1,720 kg/);
+  const bare = lines({ car_known: true, power: { ...power, share: null, rated_kw: null } });
+  assert.equal(bare.title, full.title);
+  assert.equal(bare.share, null);
+  assert.deepEqual(lines({ car_known: false, power: null }), { note: t.powerNoCar });
+  const missing = (why) => lines({ car_known: true, power: { best_kw: null, missing: why } });
+  assert.deepEqual(missing("stretch"), { note: t.powerNone });
+  assert.deepEqual(missing("slow"), { note: t.powerMissing.slow });
+  assert.deepEqual(missing("gentle"), { note: t.powerMissing.gentle });
+  assert.deepEqual(missing("toString"), { note: t.powerNone });
+});

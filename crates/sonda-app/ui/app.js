@@ -139,7 +139,11 @@ ACTIONS.analysis = [
   {
     label: (t) => t.run,
     command: "analyse_recording",
-    args: () => ({ name: state.recording }),
+    args: () => ({
+      name: state.recording,
+      massKg: state.settings.massKg,
+      ratedKw: state.settings.ratedKw,
+    }),
     disabled: () => !state.recording,
     offline: true,
   },
@@ -351,6 +355,8 @@ function watchAdapters() {
 // Keeps what a read returned, unless the settings changed while it ran.
 function finishRun(view, action, generation, data, error) {
   if (generation !== state.generation) return;
+  // the car's figures were changed while the analysis ran: it is run again by hand
+  if (view === "analysis" && !error && !analysisFits(data, state.settings)) return;
   const t = strings();
   const isCheck = action.command === "check";
   if (isCheck) {
@@ -674,6 +680,40 @@ function drawIpHint(isError) {
   byId("set-ip").setAttribute("aria-invalid", String(isError));
 }
 
+// The fields for what the user says about the car: input, setting, hint, hint text.
+const AMOUNT_FIELDS = [
+  ["set-mass", "massKg", "mass-hint", "massText"],
+  ["set-rated", "ratedKw", "rated-hint", "ratedText"],
+];
+
+function drawAmountHint([input, key, hint, text], isError) {
+  const t = strings().prefs;
+  const node = byId(hint);
+  node.textContent = isError ? t.amountBad(...AMOUNTS[key]) : t[text];
+  node.className = isError ? "sd-row__d error" : "sd-row__d";
+  byId(input).setAttribute("aria-invalid", String(isError));
+}
+
+// Checked when the field is left. A new figure drops the analysis made with the old one.
+function bindAmounts() {
+  for (const field of AMOUNT_FIELDS) {
+    const [id, key] = field;
+    const input = byId(id);
+    const stored = state.settings[key];
+    input.value = stored === null ? "" : String(stored);
+    input.addEventListener("input", () => drawAmountHint(field, false));
+    input.addEventListener("change", () => {
+      const value = readAmount(input.value, AMOUNTS[key]);
+      if (Number.isNaN(value)) return drawAmountHint(field, true);
+      input.value = value === null ? "" : String(value);
+      drawAmountHint(field, false);
+      state.settings[key] = value;
+      saveSettings();
+      delete state.results.analysis;
+    });
+  }
+}
+
 // Looks a dotted name up in the strings, for the labels that the page itself holds.
 function textAt(t, path) {
   let value = t;
@@ -712,6 +752,9 @@ function draw() {
   drawConnection();
   drawRecordings();
   drawIpHint(byId("set-ip").getAttribute("aria-invalid") === "true");
+  for (const field of AMOUNT_FIELDS) {
+    drawAmountHint(field, byId(field[0]).getAttribute("aria-invalid") === "true");
+  }
   nameMenu(t);
   drawTabs();
   drawActions();
@@ -806,6 +849,7 @@ function bindSettings() {
     drawActions();
   });
   bindIp();
+  bindAmounts();
   byId("prefs").addEventListener("submit", (event) => event.preventDefault());
 }
 
