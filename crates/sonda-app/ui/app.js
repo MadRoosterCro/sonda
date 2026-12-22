@@ -35,10 +35,12 @@ const state = {
   generation: 0,
   // The last data each view read, so leaving a view does not lose a slow read.
   results: {},
+  // The names of the recordings, newest first, and all the core says about them.
   recordings: [],
-  // The delete step of the file picker: the file asked about, and what was said last.
-  removal: { asking: null, busy: false, note: null },
+  library: cleanLibrary(null),
+  // The recording open in the Analysis view, and how its list stands.
   recording: "",
+  shelf: newShelf(),
   // Network adapters with a link-local address, as the core last saw them.
   adapters: [],
 };
@@ -136,25 +138,10 @@ const ACTIONS = {
   ],
 };
 
-// Reads a file, not the car, so it is allowed while a recording runs.
-ACTIONS.analysis = [
-  {
-    label: (t) => t.run,
-    command: "analyse_recording",
-    args: () => ({
-      name: state.recording,
-      massKg: state.settings.massKg,
-      ratedKw: state.settings.ratedKw,
-    }),
-    disabled: () => !state.recording,
-    offline: true,
-  },
-];
-
+ACTIONS.analysis = [];
 ACTIONS.prefs = [];
 
 const RENDERERS = {
-  analysis: renderAnalysis,
   check: renderCheck,
   faults: renderFaults,
   versions: renderVersions,
@@ -196,7 +183,6 @@ function setBusy(action, view) {
   byId("progress").hidden = true;
   byId("progress-stop").disabled = false;
   drawActions();
-  drawRemoval();
 }
 
 function drawProgress(label, name, hint) {
@@ -299,10 +285,9 @@ function faultsEmpty() {
 }
 
 // Why a view has nothing but an empty state to show: "off" without a connection,
-// "none" without a recording, "result" when the empty result is the answer.
+// "result" when the empty result is the answer.
 function emptyKind(view) {
   if (state.busy && state.busyView === view) return null;
-  if (view === "analysis") return state.recordings.length ? null : "none";
   if (view === "faults" && faultsEmpty()) return "result";
   const idle = view !== "record" || (!state.rec.active && !state.rec.last);
   const unread = state.results[view] === undefined;
@@ -313,14 +298,11 @@ function emptyKind(view) {
 function showView(view) {
   const t = strings();
   if (view === "check") return showConnection();
+  if (view === "analysis") return mountShelf();
   if (state.loading && state.busyView === view) return showResult([skeleton()]);
   const kind = emptyKind(view);
   if (kind === "off") {
     return showResult([empty(t.off.title, t.off[view], openView(t.off.open, "check"), false)]);
-  }
-  if (kind === "none") {
-    const open = openView(t.analysis.open, "record");
-    return showResult([empty(t.analysis.noneTitle, t.analysis.none, open, false)]);
   }
   if (view === "record") return drawRecording();
   const data = state.results[view];
@@ -358,10 +340,6 @@ function watchAdapters() {
 // Keeps what a read returned, unless the settings changed while it ran.
 function finishRun(view, action, generation, data, error) {
   if (generation !== state.generation) return;
-  // the car's figures were changed while the analysis ran: it is run again by hand
-  if (view === "analysis" && !error && !analysisFits(data, state.settings)) return;
-  // charts of a file that is no longer the chosen one are not shown under another
-  if (view === "analysis" && !error && data.name !== state.recording) return;
   const t = strings();
   const isCheck = action.command === "check";
   if (isCheck) {
@@ -441,8 +419,8 @@ function drawActions() {
   const t = strings();
   const actions = ACTIONS[state.view] || [];
   actions.forEach((action, index) => drawAction(t, action, box.children[index]));
-  // an empty state carries its own single button
-  box.hidden = Boolean(emptyKind(state.view));
+  // an empty state carries its own single button, and a view may have none
+  box.hidden = !actions.length || Boolean(emptyKind(state.view));
 }
 
 // The design system's icons: each is a list of shapes on a 24 by 24 grid.
@@ -476,8 +454,10 @@ function activeFaults() {
 }
 
 // Analysis has nothing to show before the first recording, so it is dimmed, not hidden.
+// It stays open while it is the view on screen, and while the Deleted folder holds any.
 function tabDisabled(view) {
-  return view === "analysis" && !state.recordings.length;
+  const nothing = !state.recordings.length && !state.library.removed.length;
+  return view === "analysis" && nothing && state.view !== "analysis";
 }
 
 // A navigation item: an icon and a word, then the fault count or the shortcut.
@@ -538,6 +518,7 @@ function ipBlocksLeaving(view) {
 
 function selectView(view) {
   if (ipBlocksLeaving(view)) return;
+  if (state.view === "analysis" && view !== "analysis") leaveShelf();
   state.view = view;
   const reads = view === "check" || (CAR_VIEWS.includes(view) && view !== "record");
   const waiting = state.rec.active && reads;
@@ -546,103 +527,6 @@ function selectView(view) {
   showView(view);
   if (view === "analysis") loadRecordings();
   if (view === "check") loadAdapters();
-}
-
-// The file picker of the analysis view. Names come from the core and are set as text.
-function drawRecordings() {
-  const t = strings().analysis;
-  const names = state.recordings;
-  if (!names.includes(state.recording)) state.recording = names[0] || "";
-  byId("pick").hidden = state.view !== "analysis" || !names.length;
-  byId("label-pick").textContent = t.pick;
-  const options = names.map((name) => {
-    const option = el("option", "", name);
-    option.value = name;
-    return option;
-  });
-  const select = byId("set-recording");
-  select.replaceChildren(...options);
-  select.value = state.recording;
-  drawRemoval();
-  drawTabs();
-  drawActions();
-}
-
-function drawRemoval() {
-  const t = strings().analysis;
-  const removal = state.removal;
-  const view = removalView(removal, state.recording, state.rec.active || state.busy);
-  const ask = byId("remove-ask");
-  ask.hidden = !view.ask;
-  ask.disabled = view.locked;
-  ask.textContent = t.remove;
-  ask.title = state.rec.active ? t.removeBusy : "";
-  byId("remove-confirm").hidden = !view.confirm;
-  byId("remove-text").textContent = view.confirm ? t.removeAsk(state.recording) : "";
-  byId("remove-yes").textContent = t.removeYes;
-  byId("remove-yes").disabled = view.locked;
-  byId("remove-no").textContent = t.removeNo;
-  byId("remove-note").hidden = !removal.note || state.view !== "analysis";
-  byId("remove-note").textContent = removal.note || "";
-}
-
-function askRemoval() {
-  state.removal = { asking: state.recording, busy: false, note: null };
-  drawRemoval();
-  // the safe answer is the one under the user's hand
-  byId("remove-no").focus();
-}
-
-function dropRemoval() {
-  state.removal = { asking: null, busy: false, note: null };
-  drawRemoval();
-  if (!byId("remove-ask").hidden) byId("remove-ask").focus();
-}
-
-// Removes the file the question named, and only if it is still the chosen one.
-async function confirmRemoval() {
-  const name = state.removal.asking;
-  if (!name || name !== state.recording || state.removal.busy) return;
-  if (state.rec.active || state.busy) return;
-  state.removal.busy = true;
-  drawRemoval();
-  let note;
-  try {
-    const reply = await invoke("remove_recording", { request: request(), name });
-    note = strings().analysis.removed(String(reply.movedTo));
-    const shown = state.results.analysis;
-    if (shown && shown.name === name) delete state.results.analysis;
-  } catch (error) {
-    note = String(error);
-  }
-  state.removal = { asking: null, busy: false, note };
-  await loadRecordings();
-}
-
-// Charts of one recording are not left under the name of another.
-function pickRecording(name) {
-  state.recording = name;
-  const shown = state.results.analysis;
-  if (shown && shown.name !== name) delete state.results.analysis;
-}
-
-// `justRecorded` is the file name of a recording that has just ended. It becomes the
-// chosen one, unless the user is looking at the analysis of another right now.
-async function loadRecordings(justRecorded) {
-  try {
-    const names = await invoke("list_recordings", {});
-    state.recordings = Array.isArray(names) ? names.filter((n) => typeof n === "string") : [];
-  } catch {
-    state.recordings = [];
-  }
-  const away = state.view !== "analysis";
-  if (justRecorded && away && state.recordings.includes(justRecorded)) {
-    pickRecording(justRecorded);
-  }
-  drawRecordings();
-  if (state.view === "analysis") showView("analysis");
-  // the way to the analysis appears once the new file is in the list
-  if (state.view === "record") drawRecording();
 }
 
 // The file name of the last recording, without its folder.
@@ -658,7 +542,7 @@ function analyseAction(t) {
   const open = () => {
     pickRecording(name);
     selectView("analysis");
-    if (state.view === "analysis") run("analysis", ACTIONS.analysis[0]);
+    if (state.view === "analysis") openRecording(name);
   };
   return { label: t.record.analyse, run: open };
 }
@@ -711,6 +595,8 @@ function onRecordEvent(event) {
     rec.last = event.kind;
     loadRecordings(recordedName());
   }
+  // the file being written shows in the list, marked, from the moment it exists
+  if (event.kind === "recording") loadRecordings();
   if (event.kind === "connected" || event.kind === "status") rec.offline = false;
   if (event.kind === "status") {
     rec.at = Date.now();
@@ -833,7 +719,9 @@ function draw() {
   byId("prefs").hidden = state.view !== "prefs";
   byId("set-ip").placeholder = t.ipAuto;
   drawConnection();
-  drawRecordings();
+  drawTabs();
+  drawActions();
+  drawShelf(false);
   drawIpHint(byId("set-ip").getAttribute("aria-invalid") === "true");
   for (const field of AMOUNT_FIELDS) {
     drawAmountHint(field, byId(field[0]).getAttribute("aria-invalid") === "true");
@@ -871,6 +759,7 @@ function bindIp() {
 
 // Shortcuts: the views by number, Settings by comma, and the connection check.
 function onKey(event) {
+  if (shelfKey(event)) return;
   const held = IS_MAC ? event.metaKey : event.ctrlKey;
   if (!held || event.altKey || event.shiftKey || event.key.length !== 1) return;
   const index = "123456".indexOf(event.key);
@@ -934,15 +823,6 @@ function bindSettings() {
       draw();
     });
   }
-  byId("set-recording").addEventListener("change", () => {
-    state.recording = byId("set-recording").value;
-    state.removal = { asking: null, busy: false, note: null };
-    drawRemoval();
-    drawActions();
-  });
-  byId("remove-ask").addEventListener("click", askRemoval);
-  byId("remove-no").addEventListener("click", dropRemoval);
-  byId("remove-yes").addEventListener("click", confirmRemoval);
   bindIp();
   bindAmounts();
   byId("prefs").addEventListener("submit", (event) => event.preventDefault());

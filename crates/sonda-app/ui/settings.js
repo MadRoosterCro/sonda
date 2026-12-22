@@ -17,14 +17,6 @@ function readAmount(text, [low, high]) {
   return value >= low && value <= high ? value : NaN;
 }
 
-// Whether an analysis reply was made with the car figures the settings hold now.
-function analysisFits(reply, settings) {
-  const power = reply && reply.power;
-  if (!power) return settings.massKg === null;
-  const asked = (value) => (value === undefined ? null : value);
-  return asked(power.mass_kg) === settings.massKg && asked(power.rated_kw) === settings.ratedKw;
-}
-
 // The recognised car that figures in settings came from: its name, which figures were
 // filled in from it, and which the user emptied again and wants left empty.
 function cleanCar(raw) {

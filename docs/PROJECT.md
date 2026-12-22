@@ -26,7 +26,7 @@ Run from the repository root. A change is done when all of these pass, in this o
     cargo check --workspace --all-targets
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
-    find crates/sonda-app/ui -maxdepth 1 -name '*.js' -exec node --check {} \;
+    for script in crates/sonda-app/ui/*.js; do node --check "$script"; done
     node --test "crates/sonda-app/ui-tests/*.test.mjs"
     cargo fmt --check
 
@@ -118,7 +118,10 @@ App:
   that module, with the earlier date. A software list that was not understood is
   not compared. The saved files carry no marks.
 - `sonda-app/ui`: `strings.js` (interface text), `settings.js` (what a setting may
-  be), `render.js` (JSON to DOM), `app.js` (navigation, calls). Their tests are in
+  be), `render.js` (JSON to DOM), `app.js` (navigation, calls). The Analysis view has
+  three of its own: `library.js` (the rules of the recordings list, no page needed),
+  `shelf.js` (draws the list pane, notice and dialog) and `analysis.js` (which
+  recording is open, selection, moves and keys). Their tests are in
   `sonda-app/ui-tests` and run with Node's own test runner, with no package to
   install. Text is always inserted as text, never as HTML.
 - The content security policy allows only the app's own files and the bridge to Rust.
@@ -159,11 +162,32 @@ App:
 
 - The app saves reports and recordings to `Documents/Sonda`. Recording runs on its
   own thread and reports to the window through `record` events.
-- The analysis view can take a recording off its list. After a question that names
-  the file, the app moves it to `Documents/Sonda/Deleted`; it erases nothing, and a
-  file of a name already kept there goes beside it as `-2`, `-3` and so on. It is
-  refused while a recording or a read runs, and for anything that is not a plain
-  recording file in the output folder.
+- The Analysis view lists the recordings in a pane beside the open one, as the design
+  system's `ScreenAnaliza` sets out: grouped by day, newest first, with search and
+  sort from 8 recordings on. A click or Enter opens a recording and analyses it; there
+  is no separate button. Under 760 px the list and the open recording are two steps.
+  `src/recordings.rs` lists the files with size, row count and duration. Rows and
+  duration are read from the file once and kept, by name, size and change time, in
+  `recordings.json` in the app's cache folder; that file holds no value from inside a
+  recording. A figure that cannot be read is shown as a dash.
+- "Move to Deleted" moves recordings to `Documents/Sonda/Deleted` and erases nothing.
+  One recording moves without a question, and a notice offers Undo; several are
+  confirmed in a dialog first. A file of a name already kept there goes beside it as
+  `-2`, `-3` and so on. The recording being written cannot be moved or opened; the
+  others can, also while a recording runs.
+- The Deleted tab shows that folder while it holds any recording. Restore moves a
+  file back; when its name is taken it becomes `<name>-restored.csv`, then
+  `-restored-2` and so on, and nothing is replaced. The design system asks for
+  " (vraćeno)" there, which the rule for recording names (ASCII letters, digits, `_`,
+  `-`, `.`) does not allow. "Delete permanently" is the only place where the app
+  erases a recording: one named file in `Deleted`, after a dialog. The app never
+  empties that folder by itself.
+- Every one of these commands takes only a plain recording name, never a path, and
+  acts only on a plain file (not a link) in the output folder or its `Deleted`
+  folder. "Open folder" and "Show in folder" start the system's file manager (`open`,
+  `explorer` or `xdg-open`) on a path the app itself built.
+- A row of the list is drawn by the browser only when it is near the screen
+  (`content-visibility`), which is how a long list stays light.
 
 The pictures in `README.md` are in `docs/screenshots`, one light and one dark per
 view, 2240 pixels wide and shown at 800. They show the simulated car only. Retake them

@@ -1,0 +1,641 @@
+// Runs the Analysis view: which recording is open, what is chosen in the list, and
+// the moves to the Deleted folder and back. Drawing is in shelf.js, the rules of the
+// list in library.js. Loaded before app.js, which holds the state it works on.
+
+const shelfNodes = { split: null, pane: null, head: null, side: null, sideKey: null };
+
+function newShelf() {
+  return {
+    tab: "kept", selecting: false, selected: new Set(), anchor: null, query: "",
+    sort: "newest", focus: null, notice: null, dialog: null,
+    // Which of the two steps a narrow window shows.
+    step: "list",
+    // The analysis being worked out: the file, whether it has taken long, how it failed.
+    loading: null, slow: false, error: null,
+    // Bumped to drop the answer of an analysis nobody waits for any more.
+    token: 0,
+    // Bumped when the charts to show have changed.
+    version: 0,
+  };
+}
+
+function moveKeys() {
+  return IS_MAC ? "\u2318\u232b" : "Delete";
+}
+
+function shelfList() {
+  return state.shelf.tab === "removed" ? state.library.removed : state.library.recordings;
+}
+
+function recordingNamed(name) {
+  return state.library.recordings.find((recording) => recording.name === name) || null;
+}
+
+function timeOfName(name) {
+  const start = startOf(name);
+  return start ? timeText(start, strings().locale, true) : name;
+}
+
+// Everything the pane draws from, worked out from the state.
+function shelfModel() {
+  const t = strings();
+  const shelf = state.shelf;
+  const removed = shelf.tab === "removed";
+  const all = shelfList();
+  const view = removed ? { query: "", sort: "newest" } : shelf;
+  const now = new Date();
+  const shown = shownRecordings(t.shelf, all, view, now, t.locale);
+  const names = shown.map((recording) => recording.name);
+  if (!names.includes(shelf.focus)) {
+    shelf.focus = names.includes(state.recording) && !removed ? state.recording : names[0];
+  }
+  return {
+    locale: t.locale, now, removed, shown, shownAll: all, total: all.length,
+    removedCount: state.library.removed.length, selecting: shelf.selecting && !removed,
+    selected: shelf.selected, query: view.query, sort: view.sort, focus: shelf.focus || null,
+    live: state.library.live, current: state.recording, notice: shelf.notice,
+    folder: state.library.removedFolder, moveTitle: t.shortcut(t.shelf.move, moveKeys()),
+  };
+}
+
+function shownNames() {
+  return shelfModel().shown.map((recording) => recording.name);
+}
+
+function focusRow() {
+  const pane = shelfNodes.pane;
+  if (!pane) return;
+  const rows = [...pane.querySelectorAll(".sd-item")];
+  const row = rows.find((node) => node.dataset.name === state.shelf.focus);
+  const target = row || byId("shelf-empty-open") || byId("shelf-clear");
+  if (target) target.focus();
+}
+
+// Draws the pane from the state. Focus and the list's scroll position stay where
+// they were. With `keepHead` the head is left alone, so typing in it is not cut off.
+function drawShelf(keepHead) {
+  const nodes = shelfNodes;
+  if (!nodes.pane) return;
+  const t = strings().shelf;
+  const model = shelfModel();
+  const active = document.activeElement;
+  const held = nodes.pane.contains(active) ? active : null;
+  const body = nodes.pane.querySelector(".sd-pane__body");
+  const scrolled = body ? body.scrollTop : 0;
+  if (!keepHead) nodes.head.replaceChildren(...shelfHead(t, model, SHELF_ON));
+  while (nodes.pane.lastChild !== nodes.head) nodes.pane.lastChild.remove();
+  nodes.pane.append(...shelfRest(t, model, SHELF_ON));
+  nodes.pane.querySelector(".sd-pane__body").scrollTop = scrolled;
+  nodes.split.dataset.step = state.shelf.step;
+  if (held && !held.isConnected) {
+    const again = held.id ? byId(held.id) : null;
+    if (again) again.focus();
+    else focusRow();
+  }
+  drawSide();
+}
+
+function sideParts(t, recording) {
+  const shelf = state.shelf;
+  const data = state.results.analysis;
+  const parts = [backButton(t.shelf, SHELF_ON)];
+  if (!recording) return parts;
+  parts.push(recordingHead(t.shelf, recording, t.locale, SHELF_ON));
+  if (shelf.error && shelf.error.name === recording.name) {
+    const problem = { danger: true, parts: ["", `${t.failed}.`, ` ${shelf.error.text}`] };
+    const node = renderNotice(t.shelf, problem, { dismiss: dropAnalysisError });
+    node.classList.add("shelf-flat");
+    parts.push(node);
+  } else if (data && data.name === recording.name) {
+    parts.push(...renderAnalysis(t.analysis, data, t));
+  } else if (shelf.slow) {
+    parts.push(skeleton());
+  }
+  return parts;
+}
+
+// The open recording beside the list. Drawn again only when what it shows has
+// changed, so the charts are not rebuilt each time the list is.
+function drawSide() {
+  const nodes = shelfNodes;
+  const shelf = state.shelf;
+  const t = strings();
+  // charts cannot be drawn off the page: the side is drawn when the view is shown
+  if (!nodes.split || !nodes.split.isConnected) return;
+  const recording = recordingNamed(state.recording);
+  const data = state.results.analysis;
+  const ready = Boolean(recording && data && data.name === recording.name);
+  const key = JSON.stringify(
+    [t.locale, recording, shelf.slow, shelf.error, ready ? shelf.version : null],
+  );
+  if (key === nodes.sideKey) return;
+  nodes.sideKey = key;
+  nodes.side.replaceChildren(...sideParts(t, recording));
+  sweepCharts();
+}
+
+function dropAnalysisError() {
+  state.shelf.error = null;
+  drawSide();
+}
+
+function buildShelf() {
+  const nodes = shelfNodes;
+  nodes.split = el("div", "sd-split shelf");
+  nodes.pane = el("section", "sd-pane");
+  nodes.head = el("div", "sd-pane__head");
+  nodes.side = el("section", "shelf-side");
+  nodes.pane.append(nodes.head);
+  nodes.split.append(nodes.pane, nodes.side);
+}
+
+// Puts the list and the open recording on the page and starts the analysis that
+// is still owed.
+function mountShelf() {
+  if (!shelfNodes.split) buildShelf();
+  const result = byId("result");
+  const mounted = result.childNodes.length === 1 && result.firstChild === shelfNodes.split;
+  if (!mounted) {
+    // charts are taken down when the view is left, so the side is drawn anew
+    shelfNodes.sideKey = null;
+    showResult([shelfNodes.split]);
+  }
+  drawShelf(false);
+  ensureAnalysis();
+}
+
+// Charts of one recording are not left under the name of another.
+function pickRecording(name) {
+  state.recording = name;
+  state.shelf.error = null;
+  const shown = state.results.analysis;
+  if (shown && shown.name !== name) delete state.results.analysis;
+}
+
+// After the list was read again: nothing stays chosen that is no longer there, and
+// the file being written is never the open one. `justRecorded` becomes the open
+// recording, unless the user is looking at the analysis of another right now.
+function settleShelf(justRecorded) {
+  const shelf = state.shelf;
+  const { recordings, removed, live } = state.library;
+  const names = recordings.map((recording) => recording.name).filter((name) => name !== live);
+  if (shelf.tab === "removed" && !removed.length) shelf.tab = "kept";
+  shelf.selected = new Set(names.filter((name) => shelf.selected.has(name)));
+  if (justRecorded && state.view !== "analysis" && names.includes(justRecorded)) {
+    pickRecording(justRecorded);
+  }
+  if (!names.includes(state.recording)) pickRecording(names[0] || "");
+}
+
+async function loadRecordings(justRecorded) {
+  let reply = null;
+  try {
+    reply = await invoke("list_recordings", {});
+  } catch {
+    reply = null;
+  }
+  state.library = cleanLibrary(reply);
+  state.recordings = state.library.recordings.map((recording) => recording.name);
+  settleShelf(justRecorded);
+  drawTabs();
+  drawActions();
+  if (state.view === "analysis") mountShelf();
+  // the way to the analysis appears once the new file is in the list
+  if (state.view === "record") drawRecording();
+}
+
+function ensureAnalysis() {
+  const shelf = state.shelf;
+  const name = state.recording;
+  if (state.view !== "analysis" || !name || shelf.loading === name) return;
+  const data = state.results.analysis;
+  const failed = shelf.error && shelf.error.name === name;
+  if (!failed && !(data && data.name === name)) analyse(name);
+}
+
+// Reads a file, not the car, so it runs beside a recording or a read.
+async function analyse(name) {
+  const shelf = state.shelf;
+  shelf.token += 1;
+  const [token, generation] = [shelf.token, state.generation];
+  Object.assign(shelf, { loading: name, slow: false, error: null });
+  const timer = setTimeout(() => {
+    if (token !== shelf.token) return;
+    shelf.slow = true;
+    drawSide();
+  }, LOADER_DELAY_MS);
+  const { massKg, ratedKw } = state.settings;
+  let [data, error] = [null, null];
+  try {
+    data = await invoke("analyse_recording", { request: request(), name, massKg, ratedKw });
+    if (!data || data.name !== name) error = strings().failed;
+  } catch (problem) {
+    error = String(problem);
+  }
+  clearTimeout(timer);
+  // moved away or replaced by another while it was read: nobody waits for it
+  if (token !== shelf.token) return;
+  Object.assign(shelf, { loading: null, slow: false });
+  // a setting, the car's figures or the open recording changed meanwhile: read it again
+  const sameCar = massKg === state.settings.massKg && ratedKw === state.settings.ratedKw;
+  if (generation !== state.generation || name !== state.recording || !sameCar) {
+    return ensureAnalysis();
+  }
+  if (error) shelf.error = { name, text: error };
+  else state.results.analysis = data;
+  shelf.version += 1;
+  drawSide();
+}
+
+function openRecording(name) {
+  const shelf = state.shelf;
+  if (name === state.library.live || !recordingNamed(name)) return;
+  shelf.focus = name;
+  shelf.step = "detail";
+  pickRecording(name);
+  drawShelf(false);
+  ensureAnalysis();
+}
+
+function setSelecting(on) {
+  const shelf = state.shelf;
+  shelf.selecting = on;
+  if (!on) {
+    shelf.selected = new Set();
+    shelf.anchor = null;
+  }
+  drawShelf(false);
+}
+
+function toggleSelected(name) {
+  const shelf = state.shelf;
+  if (name === state.library.live) return;
+  if (!shelf.selected.delete(name)) shelf.selected.add(name);
+  shelf.selecting = true;
+  shelf.anchor = name;
+  shelf.focus = name;
+  drawShelf(false);
+}
+
+// Chooses every row from the last chosen one to `name`.
+function selectTo(name) {
+  const shelf = state.shelf;
+  const from = shelf.anchor || shelf.focus || name;
+  const range = rangeOf(shownNames(), from, name);
+  shelf.selected = new Set(range.filter((one) => one !== state.library.live));
+  shelf.selecting = true;
+  shelf.anchor = from;
+  shelf.focus = name;
+  drawShelf(false);
+}
+
+function onRowClick(name, event) {
+  const shelf = state.shelf;
+  const held = IS_MAC ? event.metaKey : event.ctrlKey;
+  if (shelf.tab === "removed") {
+    shelf.focus = name;
+    return;
+  }
+  if (event.shiftKey) return selectTo(name);
+  if (held || shelf.selecting) return toggleSelected(name);
+  openRecording(name);
+}
+
+function removeFocused() {
+  const shelf = state.shelf;
+  if (shelf.tab === "removed") {
+    const kept = state.library.removed.find((recording) => recording.name === shelf.focus);
+    if (kept) askPurge(kept);
+    return;
+  }
+  if (shelf.selecting && shelf.selected.size) return moveSelected();
+  if (shelf.focus) askMove([shelf.focus]);
+}
+
+function stepFocus(event) {
+  const shelf = state.shelf;
+  const next = steppedName(shownNames(), shelf.focus, event.key);
+  if (next === null) return;
+  if (event.shiftKey && shelf.tab === "kept") return selectTo(next);
+  shelf.focus = next;
+  drawShelf(true);
+  focusRow();
+}
+
+// The keys of the list. A key pressed on a button inside a row is the button's own.
+function onListKey(event) {
+  if (!event.target.classList.contains("sd-item")) return;
+  const shelf = state.shelf;
+  const held = IS_MAC ? event.metaKey : event.ctrlKey;
+  const moves = ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key);
+  const removes = event.key === "Delete" || (held && event.key === "Backspace");
+  if (moves) stepFocus(event);
+  else if (event.key === "Enter" && shelf.tab === "kept") openRecording(shelf.focus);
+  else if (event.key === " " && shelf.selecting) toggleSelected(shelf.focus);
+  else if (removes) removeFocused();
+  else return;
+  event.preventDefault();
+}
+
+function listed(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+// A notice is shown in the list pane, so a narrow window goes back to the list.
+function setNotice(notice) {
+  state.shelf.notice = notice;
+  if (notice) state.shelf.step = "list";
+}
+
+function dangerNotice(title, reason, action) {
+  return { danger: true, parts: ["", title, reason ? ` ${reason}` : ""], action };
+}
+
+// What the pane says after a move: what went, and what did not and why.
+function moveNotice(moved, failed) {
+  const t = strings();
+  const s = t.shelf;
+  if (failed.length) {
+    const names = failed.map((one) => one.name);
+    const title = moved.length || failed.length > 1
+      ? s.movedSome(moved.length, failed.length) : s.notMoved;
+    const retry = { label: s.retry, run: () => moveRecordings(names) };
+    // what did move can still be brought back with the undo key
+    return { ...dangerNotice(title, failed[0].error, retry), undo: moved.length ? moved : null };
+  }
+  const parts = moved.length === 1
+    ? s.movedOne(timeOfName(moved[0].name)) : s.movedMany(moved.length, t.locale);
+  const undo = { label: s.undo, icon: "undo", run: undoMove,
+    title: t.shortcut(s.undo, `${MOD}Z`) };
+  return { danger: false, parts, action: undo, undo: moved };
+}
+
+// Moves recordings to the Deleted folder. Nothing is erased, and the notice
+// offers the way back.
+async function moveRecordings(names) {
+  const shelf = state.shelf;
+  const next = focusAfter(shownNames(), names);
+  let reply;
+  try {
+    reply = await invoke("remove_recordings", { request: request(), names });
+  } catch (error) {
+    reply = { moved: [], failed: names.map((name) => ({ name, error: String(error) })) };
+  }
+  const known = (one) => one && typeof one.name === "string";
+  const moved = listed(reply && reply.moved).filter(known);
+  const failed = listed(reply && reply.failed).filter(known);
+  if (moved.some((one) => one.name === state.recording)) {
+    // an analysis still reading the moved file is dropped, and the next one opens
+    shelf.token += 1;
+    shelf.loading = null;
+    pickRecording(next && next !== state.library.live ? next : "");
+  }
+  // a recording that stayed keeps the focus, so trying again is one key away
+  const focus = failed.length ? failed[0].name : next;
+  Object.assign(shelf, { selecting: false, selected: new Set(), anchor: null, focus });
+  setNotice(moved.length || failed.length ? moveNotice(moved, failed) : null);
+  await loadRecordings();
+  focusRow();
+}
+
+function askMove(names) {
+  const t = strings();
+  const live = state.library.live;
+  const chosen = names.filter((name) => name !== live && recordingNamed(name));
+  if (chosen.length < 2) {
+    if (chosen.length) moveRecordings(chosen);
+    return;
+  }
+  openDialog({
+    title: t.shelf.moveAsk(chosen.length, t.locale),
+    fact: spanText(t.shelf, chosen.map(recordingNamed), t.locale),
+    consequence: t.shelf.moveConsequence,
+    confirm: t.shelf.moveMany(chosen.length, t.locale),
+    solid: false,
+    run: () => moveRecordings(chosen),
+  });
+}
+
+function moveSelected() {
+  askMove(shownNames().filter((name) => state.shelf.selected.has(name)));
+}
+
+function selectAll() {
+  const shelf = state.shelf;
+  const names = shownNames().filter((name) => name !== state.library.live);
+  shelf.selected = new Set(names);
+  drawShelf(false);
+}
+
+// Brings back what the last move took away, under the names the files had.
+async function undoMove() {
+  const shelf = state.shelf;
+  const notice = shelf.notice;
+  if (!notice || !notice.undo) return;
+  shelf.notice = null;
+  const back = [];
+  let problem = null;
+  for (const { name, kept } of notice.undo) {
+    try {
+      const reply = await invoke("restore_recording", { request: request(), kept, name });
+      back.push(String(reply.name));
+    } catch (error) {
+      problem = String(error);
+    }
+  }
+  if (problem) setNotice(dangerNotice(strings().shelf.notRestored, problem, null));
+  Object.assign(shelf, { tab: "kept", focus: back[0] || shelf.focus });
+  await loadRecordings();
+  focusRow();
+}
+
+// Shows a restored recording in the list and opens it.
+function showRestored(name) {
+  const shelf = state.shelf;
+  Object.assign(shelf, { tab: "kept", query: "", notice: null });
+  openRecording(name);
+  focusRow();
+}
+
+async function restoreRecording(recording) {
+  const s = strings().shelf;
+  const shelf = state.shelf;
+  const kept = recording.name;
+  const next = focusAfter(shownNames(), [kept]);
+  try {
+    const reply = await invoke("restore_recording", { request: request(), kept, name: kept });
+    const name = String(reply.name);
+    const show = { label: s.show, run: () => showRestored(name) };
+    setNotice({ danger: false, parts: s.restored(timeOfName(name)), action: show });
+    shelf.focus = next;
+  } catch (error) {
+    const retry = { label: s.retry, run: () => restoreRecording(recording) };
+    setNotice(dangerNotice(s.notRestored, String(error), retry));
+  }
+  await loadRecordings();
+  focusRow();
+}
+
+async function purgeRecording(recording) {
+  const s = strings().shelf;
+  const shelf = state.shelf;
+  const next = focusAfter(shownNames(), [recording.name]);
+  try {
+    await invoke("purge_recording", { request: request(), kept: recording.name });
+    shelf.focus = next;
+    shelf.notice = null;
+  } catch (error) {
+    setNotice(dangerNotice(s.notPurged, String(error), null));
+  }
+  await loadRecordings();
+  focusRow();
+}
+
+function askPurge(recording) {
+  const t = strings();
+  const start = recording.start;
+  const date = { day: "numeric", month: "numeric", year: "numeric" };
+  const when = start
+    ? `${dateText(start, t.locale, date)} ${t.shelf.at} ${timeText(start, t.locale, true)}`
+    : DASH;
+  const fact = [when, durationText(recording.durationS), sizeText(recording.size, t.locale)];
+  openDialog({
+    title: t.shelf.purgeAsk, file: recording.name, fact: fact.join(" \u00b7 "),
+    consequence: t.shelf.purgeConsequence, confirm: t.shelf.purge, solid: true,
+    run: () => purgeRecording(recording),
+  });
+}
+
+// While a dialog is open nothing behind it can be reached.
+function setBehindDialog(inert) {
+  for (const node of [byId("nav"), document.querySelector("main")]) node.inert = inert;
+}
+
+function openDialog(dialog) {
+  const shelf = state.shelf;
+  if (shelf.dialog) return;
+  const on = {
+    cancel: () => closeDialog(false), confirm: () => closeDialog(true), dialogKey: onDialogKey,
+  };
+  const node = renderDialog(strings().shelf, dialog, on);
+  shelf.dialog = { ...dialog, node, opener: document.activeElement };
+  setBehindDialog(true);
+  document.body.append(node);
+  byId("dialog-cancel").focus();
+}
+
+// Focus goes back to where the question was asked from, or to the list.
+function closeDialog(confirmed) {
+  const shelf = state.shelf;
+  const dialog = shelf.dialog;
+  if (!dialog) return;
+  shelf.dialog = null;
+  dialog.node.remove();
+  setBehindDialog(false);
+  if (dialog.opener && dialog.opener.isConnected) dialog.opener.focus();
+  else focusRow();
+  if (confirmed) dialog.run();
+}
+
+// Esc is the safe answer, and Tab stays between the dialog's two buttons.
+function onDialogKey(event, buttons) {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    return closeDialog(false);
+  }
+  if (event.key !== "Tab") return;
+  event.preventDefault();
+  const at = buttons.indexOf(document.activeElement);
+  buttons[(at + 1) % buttons.length].focus();
+}
+
+async function showInFolder(name, removed) {
+  try {
+    await invoke("show_recording", { request: request(), name, removed });
+  } catch (error) {
+    setNotice(dangerNotice(strings().shelf.notShown, String(error), null));
+    drawShelf(false);
+  }
+}
+
+// What the search hides is no longer chosen, so the bar counts what a move would take.
+function setSearch(text) {
+  const shelf = state.shelf;
+  shelf.query = text;
+  const shown = new Set(shownNames());
+  shelf.selected = new Set([...shelf.selected].filter((name) => shown.has(name)));
+  drawShelf(true);
+}
+
+function clearSearch() {
+  state.shelf.query = "";
+  drawShelf(false);
+  focusRow();
+}
+
+function setTab(tab) {
+  Object.assign(state.shelf, { tab, selecting: false, selected: new Set(), anchor: null });
+  drawShelf(false);
+}
+
+function backToList() {
+  state.shelf.step = "list";
+  drawShelf(false);
+  focusRow();
+}
+
+// Leaving the view takes its question, its notice and its selection with it.
+function leaveShelf() {
+  closeDialog(false);
+  Object.assign(state.shelf, {
+    notice: null, selecting: false, selected: new Set(), anchor: null, step: "list",
+  });
+}
+
+const SHELF_ON = {
+  rowClick: onRowClick, listKey: onListKey, toggle: toggleSelected,
+  move: askMove, moveSelected, selectAll, restore: restoreRecording, purge: askPurge,
+  tab: setTab, selecting: setSelecting, search: setSearch, clearSearch,
+  sort: (sort) => {
+    state.shelf.sort = SORTS.includes(sort) ? sort : SORTS[0];
+    drawShelf(false);
+  },
+  dismiss: () => {
+    state.shelf.notice = null;
+    drawShelf(false);
+  },
+  openFolder: () => showInFolder(null, state.shelf.tab === "removed"),
+  show: (name) => showInFolder(name, false),
+  openRecord: () => selectView("record"),
+  back: backToList,
+};
+
+function escapeShelf() {
+  const shelf = state.shelf;
+  const step = escapeStep(shelf);
+  if (step === "select") setSelecting(false);
+  else if (step === "search") clearSearch();
+  return step !== null;
+}
+
+// The view's own shortcuts. Answers whether the key was taken.
+function shelfKey(event) {
+  const shelf = state.shelf;
+  if (state.view !== "analysis") return false;
+  // an open dialog handles its own keys, and no shortcut reaches past it
+  if (shelf.dialog) return true;
+  const held = IS_MAC ? event.metaKey : event.ctrlKey;
+  const key = event.key.toLowerCase();
+  const typing = event.target instanceof Element && event.target.matches("input, select");
+  let taken = false;
+  if (event.key === "Escape") taken = escapeShelf();
+  else if (held && key === "z" && !typing && shelf.notice && shelf.notice.undo) {
+    undoMove();
+    taken = true;
+  } else if (held && key === "f" && byId("shelf-search")) {
+    byId("shelf-search").focus();
+    taken = true;
+  }
+  if (taken) event.preventDefault();
+  return taken;
+}

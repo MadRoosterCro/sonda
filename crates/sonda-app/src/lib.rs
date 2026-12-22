@@ -2,10 +2,13 @@
 
 pub mod commands;
 mod history;
+pub mod recordings;
+#[cfg(test)]
+mod testing;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use commands::Request;
 use serde_json::Value;
@@ -20,6 +23,10 @@ const SETTINGS_EVENT: &str = "open-settings";
 #[cfg(target_os = "macos")]
 const SETTINGS_MENU: &str = "settings";
 const MAX_LABEL_CHARS: usize = 40;
+/// The file in the app's own cache folder that holds the figures of recordings.
+const FIGURES_FILE: &str = "recordings.json";
+/// Far more recordings than one request of the window can name in earnest.
+const MAX_NAMES: usize = 2000;
 
 /// Set when the user stops a module read; cleared when the next read starts.
 #[derive(Default)]
@@ -35,6 +42,20 @@ struct Recording {
     awake: Arc<AtomicBool>,
     /// Rows per second of the recording that is running, as the bits of an `f64`.
     hz: Arc<AtomicU64>,
+    /// The file name of the recording that is being written.
+    live: Arc<Mutex<Option<String>>>,
+}
+
+impl Recording {
+    fn live(&self) -> Option<String> {
+        self.live.lock().ok().and_then(|name| name.clone())
+    }
+}
+
+/// The figures of recordings already read.
+#[derive(Default)]
+struct Library {
+    figures: Mutex<recordings::Cache>,
 }
 
 /// Reports and recordings go to `Documents/Sonda`, or the app's own folder.
@@ -96,9 +117,22 @@ fn read_pids(request: Request) -> Result<Value, String> {
     commands::read_pids(&request)
 }
 
+/// The recordings and the removed ones with their figures, the name of the one
+/// being written, and the two folders.
 #[tauri::command(async)]
-fn list_recordings(app: AppHandle) -> Result<Value, String> {
-    Ok(commands::list_recordings(&out_dir(&app)?))
+fn list_recordings(
+    app: AppHandle,
+    state: State<Recording>,
+    library: State<Library>,
+) -> Result<Value, String> {
+    let out = out_dir(&app)?;
+    let mut figures = library.figures.lock().map_err(|e| e.to_string())?;
+    let mut listed = recordings::list(&out, &mut figures);
+    listed["live"] = serde_json::json!(state.live());
+    listed["folder"] = serde_json::json!(out.to_string_lossy());
+    listed["removedFolder"] =
+        serde_json::json!(out.join(recordings::REMOVED_DIR).to_string_lossy());
+    Ok(listed)
 }
 
 #[tauri::command(async)]
@@ -113,19 +147,57 @@ fn analyse_recording(
     commands::analyse_recording(&request.lang, &out_dir(&app)?, &name, car)
 }
 
-/// Moves a recording to the `Deleted` folder. Refused while a recording runs, so the
-/// file being written is never the one moved.
+/// Moves recordings to the `Deleted` folder. The one being written stays.
 #[tauri::command(async)]
-fn remove_recording(
+fn remove_recordings(
     app: AppHandle,
     state: State<Recording>,
     request: Request,
+    names: Vec<String>,
+) -> Result<Value, String> {
+    if names.len() > MAX_NAMES {
+        return Err("too many recordings in one request".into());
+    }
+    let live = state.live();
+    Ok(recordings::remove(
+        &request.lang,
+        &out_dir(&app)?,
+        &names,
+        live.as_deref(),
+    ))
+}
+
+/// Brings a removed recording back under `name`, or a tagged name when that is taken.
+#[tauri::command(async)]
+fn restore_recording(
+    app: AppHandle,
+    request: Request,
+    kept: String,
     name: String,
 ) -> Result<Value, String> {
-    if state.active.load(Ordering::SeqCst) {
-        return Err("a recording is running".into());
-    }
-    commands::remove_recording(&request.lang, &out_dir(&app)?, &name)
+    recordings::restore(&request.lang, &out_dir(&app)?, &kept, &name)
+}
+
+/// Erases one removed recording for good.
+#[tauri::command(async)]
+fn purge_recording(app: AppHandle, request: Request, kept: String) -> Result<Value, String> {
+    recordings::purge(&request.lang, &out_dir(&app)?, &kept)
+}
+
+/// Shows a recording, the recordings folder or the `Deleted` folder in the system's
+/// file manager. The program is fixed and the path is one Sonda itself made.
+#[tauri::command(async)]
+fn show_recording(
+    app: AppHandle,
+    request: Request,
+    name: Option<String>,
+    removed: bool,
+) -> Result<(), String> {
+    let path = recordings::place(&request.lang, &out_dir(&app)?, name.as_deref(), removed)?;
+    let (program, args) = recordings::shown_with(&path, name.is_some());
+    let shown = std::process::Command::new(program).args(args).status();
+    // a file manager's exit code says nothing reliable; only a failed start counts
+    shown.map(|_| ()).map_err(|e| format!("{program}: {e}"))
 }
 
 /// Starts recording in the background. Progress arrives as `record` events. The answer
@@ -143,7 +215,7 @@ fn start_recording(
         return Err("a recording is already running".into());
     }
     state.stop.store(false, Ordering::SeqCst);
-    let (stop, active) = (state.stop.clone(), state.active.clone());
+    let (stop, active, live) = (state.stop.clone(), state.active.clone(), state.live.clone());
     let mut awake = Awake::start();
     let kept_awake = awake.is_on();
     state.awake.store(kept_awake, Ordering::SeqCst);
@@ -151,10 +223,19 @@ fn start_recording(
     std::thread::spawn(move || {
         // lives as long as the recording does
         let _awake = awake;
+        let name_live = |name: Option<String>| {
+            if let Ok(mut live) = live.lock() {
+                *live = name;
+            }
+        };
         let mut emit = |event: Value| {
+            if let Some(name) = commands::recording_name(&event) {
+                name_live(Some(name));
+            }
             let _ = app.emit(RECORD_EVENT, event);
         };
         let last = commands::record(&request, &out, (hz, dense), &stop, &mut emit);
+        name_live(None);
         active.store(false, Ordering::SeqCst);
         let _ = app.emit(RECORD_EVENT, last);
     });
@@ -238,6 +319,12 @@ pub fn run() {
     builder
         .setup(|app| {
             paint_window(app.handle());
+            // without a cache folder the figures are worked out anew each start
+            let file = app.path().app_cache_dir().map(|dir| dir.join(FIGURES_FILE));
+            let figures = file.map(recordings::Cache::kept_in).unwrap_or_default();
+            app.manage(Library {
+                figures: Mutex::new(figures),
+            });
             Ok(())
         })
         .manage(Recording::default())
@@ -249,7 +336,10 @@ pub fn run() {
             read_pids,
             adapters,
             list_recordings,
-            remove_recording,
+            remove_recordings,
+            restore_recording,
+            purge_recording,
+            show_recording,
             analyse_recording,
             start_recording,
             stop_recording,

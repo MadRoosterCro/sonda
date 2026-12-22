@@ -78,19 +78,6 @@ test("stored car figures survive only as numbers within their limits", () => {
   assert.equal(clean({ massKg: NaN }).massKg, null);
 });
 
-test("an analysis counts only for the car figures it was made with", () => {
-  const fits = ui("analysisFits");
-  const power = { best_kw: 90, mass_kg: 1720, rated_kw: 140 };
-  assert.ok(fits({ power }, { massKg: 1720, ratedKw: 140 }));
-  assert.ok(!fits({ power }, { massKg: 2100, ratedKw: 140 }));
-  assert.ok(!fits({ power }, { massKg: 1720, ratedKw: null }));
-  assert.ok(!fits({ power }, { massKg: null, ratedKw: null }));
-  assert.ok(fits({ power: null }, { massKg: null, ratedKw: 140 }));
-  assert.ok(!fits({ power: null }, { massKg: 1720, ratedKw: null }));
-  const bare = { best_kw: null, missing: "slow" };
-  assert.ok(!fits({ power: bare }, { massKg: 1720, ratedKw: null }));
-});
-
 const CAR = { name: "Some car", ratedKw: 140, massKg: 1600 };
 const applied = (car, settings) => {
   const { patch, changed } = plain(ui("applyCar")(car, settings));

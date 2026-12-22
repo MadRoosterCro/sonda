@@ -56,7 +56,7 @@ check the connection first; the reads are offered once the car has answered.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/analysis-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/analysis-light.png">
-  <img src="docs/screenshots/analysis-light.png" width="800" alt="The Analysis view: boost pressure commanded against actual over 60 seconds, with two stretches marked as deviating by 61 percent">
+  <img src="docs/screenshots/analysis-light.png" width="800" alt="The Analysis view: the list of recordings on the left, and on the right the open one with boost pressure commanded against actual, two stretches marked as deviating by 61 percent">
 </picture>
 
 *Analysis: a recording charted as commanded against actual. A marked stretch is a

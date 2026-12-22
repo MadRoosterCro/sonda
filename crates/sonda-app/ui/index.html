@@ -35,19 +35,6 @@
       <h2 class="title" id="view-title"></h2>
       <p id="view-text"></p>
     </header>
-    <div class="sd-field pick" id="pick" hidden>
-      <label class="sd-field__label" id="label-pick" for="set-recording"></label>
-      <select class="sd-input" id="set-recording"></select>
-      <button class="sd-btn sd-btn--ghost pick-step" type="button" id="remove-ask"></button>
-      <div class="pick-step" id="remove-confirm" role="group" aria-labelledby="remove-text" hidden>
-        <p class="note" id="remove-text"></p>
-        <div class="pick-buttons">
-          <button class="sd-btn sd-btn--secondary" type="button" id="remove-no"></button>
-          <button class="sd-btn sd-btn--danger" type="button" id="remove-yes"></button>
-        </div>
-      </div>
-    </div>
-    <p class="caption muted pick-step" id="remove-note" role="status" hidden></p>
     <div class="actions" id="actions"></div>
     <div class="sd-field progress" id="progress" hidden>
       <div class="progress-head">
@@ -181,6 +168,9 @@
 <script src="render.js"></script>
 <script src="vendor/uPlot.iife.min.js"></script>
 <script src="trace.js"></script>
+<script src="library.js"></script>
+<script src="shelf.js"></script>
+<script src="analysis.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

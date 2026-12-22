@@ -40,10 +40,6 @@ main { overflow-y: auto; min-width: 0; }
 .sd-conn .hint { color: var(--ink-muted); }
 .intro { display: grid; gap: var(--space-2); }
 .intro p { color: var(--ink-muted); max-width: 64ch; }
-.pick { max-width: 420px; margin-top: var(--space-3); }
-.pick .sd-input { width: 100%; }
-.pick-step { margin-top: var(--space-3); }
-.pick-buttons { display: flex; gap: var(--space-3); margin-top: var(--space-3); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
 .actions:empty { display: none; }
 .progress { max-width: 560px; margin-top: var(--space-4); }
@@ -114,6 +110,48 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-2); m
   background: var(--ink-muted);
 }
 .is-inactive .sd-nav__item[aria-current="page"] svg { stroke: var(--ink-muted); }
+
+/* Analysis: the recordings pane beside the open recording. The design system's
+   cards set these sizes in the markup, which the app's content policy forbids. */
+.page:has(.shelf) { max-width: 1280px; }
+.shelf { margin-top: var(--space-4); }
+.shelf > .sd-pane { align-self: start; min-height: 320px; max-height: 100%; }
+.shelf .sd-bulk { flex-wrap: wrap; }
+.shelf .sd-bulk__n { white-space: nowrap; }
+/* From 760 px the list and the open recording each scroll by themselves, so the
+   notice at the foot of the list is always on screen. */
+@media (min-width: 760px) {
+  main:has(.shelf) .page { display: flex; flex-direction: column; height: 100%; }
+  .page:has(.shelf) .result { display: flex; flex: 1; min-height: 360px; }
+  .shelf { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .shelf-side { max-height: 100%; overflow-y: auto; }
+}
+.shelf .sd-item { content-visibility: auto; contain-intrinsic-size: auto 52px; }
+.shelf .sd-pane:has(.sd-pane__notice) .sd-pane__body { padding-bottom: var(--space-7); }
+.shelf-side { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+.shelf-head__top { display: flex; align-items: start; gap: var(--space-2); flex-wrap: wrap; }
+.shelf-head__acts { display: flex; flex-wrap: wrap; }
+.shelf-grow { margin-right: auto; min-width: 0; }
+.shelf-end { margin-left: auto; }
+.shelf-pad { padding: var(--space-4); }
+.shelf-none {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+.shelf-none .sd-btn { margin-top: var(--space-2); }
+.shelf-sort { height: 32px; }
+.shelf-flat { box-shadow: none; animation: none; }
+.shelf-back { display: none; justify-self: start; }
+body > .sd-scrim { position: fixed; }
+@media (max-width: 759px) {
+  .shelf > .sd-pane { max-height: calc(100vh - var(--space-6)); }
+  .shelf[data-step="detail"] > .sd-pane,
+  .shelf[data-step="list"] > .shelf-side { display: none; }
+  .shelf-back { display: inline-flex; }
+}
 
 @media (max-width: 760px) {
   body { display: block; overflow: auto; }

@@ -23,6 +23,7 @@ use sonda_core::wheel::{self, Car};
 use sonda_core::{cars, faults, versions};
 
 use crate::history;
+use crate::recordings;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -267,98 +268,6 @@ pub fn read_pids(request: &Request) -> Reply {
     Ok(json!({ "engine": format!("{engine:02X}"), "signals": found, "missing": absent }))
 }
 
-const RECORDING_PREFIX: &str = "drive_";
-const RECORDING_SUFFIX: &str = ".csv";
-/// Far above any real drive, and small enough to read into memory.
-const MAX_RECORDING_BYTES: u64 = 64 * 1024 * 1024;
-
-// The name comes from the window, so it must be a plain file name of a recording.
-// Without a path separator it cannot point outside the output folder.
-fn is_recording_name(name: &str) -> bool {
-    let plain = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.';
-    name.starts_with(RECORDING_PREFIX)
-        && name.ends_with(RECORDING_SUFFIX)
-        && name.chars().all(plain)
-}
-
-/// File names of the recordings in `out`, newest first.
-pub fn list_recordings(out: &Path) -> Value {
-    let Ok(entries) = std::fs::read_dir(out) else {
-        return json!([]);
-    };
-    let mut names: Vec<String> = entries
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|name| is_recording_name(name))
-        .collect();
-    // the time stamp is the last part of the name, so this sorts by time
-    names.sort_by(|a, b| stamp(b, RECORDING_PREFIX).cmp(stamp(a, RECORDING_PREFIX)));
-    json!(names)
-}
-
-/// Where removed recordings are kept, inside the output folder.
-const REMOVED_DIR: &str = "Deleted";
-/// How many files of one name the `Deleted` folder holds before removal is refused.
-const MAX_SAME_NAME: u32 = 100;
-
-// The name a removed recording gets: its own, then with `-2`, `-3` and so on.
-fn kept_name(name: &str, attempt: u32) -> String {
-    let stem = name.trim_end_matches(RECORDING_SUFFIX);
-    match attempt {
-        0 | 1 => name.to_string(),
-        n => format!("{stem}-{n}{RECORDING_SUFFIX}"),
-    }
-}
-
-// Holds a free name in `folder` with an empty file. Creating it fails when the name
-// is taken, so a file already kept there is never replaced.
-fn hold_free_name(folder: &Path, name: &str) -> Result<PathBuf, String> {
-    for attempt in 1..=MAX_SAME_NAME {
-        let path = folder.join(kept_name(name, attempt));
-        match std::fs::File::create_new(&path) {
-            Ok(_) => return Ok(path),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(format!("{REMOVED_DIR}: {e}")),
-        }
-    }
-    let full = tr(
-        "the Deleted folder already holds too many files of this name",
-        "mapa Deleted već ima previše datoteka ovog imena",
-    );
-    Err(full.into())
-}
-
-/// Takes one recording off the list by moving it to the `Deleted` folder inside
-/// `out`. Nothing is erased, so a wrong click loses nothing. The answer says where
-/// the file went.
-pub fn remove_recording(lang: &str, out: &Path, name: &str) -> Reply {
-    set_lang(detect_lang(Some(lang)));
-    if !is_recording_name(name) {
-        return Err(tr("not a recording", "nije snimka").into());
-    }
-    let from = out.join(name);
-    // a link could stand for a file elsewhere, so only a plain file is moved
-    let plain = std::fs::symlink_metadata(&from).is_ok_and(|file| file.file_type().is_file());
-    if !plain {
-        return Err(tr("no such recording", "nema te snimke").into());
-    }
-    let folder = out.join(REMOVED_DIR);
-    std::fs::create_dir_all(&folder).map_err(|e| format!("{REMOVED_DIR}: {e}"))?;
-    let to = hold_free_name(&folder, name)?;
-    move_onto_held(&from, &to).map_err(|e| format!("{name}: {e}"))?;
-    Ok(json!({ "name": name, "movedTo": to.display().to_string() }))
-}
-
-// Moves `from` onto the empty file that holds its new name. When the move fails
-// that empty file is taken away again, so nothing false is left in the folder.
-fn move_onto_held(from: &Path, held: &Path) -> Result<(), String> {
-    let Err(e) = std::fs::rename(from, held) else {
-        return Ok(());
-    };
-    let left = std::fs::remove_file(held).err();
-    let also = left.map(|e| format!("; {}: {e}", held.display()));
-    Err(format!("{e}{}", also.unwrap_or_default()))
-}
-
 /// The time stamp in a saved file's name, whether the data was simulated or not.
 pub(crate) fn stamp<'a>(name: &'a str, prefix: &str) -> &'a str {
     name.trim_start_matches(prefix).trim_start_matches("SIM_")
@@ -369,14 +278,14 @@ pub(crate) fn stamp<'a>(name: &'a str, prefix: &str) -> &'a str {
 /// carries a power estimate.
 pub fn analyse_recording(lang: &str, out: &Path, name: &str, car: Option<Car>) -> Reply {
     set_lang(detect_lang(Some(lang)));
-    if !is_recording_name(name) {
+    if !recordings::is_name(name) {
         return Err(tr("not a recording", "nije snimka").into());
     }
     let path = out.join(name);
     let size = std::fs::metadata(&path)
         .map_err(|e| format!("{name}: {e}"))?
         .len();
-    if size > MAX_RECORDING_BYTES {
+    if size > recordings::MAX_BYTES {
         return Err(tr("the recording is too large", "snimka je prevelika").into());
     }
     let csv = std::fs::read_to_string(&path).map_err(|e| format!("{name}: {e}"))?;
@@ -385,6 +294,15 @@ pub fn analyse_recording(lang: &str, out: &Path, name: &str, car: Option<Car>) -
     report["car_known"] = json!(car.is_some());
     report["power"] = json!(car.map(|car| wheel::estimate(&csv, &car)));
     Ok(report)
+}
+
+/// The file name in the event that says a recording's file is open, if it is one.
+pub fn recording_name(event: &Value) -> Option<String> {
+    let path = event["path"]
+        .as_str()
+        .filter(|_| event["kind"] == "recording")?;
+    let name = Path::new(path).file_name()?.to_str()?;
+    recordings::is_name(name).then(|| name.to_string())
 }
 
 fn event_json(event: Event) -> Value {
@@ -442,15 +360,7 @@ mod tests {
     use super::*;
     use std::sync::atomic::Ordering;
 
-    /// A fresh folder per test, removed when the guard drops.
-    struct Out(PathBuf);
-
-    impl Out {
-        fn new(name: &str) -> Out {
-            let id = std::process::id();
-            Out(std::env::temp_dir().join(format!("sonda-app-test-{id}-{name}")))
-        }
-    }
+    use crate::testing::Out;
 
     #[test]
     fn a_read_tells_the_window_whether_the_engine_answered() {
@@ -595,12 +505,6 @@ mod tests {
         names.pop().unwrap()
     }
 
-    impl Drop for Out {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-
     fn sim(hide_vin: bool, lang: &str) -> Request {
         Request {
             sim: true,
@@ -695,11 +599,12 @@ mod tests {
         std::fs::write(out.0.join("notes.csv"), "x").unwrap();
         std::fs::write(out.0.join("drive_20200101_000000.csv"), "time,t_s\nx,0\n").unwrap();
 
-        let names = list_recordings(&out.0);
-        let names = names.as_array().unwrap();
+        let listed = recordings::list(&out.0, &mut recordings::Cache::default());
+        let names = listed["recordings"].as_array().unwrap();
         assert_eq!(names.len(), 2);
-        assert_eq!(names[1], "drive_20200101_000000.csv");
-        let report = analyse_recording("en", &out.0, names[0].as_str().unwrap(), None).unwrap();
+        assert_eq!(names[1]["name"], "drive_20200101_000000.csv");
+        let newest = names[0]["name"].as_str().unwrap();
+        let report = analyse_recording("en", &out.0, newest, None).unwrap();
         let ids: Vec<&str> = report["traces"]
             .as_array()
             .unwrap()
@@ -707,102 +612,6 @@ mod tests {
             .filter_map(|t| t["id"].as_str())
             .collect();
         assert!(ids.contains(&"boost") && ids.contains(&"rpm"), "{ids:?}");
-        assert_eq!(list_recordings(&out.0.join("missing")), json!([]));
-    }
-
-    #[test]
-    fn a_removed_recording_is_moved_aside_and_nothing_else_is_touched() {
-        let out = Out::new("remove");
-        std::fs::create_dir_all(&out.0).unwrap();
-        let (name, other) = ("drive_20200101_000000.csv", "drive_20200102_000000.csv");
-        std::fs::write(out.0.join(name), "first").unwrap();
-        std::fs::write(out.0.join(other), "second").unwrap();
-        std::fs::write(out.0.join("notes.txt"), "mine").unwrap();
-        let reply = remove_recording("en", &out.0, name).unwrap();
-        let kept = out.0.join("Deleted").join(name);
-        assert_eq!(reply["movedTo"], kept.display().to_string());
-        assert_eq!(std::fs::read_to_string(&kept).unwrap(), "first");
-        assert!(!out.0.join(name).exists());
-        assert_eq!(list_recordings(&out.0), json!([other]));
-        assert_eq!(
-            std::fs::read_to_string(out.0.join("notes.txt")).unwrap(),
-            "mine"
-        );
-        // a second file of the same name is kept beside the first, not over it
-        std::fs::write(out.0.join(name), "newer").unwrap();
-        let again = remove_recording("en", &out.0, name).unwrap();
-        let beside = out.0.join("Deleted").join("drive_20200101_000000-2.csv");
-        assert_eq!(again["movedTo"], beside.display().to_string());
-        assert_eq!(std::fs::read_to_string(&kept).unwrap(), "first");
-        assert_eq!(std::fs::read_to_string(&beside).unwrap(), "newer");
-        assert!(!out.0.join(name).exists());
-    }
-
-    #[test]
-    fn a_refused_removal_touches_nothing() {
-        let out = Out::new("remove-refused");
-        let folder = out.0.join("Deleted");
-        std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(out.0.join("notes.txt"), "mine").unwrap();
-        let name = "drive_20200101_000000.csv";
-        // only recordings, only by plain name, only files that are there
-        let nested = format!("Deleted/{name}");
-        for bad in ["notes.txt", "../drive_x.csv", nested.as_str(), ""] {
-            let refused = remove_recording("en", &out.0, bad);
-            assert_eq!(refused.unwrap_err(), "not a recording");
-        }
-        assert!(out.0.join("notes.txt").exists());
-        assert_eq!(
-            remove_recording("en", &out.0, name).unwrap_err(),
-            "no such recording"
-        );
-        std::fs::create_dir(out.0.join("drive_folder.csv")).unwrap();
-        let refused = remove_recording("en", &out.0, "drive_folder.csv");
-        assert_eq!(refused.unwrap_err(), "no such recording");
-        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
-        // a move that fails takes its empty file away again
-        let held = hold_free_name(&folder, name).unwrap();
-        assert!(move_onto_held(&out.0.join(name), &held).is_err());
-        assert!(!held.exists());
-    }
-
-    #[test]
-    fn the_deleted_folder_takes_a_bounded_number_of_files_of_one_name() {
-        let out = Out::new("remove-full");
-        let folder = out.0.join("Deleted");
-        std::fs::create_dir_all(&folder).unwrap();
-        assert_eq!(kept_name("drive_a.csv", 1), "drive_a.csv");
-        assert_eq!(kept_name("drive_a.csv", 3), "drive_a-3.csv");
-        for attempt in 1..=MAX_SAME_NAME {
-            std::fs::write(folder.join(kept_name("drive_a.csv", attempt)), "kept").unwrap();
-        }
-        std::fs::write(out.0.join("drive_a.csv"), "new").unwrap();
-        let refused = remove_recording("en", &out.0, "drive_a.csv").unwrap_err();
-        assert!(refused.contains("too many"), "{refused}");
-        assert_eq!(
-            std::fs::read_to_string(out.0.join("drive_a.csv")).unwrap(),
-            "new"
-        );
-        assert_eq!(
-            std::fs::read_dir(&folder).unwrap().count(),
-            MAX_SAME_NAME as usize
-        );
-        assert!(is_recording_name(&kept_name("drive_a.csv", 2)));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_link_named_like_a_recording_is_not_moved() {
-        let out = Out::new("remove-link");
-        std::fs::create_dir_all(&out.0).unwrap();
-        let target = out.0.join("elsewhere.txt");
-        std::fs::write(&target, "mine").unwrap();
-        let link = out.0.join("drive_link.csv");
-        std::os::unix::fs::symlink(&target, &link).unwrap();
-        let refused = remove_recording("en", &out.0, "drive_link.csv");
-        assert_eq!(refused.unwrap_err(), "no such recording");
-        assert!(link.symlink_metadata().is_ok() && target.exists());
-        assert!(!out.0.join("Deleted").join("drive_link.csv").exists());
     }
 
     #[test]
@@ -848,10 +657,6 @@ mod tests {
             let refused = analyse_recording("en", &out.0.join("inner"), name, None);
             assert_eq!(refused.unwrap_err(), "not a recording", "{name}");
         }
-        for name in ["drive_a.csv", "drive_SIM_20261222_150000.csv"] {
-            assert!(is_recording_name(name), "{name}");
-        }
-        assert!(!is_recording_name("drive_a.csv.txt") && !is_recording_name("drive_ a.csv"));
     }
 
     #[test]
@@ -932,6 +737,22 @@ mod tests {
             rows >= 20 && dense >= 1 && dense <= rows / 10 + 1,
             "{dense} of {rows}"
         );
+    }
+
+    #[test]
+    fn the_file_being_written_is_named_by_the_event_that_opens_it() {
+        let open = json!({ "kind": "recording", "path": "/a/b/drive_20200101_000000.csv" });
+        assert_eq!(
+            recording_name(&open).as_deref(),
+            Some("drive_20200101_000000.csv")
+        );
+        let done = json!({ "kind": "finished", "path": "/a/b/drive_20200101_000000.csv" });
+        assert_eq!(recording_name(&done), None);
+        assert_eq!(
+            recording_name(&json!({ "kind": "recording", "path": "/a/notes.txt" })),
+            None
+        );
+        assert_eq!(recording_name(&json!({ "kind": "recording" })), None);
     }
 
     #[test]

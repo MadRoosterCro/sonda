@@ -468,18 +468,6 @@ function readout(t, label, value, unit, rec, locale) {
 }
 
 // `analyse`, when given, opens the charts of the recording that has just ended.
-// What the delete step under the file picker shows. The question stands only for
-// the file it was asked about, so choosing another file withdraws it. `engaged`
-// says a recording or a read is under way, when nothing is deleted.
-function removalView(removal, recording, engaged) {
-  const confirm = Boolean(recording) && removal.asking === recording;
-  return {
-    ask: Boolean(recording) && !confirm,
-    confirm,
-    locked: engaged || removal.busy,
-  };
-}
-
 // A recording is slower than asked when, over its last seconds, the car answers
 // clearly fewer rows a second than the setting. One slow second says nothing.
 const SLOW_WINDOWS = 10;
