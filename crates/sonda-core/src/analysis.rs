@@ -1,0 +1,446 @@
+//! Reads a recording back and prepares it for charts: actual against commanded.
+
+use serde_json::{json, Value};
+
+use crate::error::{Error, Result};
+use crate::i18n::tr;
+use crate::pids::round2;
+
+/// Actual is flagged when it is this far from commanded, relative to commanded.
+const GAP_RATIO: f64 = 0.15;
+/// Shorter deviations are normal while a value catches up, so they are not flagged.
+const GAP_MIN_S: f64 = 1.0;
+/// A hole this many sample periods long (a lost connection, unanswered reads) ends a
+/// deviation, so two short ones on either side of it are not joined into a long one.
+const HOLE_PERIODS: f64 = 3.0;
+/// More points than a chart can show are thinned out.
+const MAX_POINTS: usize = 800;
+
+struct Trace {
+    id: &'static str,
+    en: &'static str,
+    hr: &'static str,
+    unit: &'static str,
+    actual: &'static str,
+    setpoint: Option<&'static str>,
+    /// Differences smaller than this, in the trace's unit, are never a deviation.
+    /// Without it a commanded value near zero would make any difference look large.
+    floor: f64,
+}
+
+const fn pair(
+    id: &'static str,
+    en: &'static str,
+    hr: &'static str,
+    unit: &'static str,
+    actual: &'static str,
+    setpoint: &'static str,
+    floor: f64,
+) -> Trace {
+    Trace {
+        id,
+        en,
+        hr,
+        unit,
+        actual,
+        setpoint: Some(setpoint),
+        floor,
+    }
+}
+
+const fn single(
+    id: &'static str,
+    en: &'static str,
+    hr: &'static str,
+    unit: &'static str,
+    actual: &'static str,
+) -> Trace {
+    Trace {
+        id,
+        en,
+        hr,
+        unit,
+        actual,
+        setpoint: None,
+        floor: 0.0,
+    }
+}
+
+const TRACES: &[Trace] = &[
+    pair(
+        "boost",
+        "Boost pressure",
+        "Tlak punjenja",
+        "kPa",
+        "boost_a_actual_kpa",
+        "boost_a_cmd_kpa",
+        10.0,
+    ),
+    pair(
+        "rail",
+        "Rail pressure",
+        "Tlak u railu",
+        "bar",
+        "rail_actual_bar",
+        "rail_cmd_bar",
+        50.0,
+    ),
+    pair(
+        "torque",
+        "Torque",
+        "Moment",
+        "%",
+        "torque_actual_pct",
+        "torque_demand_pct",
+        5.0,
+    ),
+    pair(
+        "egr",
+        "EGR",
+        "EGR",
+        "%",
+        "egr_a_actual_pct",
+        "egr_a_cmd_pct",
+        5.0,
+    ),
+    pair(
+        "vgt",
+        "Turbo vanes",
+        "Lopatice turba",
+        "%",
+        "vgt_a_actual_pct",
+        "vgt_a_cmd_pct",
+        5.0,
+    ),
+    single(
+        "rpm",
+        "Engine speed",
+        "Okretaji",
+        "min\u{207b}\u{b9}",
+        "rpm",
+    ),
+    single("speed", "Speed", "Brzina", "km/h", "speed_kmh"),
+    single(
+        "pedal",
+        "Accelerator pedal",
+        "Papučica gasa",
+        "%",
+        "pedal_d_pct",
+    ),
+    single("map", "Intake pressure", "Tlak u usisu", "kPa", "map_kpa"),
+];
+
+/// One row of a trace: time, actual, commanded.
+type Point = (f64, f64, Option<f64>);
+
+struct Table<'a> {
+    header: Vec<&'a str>,
+    rows: Vec<Vec<&'a str>>,
+    time: usize,
+}
+
+impl<'a> Table<'a> {
+    fn parse(text: &'a str) -> Result<Table<'a>> {
+        // A recording still being written can end in a half-written row.
+        let complete = text.rfind('\n').map_or("", |end| &text[..=end]);
+        let mut lines = complete.lines();
+        let header: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();
+        let not_ours = || Error::Io(tr("not a Sonda recording", "nije Sondina snimka").into());
+        let time = header
+            .iter()
+            .position(|c| *c == "t_s")
+            .ok_or_else(not_ours)?;
+        let rows = lines
+            .filter(|l| !l.is_empty())
+            .map(|l| l.split(',').collect())
+            .collect();
+        Ok(Table { header, rows, time })
+    }
+
+    fn column(&self, name: &str) -> Option<usize> {
+        self.header.iter().position(|c| *c == name)
+    }
+
+    fn number(row: &[&str], index: usize) -> Option<f64> {
+        row.get(index)?
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())
+    }
+
+    /// Rows where the actual value is present. Slow values leave cells empty.
+    fn points(&self, trace: &Trace) -> Option<Vec<Point>> {
+        let actual = self.column(trace.actual)?;
+        let setpoint = trace.setpoint.and_then(|name| self.column(name));
+        let point = |row: &Vec<&str>| {
+            let commanded = setpoint.and_then(|index| Self::number(row, index));
+            Some((
+                Self::number(row, self.time)?,
+                Self::number(row, actual)?,
+                commanded,
+            ))
+        };
+        let points: Vec<Point> = self.rows.iter().filter_map(point).collect();
+        (!points.is_empty()).then_some(points)
+    }
+}
+
+/// How far actual is from commanded, as a signed share of commanded. `None` when
+/// there is no commanded value to compare with.
+fn deviation(point: &Point) -> Option<f64> {
+    let commanded = point.2.filter(|c| c.abs() > f64::EPSILON)?;
+    Some((point.1 - commanded) / commanded.abs())
+}
+
+fn median_step(points: &[Point]) -> f64 {
+    let mut steps: Vec<f64> = points.windows(2).map(|w| w[1].0 - w[0].0).collect();
+    steps.sort_by(f64::total_cmp);
+    steps.get(steps.len() / 2).copied().unwrap_or(0.0)
+}
+
+/// A deviation that is still open: where it began, its last point, its worst share.
+type Run = (f64, f64, f64);
+
+fn extend(run: Option<Run>, t: f64, share: f64) -> Run {
+    let (from, _, worst) = run.unwrap_or((t, t, share));
+    let worst = if share.abs() > worst.abs() {
+        share
+    } else {
+        worst
+    };
+    (from, t, worst)
+}
+
+/// Stretches of at least `GAP_MIN_S` where actual stays away from commanded.
+fn gaps(points: &[Point], floor: f64) -> Vec<Value> {
+    let hole = (median_step(points) * HOLE_PERIODS).max(GAP_MIN_S);
+    let mut found = Vec::new();
+    let mut open: Option<Run> = None;
+    let mut close = |run: Option<Run>| {
+        if let Some((from, to, worst)) = run.filter(|(from, to, _)| to - from >= GAP_MIN_S) {
+            found.push(json!({ "from": from, "to": to, "percent": (worst * 100.0).round() }));
+        }
+    };
+    for point in points {
+        if open.is_some_and(|(_, last, _)| point.0 - last > hole) {
+            close(open.take());
+        }
+        // a row without a commanded value says nothing, so it neither opens nor ends one
+        let (Some(share), Some(commanded)) = (deviation(point), point.2) else {
+            continue;
+        };
+        if share.abs() > GAP_RATIO && (point.1 - commanded).abs() > floor {
+            open = Some(extend(open, point.0, share));
+        } else {
+            close(open.take());
+        }
+    }
+    close(open);
+    found
+}
+
+/// At most `MAX_POINTS` points: the lowest and the highest of each stretch, so a short
+/// dip or peak stays visible however long the recording is.
+fn thin(points: &[Point]) -> Vec<&Point> {
+    let size = (points.len() * 2).div_ceil(MAX_POINTS).max(1);
+    if size <= 2 {
+        return points.iter().collect();
+    }
+    points.chunks(size).flat_map(extremes).collect()
+}
+
+/// The lowest and the highest point of a stretch, in time order.
+fn extremes(chunk: &[Point]) -> Vec<&Point> {
+    let by_value = |a: &&Point, b: &&Point| a.1.total_cmp(&b.1);
+    let low = chunk.iter().min_by(by_value);
+    let high = chunk.iter().max_by(by_value);
+    let mut pair: Vec<&Point> = low.into_iter().chain(high).collect();
+    pair.sort_by(|a, b| a.0.total_cmp(&b.0));
+    pair.dedup_by(|a, b| a.0 == b.0);
+    pair
+}
+
+fn trace_json(trace: &Trace, points: &[Point]) -> Value {
+    let shown = thin(points);
+    let has_setpoint = points.iter().any(|p| p.2.is_some());
+    let setpoint: Vec<Option<f64>> = shown.iter().map(|p| p.2.map(round2)).collect();
+    json!({
+        "id": trace.id,
+        "label": tr(trace.en, trace.hr),
+        "unit": trace.unit,
+        "t": shown.iter().map(|p| p.0).collect::<Vec<_>>(),
+        "actual": shown.iter().map(|p| round2(p.1)).collect::<Vec<_>>(),
+        "setpoint": has_setpoint.then_some(setpoint),
+        "gaps": gaps(points, trace.floor),
+    })
+}
+
+/// The charts a recording can give. Values the car did not provide are left out.
+pub fn analyse(csv: &str) -> Result<Value> {
+    let table = Table::parse(csv)?;
+    let traces: Vec<Value> = TRACES
+        .iter()
+        .filter_map(|trace| Some(trace_json(trace, &table.points(trace)?)))
+        .collect();
+    let last = table
+        .rows
+        .last()
+        .and_then(|row| Table::number(row, table.time));
+    Ok(json!({
+        "rows": table.rows.len(),
+        "duration_s": last.unwrap_or(0.0),
+        "traces": traces,
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Ten rows a second: commanded 200, actual as given by `actual(t)`.
+    fn recording(actual: impl Fn(f64) -> f64, seconds: u32) -> String {
+        let mut csv = String::from("time,t_s,link,rpm,boost_a_cmd_kpa,boost_a_actual_kpa,raw_0C\n");
+        for i in 0..seconds * 10 {
+            let t = f64::from(i) / 10.0;
+            csv += &format!("x,{t:.3},1,800,200,{},0c80\n", actual(t));
+        }
+        csv
+    }
+
+    fn boost(report: &Value) -> &Value {
+        report["traces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["id"] == "boost")
+            .unwrap()
+    }
+
+    #[test]
+    fn a_long_deviation_is_flagged_and_a_short_one_is_not() {
+        // 2.0 to 4.9 s far below commanded, and a 0.5 s dip at 7.0 s
+        let low = |t: f64| (2.0..5.0).contains(&t) || (7.0..7.5).contains(&t);
+        let report = analyse(&recording(|t| if low(t) { 120.0 } else { 195.0 }, 10)).unwrap();
+        let gaps = boost(&report)["gaps"].as_array().unwrap();
+        assert_eq!(gaps.len(), 1, "{gaps:?}");
+        assert_eq!(gaps[0], json!({ "from": 2.0, "to": 4.9, "percent": -40.0 }));
+    }
+
+    #[test]
+    fn a_deviation_inside_the_tolerance_is_not_flagged() {
+        let report = analyse(&recording(|_| 172.0, 10)).unwrap();
+        assert!(boost(&report)["gaps"].as_array().unwrap().is_empty());
+        let report = analyse(&recording(|_| 168.0, 10)).unwrap();
+        assert_eq!(boost(&report)["gaps"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn only_recorded_values_become_charts_and_empty_cells_are_skipped() {
+        let csv = "time,t_s,link,rpm,coolant_c,raw_0C\nx,0.0,1,800,88,0c80\nx,0.2,1,,,\n\
+                   x,0.4,1,900,,0e10\n";
+        let report = analyse(csv).unwrap();
+        let traces = report["traces"].as_array().unwrap();
+        assert_eq!(traces.len(), 1);
+        assert_eq!(traces[0]["id"], "rpm");
+        assert_eq!(traces[0]["t"], json!([0.0, 0.4]));
+        assert_eq!(traces[0]["actual"], json!([800.0, 900.0]));
+        assert!(traces[0]["setpoint"].is_null());
+        assert_eq!(report["rows"], 3);
+        assert_eq!(report["duration_s"], 0.4);
+    }
+
+    fn torque(rows: &[(f64, &str, &str)]) -> Value {
+        let mut csv = String::from("time,t_s,link,torque_demand_pct,torque_actual_pct\n");
+        for (t, demand, actual) in rows {
+            csv += &format!("x,{t:.1},1,{demand},{actual}\n");
+        }
+        let report = analyse(&csv).unwrap();
+        report["traces"][0]["gaps"].clone()
+    }
+
+    fn every_tenth(from: u32, to: u32, demand: &str, actual: &str) -> Vec<(f64, String)> {
+        (from..to)
+            .map(|i| (f64::from(i) / 10.0, format!("{demand},{actual}")))
+            .collect()
+    }
+
+    fn gaps_of(rows: &[(f64, String)]) -> Value {
+        let split: Vec<(f64, &str, &str)> = rows
+            .iter()
+            .map(|(t, cells)| {
+                let (demand, actual) = cells.split_once(',').unwrap();
+                (*t, demand, actual)
+            })
+            .collect();
+        torque(&split)
+    }
+
+    #[test]
+    fn a_small_difference_near_zero_is_not_a_deviation() {
+        // 2 % asked, 6 % given: four percent apart, far in relative terms only
+        assert_eq!(gaps_of(&every_tenth(0, 50, "2", "6")), json!([]));
+        assert_eq!(
+            gaps_of(&every_tenth(0, 50, "20", "26"))
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn a_hole_in_the_recording_does_not_join_two_short_deviations() {
+        let mut rows = every_tenth(0, 20, "50", "50");
+        rows.extend(every_tenth(20, 23, "50", "30"));
+        rows.extend(every_tenth(400, 403, "50", "30"));
+        rows.extend(every_tenth(403, 420, "50", "50"));
+        assert_eq!(gaps_of(&rows), json!([]));
+    }
+
+    #[test]
+    fn a_missing_commanded_value_does_not_end_a_deviation() {
+        let mut rows = every_tenth(0, 8, "50", "30");
+        rows.push((0.8, ",30".into()));
+        rows.extend(every_tenth(9, 18, "50", "30"));
+        let gaps = gaps_of(&rows);
+        assert_eq!(gaps, json!([{ "from": 0.0, "to": 1.7, "percent": -40.0 }]));
+    }
+
+    #[test]
+    fn a_half_written_last_row_is_ignored() {
+        let csv = "time,t_s,link,rpm\nx,0.0,1,800\nx,0.2,1,900\nx,0.4,1,9";
+        let report = analyse(csv).unwrap();
+        assert_eq!(report["rows"], 2);
+        assert_eq!(report["traces"][0]["actual"], json!([800.0, 900.0]));
+    }
+
+    #[test]
+    fn a_file_that_is_not_a_recording_is_refused() {
+        assert!(analyse("a,b,c\n1,2,3\n").is_err());
+        assert!(analyse("").is_err());
+    }
+
+    #[test]
+    fn long_recordings_are_thinned_for_the_chart_but_not_for_the_gaps() {
+        let report = analyse(&recording(|t| if t < 3.0 { 100.0 } else { 200.0 }, 200)).unwrap();
+        let trace = boost(&report);
+        assert!(trace["t"].as_array().unwrap().len() <= MAX_POINTS);
+        assert_eq!(trace["gaps"][0]["to"], 2.9);
+    }
+
+    #[test]
+    fn a_short_dip_survives_thinning() {
+        // two rows at 60 inside 200 seconds at 195
+        let dip = |t: f64| {
+            if (100.15..100.35).contains(&t) {
+                60.0
+            } else {
+                195.0
+            }
+        };
+        let report = analyse(&recording(dip, 200)).unwrap();
+        let actual = boost(&report)["actual"].as_array().unwrap();
+        assert!(actual.len() <= MAX_POINTS);
+        assert!(actual.contains(&json!(60.0)), "the dip was thinned away");
+    }
+}

@@ -3,6 +3,7 @@
 //! This crate has no user interface and opens no network connection except to the
 //! car on the local link. Every request passes the allowlist in [`safety`].
 
+pub mod analysis;
 pub mod clock;
 pub mod discovery;
 pub mod doip;

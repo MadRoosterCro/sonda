@@ -47,6 +47,19 @@ fn drive(t: f64) -> (f64, f64, f64) {
     }
 }
 
+/// Boost control: commanded follows the pedal at once, actual builds up over 6
+/// seconds and stays a little short, so a recording has something to analyse.
+fn boost(t: f64, pedal: f64) -> Vec<u8> {
+    let built = ((t % 40.0 - 8.0) / 6.0).clamp(0.0, 1.0);
+    let commanded = 100.0 + pedal * 1.6;
+    let actual = 100.0 + pedal * 1.6 * 0.94 * built;
+    let mut data = vec![0b0000_0011];
+    data.extend(be16(commanded * 32.0));
+    data.extend(be16(actual * 32.0));
+    data.extend([0; 5]);
+    data
+}
+
 fn be16(v: f64) -> Vec<u8> {
     (v.clamp(0.0, 65535.0) as u16).to_be_bytes().to_vec()
 }
@@ -71,6 +84,7 @@ fn pid_data(pid: u8, t: f64) -> Option<Vec<u8>> {
         0x42 => be16(14200.0),
         0x49 => byte((14.5 + pedal * 0.76) * 2.55),
         0x5C => byte(95.0 + 40.0),
+        0x70 => boost(t, pedal),
         _ => return None,
     })
 }
