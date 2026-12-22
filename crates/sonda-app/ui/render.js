@@ -111,6 +111,13 @@ function bullets(items) {
   return list;
 }
 
+// Said above a read the engine module did not answer: without it the read is partial.
+function incompleteNote(common, reply) {
+  if (reply.engineSilent !== true) return null;
+  const head = panelHead(common.engineSilent, status("caution", common.incomplete));
+  return panel(head, el("p", "note", common.engineSilentText));
+}
+
 function savedNote(common, reply) {
   const paths = reply.saved || [];
   if (!paths.length && !reply.saveError) return null;
@@ -307,8 +314,11 @@ function faultRows(t, modules) {
 // `actions.again` reads once more.
 function renderFaults(t, reply, common, actions) {
   const data = reply.report;
-  if (!data.modules.length) return [empty(t.emptyTitle, t.empty, actions.again, false)];
-  const silent = data.modules.some((module) => module.note);
+  if (!data.modules.length) {
+    const none = empty(t.emptyTitle, t.empty, actions.again, false);
+    return [incompleteNote(common, reply), none].filter(Boolean);
+  }
+  const silent = data.modules.some((module) => module.note) || reply.engineSilent === true;
   if (!data.total_faults && !silent) {
     const time = clockTime(data.time, common.locale);
     const clean = t.clean(data.modules.length);
@@ -323,6 +333,7 @@ function renderFaults(t, reply, common, actions) {
   );
   const rows = faultRows(t, data.modules);
   return [
+    incompleteNote(common, reply),
     summary,
     table([t.code, t.module, t.details, t.status], rows),
     savedNote(common, reply),
@@ -354,6 +365,7 @@ function renderVersions(t, data, common) {
   const flagged = verdict.kind === "gearbox_before_engine" || verdict.kind === "unknown";
   const head = panelHead(t.verdict[verdict.kind](verdict), flagged && status("caution", t.check));
   return [
+    incompleteNote(common, data),
     panel(head, el("p", "note", t.cvnNote)),
     ...data.report.modules.map((m) => versionModule(t, m)),
     savedNote(common, data),

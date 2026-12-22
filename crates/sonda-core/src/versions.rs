@@ -16,7 +16,7 @@ use crate::error::{Error, Result};
 use crate::progress::Progress;
 use crate::session::{Options, Session};
 use crate::transport::{Car, ENGINE, GEARBOX};
-use crate::uds::{hex, module_name, read_did, scan_modules_while};
+use crate::uds::{engine_silent, hex, module_name, read_did, scan_modules_while};
 
 const DID_SVK: u16 = 0xF101;
 const HEADER: usize = 17;
@@ -130,6 +130,7 @@ pub fn read_module(car: &mut Car, address: u8) -> Result<Value> {
         }
         Err(Error::NoResponse(_)) => {
             obj.insert("note".into(), json!("no response"));
+            obj.insert("silent".into(), json!(true));
         }
         Err(e) => return Err(e),
     }
@@ -214,6 +215,7 @@ pub fn collect(
         "time": crate::clock::iso_seconds(),
         "vin": options.vin(session.vin.as_deref()),
         "simulation": options.sim,
+        "engine_silent": engine_silent(&modules),
         "modules": modules,
     }))
 }

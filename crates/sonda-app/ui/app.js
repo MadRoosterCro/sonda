@@ -286,6 +286,8 @@ function showConnection() {
 function faultsEmpty() {
   const report = state.results.faults && state.results.faults.report;
   if (!report || !Array.isArray(report.modules)) return false;
+  // a read the engine did not answer is not a clean one: it has to be offered again
+  if (state.results.faults.engineSilent === true) return false;
   return !report.modules.length || (!report.total_faults && !report.modules.some((m) => m.note));
 }
 

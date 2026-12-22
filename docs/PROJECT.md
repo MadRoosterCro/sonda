@@ -69,6 +69,11 @@ App:
   connects, reads and returns JSON. `src/lib.rs` exposes them to the window, holds the
   stop flags for a recording and for a module read, and on macOS adds Settings to the
   app menu.
+  A fault or software report says `engine_silent` when the engine module is not
+  among the modules read or gave no answer at all (such a module carries `silent`; one
+  that refused the read did answer). The window and the fault text file call that
+  read incomplete: on G-series cars it happens with the engine off, and the gearbox
+  and stability modules are missing with it.
 - `sonda-app/src/history.rs`: marks the faults that the newest saved report of the same
   car did not have. It reads Sonda's own `faults_*.json` files in the output folder,
   compares chassis number and simulated or real, and stores nothing new. A hidden
@@ -173,6 +178,8 @@ when the owner asked for the Tauri app the same day.
 ## Known gaps
 
 - DoIP is not confirmed on a real car.
+- A car with no module at the engine address would have every read called incomplete.
+  Whether any F- or G-series car is like that was not checked.
 - The programming date layout was not compared against ISTA.
 - No duplication checker is set up yet. It would be a new dev dependency.
 - The app offers 1, 5 or 10 rows per second for a recording; the command line takes
@@ -186,7 +193,8 @@ when the owner asked for the Tauri app the same day.
 - The app was built and started on macOS only. On 2026-12-22 its window read a real
   car there: connection check, faults, software of all modules, live values and a
   recording. Changes since are checked in a browser with simulated data. Windows,
-  Linux, iOS and Android builds were not tried. Mobile builds need the Tauri CLI, Xcode and Android Studio.
+  Linux, iOS and Android builds were not tried. Mobile builds need the Tauri CLI,
+  Xcode and Android Studio.
 - The window's scripts are tested only where they touch no page: settings, number
   format, the texts of both languages and the chart's deviation data. What is drawn
   and how the views change is checked by hand.

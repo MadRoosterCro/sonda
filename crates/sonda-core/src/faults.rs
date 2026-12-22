@@ -12,7 +12,7 @@ use crate::i18n::tr;
 use crate::progress::Progress;
 use crate::session::{Options, Session};
 use crate::transport::Car;
-use crate::uds::{hex, module_name, scan_modules_while};
+use crate::uds::{engine_silent, hex, module_name, scan_modules_while};
 
 /// All status bits except "test not completed" (0x10, 0x40), which are not faults.
 const MASK: u8 = 0xAF;
@@ -124,6 +124,7 @@ pub fn read_module(car: &mut Car, address: u8) -> Result<Value> {
             }
             Err(Error::NoResponse(_)) => {
                 module["note"] = json!("no response to the fault read");
+                module["silent"] = json!(true);
                 break;
             }
             Err(e) => return Err(e),
@@ -217,6 +218,7 @@ pub fn collect(
         "link": session.car.link_name(),
         "simulation": options.sim,
         "total_faults": count(&modules),
+        "engine_silent": engine_silent(&modules),
         "modules": modules,
     }))
 }
@@ -336,6 +338,15 @@ fn notes() -> [&'static str; 5] {
 pub fn report(result: &Value) -> String {
     let modules = list(result, "modules");
     let mut lines = header_lines(result, &modules);
+    if result["engine_silent"] == true {
+        let warning = tr(
+            "INCOMPLETE: the engine module did not answer. On G-series cars the engine, \
+             gearbox and stability modules answer only with the engine running.",
+            "NEPOTPUNO: računalo motora nije odgovorilo. Na G seriji računala motora, \
+             mjenjača i stabilnosti odgovaraju samo dok motor radi.",
+        );
+        lines.extend([warning.to_string(), String::new()]);
+    }
     lines.extend(modules.iter().flat_map(module_lines));
     lines.extend(notes().iter().map(|n| n.to_string()));
     lines.join("\n") + "\n"
@@ -344,6 +355,15 @@ pub fn report(result: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_report_without_the_engine_says_it_is_incomplete() {
+        let body = json!({ "address": 0x40, "name": "BDC", "faults": [] });
+        let whole = json!({ "modules": [body], "engine_silent": false });
+        let partial = json!({ "modules": [body], "engine_silent": true });
+        assert!(!report(&whole).contains("INCOMPLETE"));
+        assert!(report(&partial).contains("INCOMPLETE"));
+    }
 
     #[test]
     fn parses_fault_list() {

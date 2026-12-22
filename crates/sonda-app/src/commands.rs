@@ -182,7 +182,10 @@ pub fn read_faults(request: &Request, out: &Path, emit: &mut dyn FnMut(Value) ->
     if let Some(seen) = before {
         history::mark_new(&mut report, &seen);
     }
-    Ok(json!({ "report": report, "saved": saved, "saveError": save_error }))
+    let silent = report["engine_silent"] == true;
+    Ok(json!({
+        "report": report, "saved": saved, "saveError": save_error, "engineSilent": silent,
+    }))
 }
 
 fn verdict_json(verdict: &Verdict) -> Value {
@@ -217,7 +220,11 @@ pub fn read_versions(
     let (saved, save_error) = save_all(&files);
     let modules = report["modules"].as_array().cloned().unwrap_or_default();
     let verdict = verdict_json(&verdict_of(&modules));
-    Ok(json!({ "report": report, "verdict": verdict, "saved": saved, "saveError": save_error }))
+    let silent = report["engine_silent"] == true;
+    Ok(json!({
+        "report": report, "verdict": verdict, "saved": saved, "saveError": save_error,
+        "engineSilent": silent,
+    }))
 }
 
 fn signal_json(signal: &Signal) -> Value {
@@ -365,6 +372,16 @@ mod tests {
             let id = std::process::id();
             Out(std::env::temp_dir().join(format!("sonda-app-test-{id}-{name}")))
         }
+    }
+
+    #[test]
+    fn a_read_tells_the_window_whether_the_engine_answered() {
+        let out = Out::new("silent");
+        let request = sim(false, "en");
+        let faults = read_faults(&request, &out.0, &mut |_| true).unwrap();
+        let versions = read_versions(&request, true, &out.0, &mut |_| true).unwrap();
+        assert_eq!(faults["engineSilent"], false);
+        assert_eq!(versions["engineSilent"], false);
     }
 
     fn all_faults(report: &Value) -> Vec<Value> {

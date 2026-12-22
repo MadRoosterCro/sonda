@@ -2,6 +2,8 @@
 
 use std::time::Duration;
 
+use serde_json::Value;
+
 use crate::error::{Error, Result};
 use crate::i18n::tr;
 use crate::transport::{Car, ENGINE, FUNCTIONAL, TESTER};
@@ -132,6 +134,14 @@ pub fn engine_answers(car: &mut Car) -> Result<bool> {
     }
 }
 
+/// Whether a report lacks the engine module: it is not among the modules read, or it
+/// gave no answer at all. A module that refused the read did answer. On G-series cars
+/// this means the engine is not running, and gearbox and stability are missing too.
+pub fn engine_silent(modules: &[Value]) -> bool {
+    let answered = |module: &Value| module["address"] == ENGINE && module["silent"] != true;
+    !modules.iter().any(answered)
+}
+
 /// Hides the serial part of a VIN (the last 7 characters) for sharing.
 pub fn mask_vin(vin: &str) -> String {
     let total = vin.chars().count();
@@ -143,6 +153,20 @@ pub fn mask_vin(vin: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn the_engine_is_silent_when_absent_or_unanswering_but_not_when_it_refuses() {
+        let body = json!({ "address": 0x40 });
+        let engine = json!({ "address": ENGINE });
+        let refused = json!({ "address": ENGINE, "note": "refused: NRC 0x22" });
+        let mute = json!({ "address": ENGINE, "note": "no response", "silent": true });
+        assert!(engine_silent(&[]));
+        assert!(engine_silent(std::slice::from_ref(&body)));
+        assert!(engine_silent(&[body.clone(), mute]));
+        assert!(!engine_silent(&[body.clone(), engine]));
+        assert!(!engine_silent(&[body, refused]));
+    }
 
     #[test]
     fn masks_the_serial_part_of_a_vin() {
