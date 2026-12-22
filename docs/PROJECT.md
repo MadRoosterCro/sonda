@@ -30,6 +30,9 @@ Run from the repository root. A change is done when all of these pass, in this o
     node --test "crates/sonda-app/ui-tests/*.test.mjs"
     cargo fmt --check
 
+GitHub runs the same commands on every push to `main` and on every pull request
+(`.github/workflows/checks.yml`, on macOS, with read-only access to the repository).
+
 Run the app in development with `cargo run -p sonda-app`.
 
 `cargo fmt` runs last. If it rewrites files, repeat the checks before it. The two
