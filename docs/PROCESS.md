@@ -25,7 +25,15 @@ process, this document wins.
 
 - Simple and direct. No layers for future needs.
 - New code that replaces existing code behaves the same.
-- Shared code lives in one place. No copies.
+- Shared code lives in one place. No copies; where a second copy would appear, the
+  first is moved to where both can use it.
+- No bare numbers or strings with a meaning. A limit, threshold, identifier or name
+  used by the logic is a named constant, with a short note on where the value comes
+  from when that is not obvious.
+- No empty stubs or placeholders. A function either does its work or is not there.
+- No unused variables, constants, parameters, imports or functions, on any system
+  the code is built for. What only one system needs is limited to that system.
+- No dead code: nothing commented out, nothing unreachable, nothing kept for later.
 
 ## Tests
 
