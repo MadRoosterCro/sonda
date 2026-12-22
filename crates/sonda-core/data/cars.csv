@@ -1,2 +1,979 @@
 wmi,type_code,name,rated_kw,mass_kg,source
+3MF,13DM,BMW M2 (2-Series),,,NHTSA vPIC 2026-12
+3MF,23DM,BMW M2 (2-Series),353,,NHTSA vPIC 2026-12; power converted from hp
+3MW,23CM,BMW 230i (2-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+3MW,33CM,BMW 230i (2-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+3MW,39FF,BMW 330e (3-Series),,,NHTSA vPIC 2026-12
+3MW,39FS,BMW 330e (3-Series),,,NHTSA vPIC 2026-12
+3MW,43CM,BMW M240i (2-Series),285,,NHTSA vPIC 2026-12; power converted from hp
+3MW,49FF,BMW 340i (3-Series),285,,NHTSA vPIC 2026-12; power converted from hp
+3MW,49FS,BMW M340i (3-Series),285,,NHTSA vPIC 2026-12; power converted from hp
+3MW,53CM,BMW M240i (2-Series),285,,NHTSA vPIC 2026-12; power converted from hp
+3MW,59FT,BMW M340i (3-Series),288,,NHTSA vPIC 2026-12; power converted from hp
+3MW,5P7J,BMW 330e (3-Series),,,NHTSA vPIC 2026-12
+3MW,5P9J,BMW 330e (3-Series),,,NHTSA vPIC 2026-12
+3MW,5R1C,BMW 330i (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+3MW,5R1J,BMW 330i (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+3MW,5R1R,BMW 330i (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+3MW,5R7J,BMW 330i (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+3MW,5R7R,BMW 330i (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+3MW,5U7J,BMW M340i (3-Series),285,,NHTSA vPIC 2026-12; power converted from hp
+3MW,5U9J,BMW M340i (3-Series),285,,NHTSA vPIC 2026-12; power converted from hp
+3MW,69CW,BMW 330i (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+3MW,69FF,BMW 330i (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+3MW,69FT,BMW M340i (3-Series),288,,NHTSA vPIC 2026-12; power converted from hp
+3MW,89CW,BMW 330i (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+3MW,89FF,BMW 330i (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+4US,BT33,BMW Z4,137,,NHTSA vPIC 2026-12; power converted from hp
+4US,BT53,BMW Z4,168,,NHTSA vPIC 2026-12; power converted from hp
+4US,BU33,BMW Z4,160,,NHTSA vPIC 2026-12; power converted from hp
+4US,BU53,BMW Z4,190,,NHTSA vPIC 2026-12; power converted from hp
+4US,CD13,BMW 328i (3-Series),142,,NHTSA vPIC 2026-12; power converted from hp
+4US,CD23,BMW 328i (3-Series),142,,NHTSA vPIC 2026-12; power converted from hp
+4US,CD73,BMW 318i (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+4US,CD83,BMW 318i (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+4US,CH33,BMW Z3,142,,NHTSA vPIC 2026-12; power converted from hp
+4US,CH73,BMW Z3,102,,NHTSA vPIC 2026-12; power converted from hp
+4US,CH93,BMW Z3,125,,NHTSA vPIC 2026-12; power converted from hp
+4US,CJ33,BMW Z3,,,NHTSA vPIC 2026-12
+4US,CK53,BMW Z3,142,,NHTSA vPIC 2026-12; power converted from hp
+4US,CK73,BMW Z3,168,,NHTSA vPIC 2026-12; power converted from hp
+4US,CN33,BMW Z3,137,,NHTSA vPIC 2026-12; power converted from hp
+4US,CN53,BMW Z3,168,,NHTSA vPIC 2026-12; power converted from hp
+4US,DU53,BMW Z4,190,,NHTSA vPIC 2026-12; power converted from hp
+4US,FE43,BMW X5,190,,NHTSA vPIC 2026-12; power converted from hp
+4US,FE83,BMW X5,265,,NHTSA vPIC 2026-12; power converted from hp
+5UM,BT93,BMW Z4,,,NHTSA vPIC 2026-12
+5UM,CL93,BMW Z3,235,,NHTSA vPIC 2026-12; power converted from hp
+5UM,CN93,BMW Z3,235,,NHTSA vPIC 2026-12; power converted from hp
+5UM,DU93,BMW Z4,246,,NHTSA vPIC 2026-12; power converted from hp
+5UX,2V1C,BMW X4,179,,NHTSA vPIC 2026-12; power converted from hp
+5UX,2V5C,BMW X4,265,,NHTSA vPIC 2026-12; power converted from hp
+5UX,33DT,BMW X4,185,,NHTSA vPIC 2026-12; power converted from hp
+5UX,43DP,BMW X3,185,,NHTSA vPIC 2026-12; power converted from hp
+5UX,43DT,BMW X4,285,,NHTSA vPIC 2026-12; power converted from hp
+5UX,43EM,BMW X7,471,,NHTSA vPIC 2026-12; power converted from hp
+5UX,53DP,BMW X3,185,,NHTSA vPIC 2026-12; power converted from hp
+5UX,53KA,BMW X3,190,,NHTSA vPIC 2026-12; power converted from hp
+5UX,63HV,BMW iX5,425,,NHTSA vPIC 2026-12; power converted from hp
+5UX,83DP,BMW X3,285,,NHTSA vPIC 2026-12; power converted from hp
+5UX,83GP,BMW X3,326,,NHTSA vPIC 2026-12; power converted from hp
+5UX,CR4C,BMW X5,,,NHTSA vPIC 2026-12
+5UX,CR6C,BMW X5,250,,NHTSA vPIC 2026-12; power converted from hp
+5UX,CW2C,BMW X7,250,,NHTSA vPIC 2026-12; power converted from hp
+5UX,CW6C,BMW X7,,,NHTSA vPIC 2026-12
+5UX,CX4C,BMW X7,340,,NHTSA vPIC 2026-12; power converted from hp
+5UX,CX6C,BMW X7,,,NHTSA vPIC 2026-12
+5UX,CY4C,BMW X6,250,,NHTSA vPIC 2026-12; power converted from hp
+5UX,CY6C,BMW X6,250,,NHTSA vPIC 2026-12; power converted from hp
+5UX,CY8C,BMW X6,390,,NHTSA vPIC 2026-12; power converted from hp
+5UX,FA13,BMW X5,168,,NHTSA vPIC 2026-12; power converted from hp
+5UX,FA53,BMW X5,168,,NHTSA vPIC 2026-12; power converted from hp
+5UX,FA93,BMW X5,265,,NHTSA vPIC 2026-12; power converted from hp
+5UX,FB33,BMW X5,216,,NHTSA vPIC 2026-12; power converted from hp
+5UX,FB53,BMW X5,,,NHTSA vPIC 2026-12
+5UX,FB93,BMW X5,,,NHTSA vPIC 2026-12
+5UX,FE43,BMW X5,,,NHTSA vPIC 2026-12
+5UX,FE4C,BMW X5,194,,NHTSA vPIC 2026-12; power converted from hp
+5UX,FE83,BMW X5,,,NHTSA vPIC 2026-12
+5UX,FE8C,BMW X5,261,,NHTSA vPIC 2026-12; power converted from hp
+5UX,FF03,BMW X5,198,,NHTSA vPIC 2026-12; power converted from hp
+5UX,FF0C,BMW X5,198,,NHTSA vPIC 2026-12; power converted from hp
+5UX,FG2C,BMW X6,224,,NHTSA vPIC 2026-12; power converted from hp
+5UX,FG43,BMW X6,224,,NHTSA vPIC 2026-12; power converted from hp
+5UX,FG4C,BMW X6,224,,NHTSA vPIC 2026-12; power converted from hp
+5UX,FG83,BMW X6,298,,NHTSA vPIC 2026-12; power converted from hp
+5UX,FG8C,BMW X6,,,NHTSA vPIC 2026-12
+5UX,FH0C,BMW X6,,,NHTSA vPIC 2026-12
+5UX,JU2C,BMW X5,340,,NHTSA vPIC 2026-12; power converted from hp
+5UX,JU4C,BMW X5,390,,NHTSA vPIC 2026-12; power converted from hp
+5UX,KR0C,BMW X5,224,,NHTSA vPIC 2026-12; power converted from hp
+5UX,KR2C,BMW X5,224,,NHTSA vPIC 2026-12; power converted from hp
+5UX,KR6C,BMW X5,,,NHTSA vPIC 2026-12
+5UX,KS4C,BMW X5,,,NHTSA vPIC 2026-12
+5UX,KT0C,BMW X5,230,,NHTSA vPIC 2026-12; power converted from hp
+5UX,KU0C,BMW X6,224,,NHTSA vPIC 2026-12; power converted from hp
+5UX,KU2C,BMW X6,224,,NHTSA vPIC 2026-12; power converted from hp
+5UX,KU6C,BMW X6,330,,NHTSA vPIC 2026-12; power converted from hp
+5UX,TA6C,BMW X5,210,,NHTSA vPIC 2026-12; power converted from hp
+5UX,TR7C,BMW X3,185,,NHTSA vPIC 2026-12; power converted from hp
+5UX,TR9C,BMW X3,185,,NHTSA vPIC 2026-12; power converted from hp
+5UX,TS1C,BMW X3,185,,NHTSA vPIC 2026-12; power converted from hp
+5UX,TS3C,BMW X3,265,,NHTSA vPIC 2026-12; power converted from hp
+5UX,TY3C,BMW X3,185,,NHTSA vPIC 2026-12; power converted from hp
+5UX,TY5C,BMW X3,185,,NHTSA vPIC 2026-12; power converted from hp
+5UX,TY9C,BMW X3,265,,NHTSA vPIC 2026-12; power converted from hp
+5UX,UJ3C,BMW X4,179,,NHTSA vPIC 2026-12; power converted from hp
+5UX,UJ5C,BMW X4,265,,NHTSA vPIC 2026-12; power converted from hp
+5UX,WX5C,BMW X3,179,,NHTSA vPIC 2026-12; power converted from hp
+5UX,WX7C,BMW X3,224,,NHTSA vPIC 2026-12; power converted from hp
+5UX,WX9C,BMW X3,180,,NHTSA vPIC 2026-12; power converted from hp
+5UX,WY3C,BMW X3,135,,NHTSA vPIC 2026-12; power converted from hp
+5UX,WZ7C,BMW X3,180,,NHTSA vPIC 2026-12; power converted from hp
+5UX,XW3C,BMW X4,,,NHTSA vPIC 2026-12
+5UX,XW5C,BMW X4,224,,NHTSA vPIC 2026-12; power converted from hp
+5UX,XW7C,BMW X4,265,,NHTSA vPIC 2026-12; power converted from hp
+5UX,ZV4C,BMW X5,224,,NHTSA vPIC 2026-12; power converted from hp
+5UX,ZV8C,BMW X5,298,,NHTSA vPIC 2026-12; power converted from hp
+5UX,ZW0C,BMW X5,198,,NHTSA vPIC 2026-12; power converted from hp
+5YM,13EC,BMW X3,353,,NHTSA vPIC 2026-12; power converted from hp
+5YM,13ET,BMW X5,460,,NHTSA vPIC 2026-12; power converted from hp
+5YM,23CS,BMW XM,,,NHTSA vPIC 2026-12
+5YM,23EC,BMW X4,353,,NHTSA vPIC 2026-12; power converted from hp
+5YM,23ET,BMW X6,460,,NHTSA vPIC 2026-12; power converted from hp
+5YM,33CS,BMW XM,550,,NHTSA vPIC 2026-12; power converted from hp
+5YM,CY0C,BMW X6,447,,NHTSA vPIC 2026-12; power converted from hp
+5YM,GY0C,BMW X5,414,,NHTSA vPIC 2026-12; power converted from hp
+5YM,GZ0C,BMW X6,414,,NHTSA vPIC 2026-12; power converted from hp
+5YM,JU0C,BMW X5,447,,NHTSA vPIC 2026-12; power converted from hp
+5YM,KT6C,BMW X5,423,,NHTSA vPIC 2026-12; power converted from hp
+5YM,KW8C,BMW X6,423,,NHTSA vPIC 2026-12; power converted from hp
+5YM,TS0C,BMW X3,353,,NHTSA vPIC 2026-12; power converted from hp
+5YM,UJ0C,BMW X4,353,,NHTSA vPIC 2026-12; power converted from hp
+SCA,3C67,Rolls-Royce Phantom (RR3),338,,NHTSA vPIC 2026-12; power converted from hp
+SCA,3C68,Rolls-Royce Phantom,345,,NHTSA vPIC 2026-12; power converted from hp
+SCA,664L,Rolls-Royce Ghost (RR4),420,,NHTSA vPIC 2026-12; power converted from hp
+SCA,664S,Rolls-Royce Ghost (RR4),420,,NHTSA vPIC 2026-12; power converted from hp
+SCA,665C,Rolls-Royce Wraith (RR5),465,,NHTSA vPIC 2026-12; power converted from hp
+SCA,666D,Rolls-Royce Dawn (RR6),,,NHTSA vPIC 2026-12
+SCA,673C,Rolls-Royce Phantom (RR3),338,,NHTSA vPIC 2026-12; power converted from hp
+SCA,681L,Rolls-Royce Phantom (RR01),338,,NHTSA vPIC 2026-12; power converted from hp
+SCA,681S,Rolls-Royce Phantom (RR01),338,,NHTSA vPIC 2026-12; power converted from hp
+SCA,682D,Rolls-Royce Phantom (RR2),338,,NHTSA vPIC 2026-12; power converted from hp
+SCA,683C,Rolls-Royce Phantom (RR3),338,,NHTSA vPIC 2026-12; power converted from hp
+SCA,687S,Rolls-Royce Phantom (RR11),420,,NHTSA vPIC 2026-12; power converted from hp
+SCA,688L,Rolls-Royce Phantom (RR12),420,,NHTSA vPIC 2026-12; power converted from hp
+SCA,FK4C,Rolls-Royce Ghost (RR4),420,,NHTSA vPIC 2026-12; power converted from hp
+SCA,XZ4C,Rolls-Royce Ghost (RR4),420,,NHTSA vPIC 2026-12; power converted from hp
+SCA,XZ8C,Rolls-Royce Dawn (RR6),420,,NHTSA vPIC 2026-12; power converted from hp
+SCA,YJ42,Rolls-Royce Camargue,,,NHTSA vPIC 2026-12
+SCA,ZD02,Rolls-Royce Corniche,,,NHTSA vPIC 2026-12
+SCA,ZN02,Rolls-Royce Silver Spur,,,NHTSA vPIC 2026-12
+SCA,ZN42,Rolls-Royce Silver Spur,,,NHTSA vPIC 2026-12
+SCA,ZS02,Rolls-Royce Silver Spirit,,,NHTSA vPIC 2026-12
+SCA,ZS42,Rolls-Royce Silver Spirit,,,NHTSA vPIC 2026-12
+SCA,ZW02,Rolls-Royce Touring Limousine,,,NHTSA vPIC 2026-12
+WBA,13AG,BMW 530e (5-Series),,,NHTSA vPIC 2026-12
+WBA,13AL,BMW M235i (2-Series),225,,NHTSA vPIC 2026-12; power converted from hp
+WBA,13AR,BMW M440i (4-Series),285,,NHTSA vPIC 2026-12; power converted from hp
+WBA,13AW,BMW M440i (4-Series),285,,NHTSA vPIC 2026-12; power converted from hp
+WBA,13BJ,BMW 530i (5-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,13BK,BMW M550i (5-Series),,,NHTSA vPIC 2026-12
+WBA,13FK,BMW 550e (5-Series),360,,NHTSA vPIC 2026-12; power converted from hp
+WBA,1F7C,BMW 228i (2-Series),181,,NHTSA vPIC 2026-12; power converted from hp
+WBA,1G5C,BMW 228i (2-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,1H9C,BMW M2,272,,NHTSA vPIC 2026-12; power converted from hp
+WBA,1K5C,BMW 228i (2-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,1K7C,BMW 228i (2-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,1K9C,BMW 228i (2-series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,1L9C,BMW 228i (2-series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,1M5C,BMW M235i (2-series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBA,23AT,BMW 430i (4-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,23EH,BMW 740i (7-Series),280,,NHTSA vPIC 2026-12; power converted from hp
+WBA,23FB,BMW 430i (4-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,23GG,BMW 228i (2-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2F9C,BMW 230i (2-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2G1C,BMW M240i (2-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2G3C,BMW M240i (2-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2H3C,BMW 230i (2-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2H9C,BMW 230i (2-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2J1C,BMW 230i (2-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2J3C,BMW 230i (2-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2J5C,BMW M240i (2-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2J7C,BMW M240i (2-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2K1C,BMW 230i (2-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2K9C,BMW 230i (2-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2L1C,BMW M240i (2-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2L3C,BMW M240i (2-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2M7C,BMW 230i (2-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2M9C,BMW 230i (2-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2N1C,BMW M240i (2-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,2N3C,BMW M240i (2-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,33AG,BMW 530e (5-Series),,,NHTSA vPIC 2026-12
+WBA,33EH,BMW 740i (7-Series),280,,NHTSA vPIC 2026-12; power converted from hp
+WBA,33FB,BMW 430i (4-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,33GG,BMW M235 (2-Series),233,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3A5C,BMW 328i (3-Series),,,NHTSA vPIC 2026-12
+WBA,3A5G,BMW 328i (3-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3A9C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3A9G,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3B1C,BMW 320i (3-Series),135,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3B1G,BMW 320i (3-Series),135,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3B3C,BMW 328i (3-Series),179,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3B3G,BMW 328i (3-Series),179,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3B5C,BMW 328i (3-Series),179,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3B5G,BMW 328i (3-Series),179,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3B9C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3B9G,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3C1C,BMW 328i (3-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3C1G,BMW 328i (3-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3C3C,BMW 320i (3-Series),,,NHTSA vPIC 2026-12
+WBA,3C3G,BMW 320i (3-Series),,,NHTSA vPIC 2026-12
+WBA,3D5C,BMW 328d (3-Series),135,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3G7C,BMW 328i (3-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3K5C,BMW 328d (3-Series),135,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3K6C,BMW 328d (3-series),135,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3N5C,BMW 428i (4-Series),179,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3V5C,BMW 428i (4-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,3V9C,BMW 428i (4-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,43EH,BMW 750e (7-Series),360,,NHTSA vPIC 2026-12; power converted from hp
+WBA,43FJ,BMW 530i (5-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,43KB,BMW M350 (3-Series),326,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4A5C,BMW 428i (4-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4A7C,BMW 428i (4-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4E3C,BMW 440i (4-Series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4E5C,BMW 440i (4-Series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4F7C,BMW 430i (4-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4F9C,BMW 430i (4-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4J1C,BMW 430i (4-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4J3C,BMW 430i (4-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4J5C,BMW 440i (4-Series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4J7C,BMW 440i (4-Series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4P1C,BMW 440i (4-Series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4P3C,BMW 440i (4-Series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4R7C,BMW 430i (4-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4R9C,BMW 430i (4-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4T9C,BMW 440i (4-Series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4U1C,BMW 440i (4-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4U7C,BMW 430i (4-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4U9C,BMW 430i (4-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4W3C,BMW 430i (4-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4W5C,BMW 430i (4-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4W7C,BMW 440i (4-Series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4W9C,BMW 440i (4-Series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4Z1C,BMW 430i (4-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4Z3C,BMW 430i (4-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4Z5C,BMW 440i (4-Series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBA,4Z7C,BMW 440i (4-Series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBA,53AK,BMW 228i (2-Series),170,,NHTSA vPIC 2026-12; power converted from hp
+WBA,53AP,BMW 430i (4-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,53AT,BMW M440i (4-Series),285,,NHTSA vPIC 2026-12; power converted from hp
+WBA,53BH,BMW 530i (5-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,53BJ,BMW 540i (5-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,53FB,BMW M440i (4-Series),288,,NHTSA vPIC 2026-12; power converted from hp
+WBA,53FJ,BMW 530i (5-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,53JB,BMW i3 (3-Series),350,,NHTSA vPIC 2026-12; power converted from hp
+WBA,5M6C,BMW 550i (5-Series),334,,NHTSA vPIC 2026-12; power converted from hp
+WBA,5P7C,BMW 330e (3-Series),134,,NHTSA vPIC 2026-12; power converted from hp
+WBA,5P9C,BMW 330e (3-Series),134,,NHTSA vPIC 2026-12; power converted from hp
+WBA,5R1C,BMW 330i (3-Series),,,NHTSA vPIC 2026-12
+WBA,5R7C,BMW 330i (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,5U7C,BMW M340i (3-Series),285,,NHTSA vPIC 2026-12; power converted from hp
+WBA,5U9C,BMW M340i (3-Series),285,,NHTSA vPIC 2026-12; power converted from hp
 WBA,5V51,BMW 320d (G20),140,,read from a car of this type; mass not confirmed
+WBA,63AT,BMW M440i (4-Series),285,,NHTSA vPIC 2026-12; power converted from hp
+WBA,63AV,BMW 430i (4-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,63AW,BMW M440i (4-Series),285,,NHTSA vPIC 2026-12; power converted from hp
+WBA,63FB,BMW M440i (4-Series),288,,NHTSA vPIC 2026-12; power converted from hp
+WBA,63FJ,BMW 540i (5-Series),280,,NHTSA vPIC 2026-12; power converted from hp
+WBA,6A0C,BMW 640i (6-Series),,,NHTSA vPIC 2026-12
+WBA,6ADC,BMW 640i (6-Series),235,,NHTSA vPIC 2026-12; power converted from hp
+WBA,6B2C,BMW 650i (6-Series),,,NHTSA vPIC 2026-12
+WBA,6B4C,BMW 650i (6-Series),,,NHTSA vPIC 2026-12
+WBA,6B8C,BMW 640i (6-Series),,,NHTSA vPIC 2026-12
+WBA,6D6C,BMW 650i (6-Series),330,,NHTSA vPIC 2026-12; power converted from hp
+WBA,6H1C,BMW 640i (6-series),235,,NHTSA vPIC 2026-12; power converted from hp
+WBA,6H3C,BMW 640i (6-series),235,,NHTSA vPIC 2026-12; power converted from hp
+WBA,6H5C,BMW 650i (6-series),334,,NHTSA vPIC 2026-12; power converted from hp
+WBA,6H7C,BMW 650i (6-series),334,,NHTSA vPIC 2026-12; power converted from hp
+WBA,73AK,BMW 228i (2-Series),170,,NHTSA vPIC 2026-12; power converted from hp
+WBA,73AP,BMW 430i (4-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,73AV,BMW 430i (4-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,73BJ,BMW 540i (5-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,73HZ,BMW 750e (7-Series),360,,NHTSA vPIC 2026-12; power converted from hp
+WBA,7R8C,BMW 750i (7-Series),390,,NHTSA vPIC 2026-12; power converted from hp
+WBA,83AP,BMW M440i (4-Series),285,,NHTSA vPIC 2026-12; power converted from hp
+WBA,8E5C,BMW 328d (3-series),,,NHTSA vPIC 2026-12
+WBA,8E7C,BMW 328i (3-series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,8E9C,BMW 328i (3-series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,8E9G,BMW 328i (3-series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,8F1C,BMW 328d (3-series),,,NHTSA vPIC 2026-12
+WBA,8G5C,BMW 328i (3-series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,8J1C,BMW 328d (3-series),,,NHTSA vPIC 2026-12
+WBA,AB03,BMW 325ix (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AB54,BMW 325/325eS (3-Series),90,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AB64,BMW 325/325eS (3-Series),90,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AB93,BMW 325ix (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AD13,BMW 325i (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AD23,BMW 325i (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AE03,BMW 325ix (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AE2C,BMW 840i (8-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AE4C,BMW 840i (8-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AE54,BMW 325/325e (3-Series),90,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AE64,BMW 325/325e (3-Series),90,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AE93,BMW 325ix (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AF93,BMW 318iS (3-Series),,,NHTSA vPIC 2026-12
+WBA,AK03,BMW M3 (3-Series),143,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AM33,BMW 323i (3-Series),127,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AM43,BMW 323i (3-Series),127,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AM53,BMW 328i (3-Series),144,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AM63,BMW 328i (3-Series),144,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AN33,BMW 323i (3-Series),127,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AN37,BMW 325i (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AV33,BMW 325i (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AV53,BMW 330i (3-Series),168,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AW33,BMW 325i (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,AX13,BMW 325i (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BA73,BMW 318iC (3-Series),,,NHTSA vPIC 2026-12
+WBA,BD33,BMW 325Ci (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BE53,BMW 318iS (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BE73,BMW 318iS (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BE83,BMW 318iS (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BE93,BMW 318iS (3-Series),,,NHTSA vPIC 2026-12
+WBA,BF43,BMW 325iS (3-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BF93,BMW 318iS (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BH73,BMW 318iC (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BH83,BMW 318iC (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BJ53,BMW 325iC (3-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BJ63,BMW 325iC (3-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BJ73,BMW 323iC (3-Series),127,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BK53,BMW 318iC (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BK73,BMW 328iC (3-Series),142,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BK83,BMW 328iC (3-Series),142,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BM33,BMW 325Ci (3-Series),,,NHTSA vPIC 2026-12
+WBA,BM53,BMW 328Ci,,,NHTSA vPIC 2026-12
+WBA,BN73,BMW 325Ci (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BR33,BMW 325Ci (3-Series),,,NHTSA vPIC 2026-12
+WBA,BS33,BMW 325Ci (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BS53,BMW 330Ci (3-Series),168,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BV13,BMW 325Ci (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BW33,BMW 325Ci (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,BW53,BMW 330Ci (3-Series),168,,NHTSA vPIC 2026-12; power converted from hp
+WBA,CA53,BMW 318i (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBA,CA63,BMW 318i (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBA,CB33,BMW 325i (3-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBA,CB43,BMW 325i (3-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBA,CC03,BMW 318i,,,NHTSA vPIC 2026-12
+WBA,CC73,BMW 318i (3-Series),,,NHTSA vPIC 2026-12
+WBA,CC93,BMW 318i,,,NHTSA vPIC 2026-12
+WBA,CG53,BMW 318ti (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBA,CG63,BMW 318ti (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBA,CG73,BMW 318ti (3-Series),,,NHTSA vPIC 2026-12
+WBA,CG83,BMW 318ti (3-Series),,,NHTSA vPIC 2026-12
+WBA,CH93,BMW Z3,,,NHTSA vPIC 2026-12
+WBA,CK73,BMW Z3,168,,NHTSA vPIC 2026-12; power converted from hp
+WBA,CN33,BMW Z3,137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,CN53,BMW Z3,168,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DB24,BMW 524td (5-Series),85,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DC74,BMW 535i/535is (5-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DC84,BMW 535i/535is (5-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DC93,BMW M5 (5-Series),191,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DD53,BMW 528i,,,NHTSA vPIC 2026-12
+WBA,DD63,BMW 528i,,,NHTSA vPIC 2026-12
+WBA,DE53,BMW 540i,,,NHTSA vPIC 2026-12
+WBA,DE63,BMW 540i,,,NHTSA vPIC 2026-12
+WBA,DK73,BMW 528e (5-Series),90,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DK83,BMW 528e (5-Series),90,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DM53,BMW 528i (5-Series),142,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DM63,BMW 528i (5-Series),142,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DN83,BMW 540i (5-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DP53,BMW 528i (5-Series),142,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DP63,BMW 528i (5-Series),142,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DS33,BMW 525i (5-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DS43,BMW 525iA (5-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DW3C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DW7C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DX1C,BMW 335is (3-Series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DX7C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DZ2C,BMW 840i (8-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,DZ4C,BMW 840i (8-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EA53,BMW 650i (6-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EA5C,BMW 650i (6-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EB53,BMW 650i (6-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EB5C,BMW 650i (6-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EC74,BMW 635CSi (6-Series),,,NHTSA vPIC 2026-12
+WBA,EC84,BMW 635CSi (6-Series),,,NHTSA vPIC 2026-12
+WBA,EE14,BMW M6 (6-Series),191,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EF53,BMW 840Ci (8-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EF63,BMW 840Ci (8-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EF83,BMW 840Ci (8-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EG43,BMW 850Ci (8-Series),240,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EG93,BMW 850CSi (8-Series),281,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EH13,BMW 650i (6-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EJ13,BMW Z8,294,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EK13,BMW 650i (6-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EK73,BMW 645Ci (6-Series),242,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EN33,BMW 325i (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,EP33,BMW 325xi (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FA53,BMW X5,168,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FB33,BMW X5,210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FG24,BMW L7 (7-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FG74,BMW 735i (7-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FG84,BMW 735i (7-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FH24,BMW 735i (7-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FH74,BMW 735i (7-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FH84,BMW 735i (7-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FR1C,BMW 528i (5-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FR7C,BMW 535i (5-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FR9C,BMW 550i (5-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FU7C,BMW 535i (5-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FU9C,BMW 550i (5-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,FZ9C,BMW ActiveHybrid 5 (5-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GB33,BMW 735i (7-Series),,,NHTSA vPIC 2026-12
+WBA,GB43,BMW 735i (7-Series),,,NHTSA vPIC 2026-12
+WBA,GC43,BMW 735iL (7-Series),,,NHTSA vPIC 2026-12
+WBA,GD23,BMW 730i (7-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GD43,BMW 740i (7-series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GD83,BMW 740iL (7-series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GF63,BMW 740i (7-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GF83,BMW 740i (7-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GG83,BMW 740i (7-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GH03,BMW 740iL (7-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GH83,BMW 740iL (7-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GJ63,BMW 740iL (7-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GJ83,BMW 740iL (7-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GK23,BMW 750iL (7-Series),240,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GK93,BMW 750i (7-Series),243,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GL93,BMW 745i (7-Series),245,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GV2C,BMW 840i (8-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,GV8C,BMW M850i (8-Series),390,,NHTSA vPIC 2026-12; power converted from hp
+WBA,HC13,BMW 525i (5-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBA,HC23,BMW 525i (5-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBA,HD23,BMW 535i (5-Series),,,NHTSA vPIC 2026-12
+WBA,HD53,BMW 525i (5-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBA,HD63,BMW 525i (5-Series),,,NHTSA vPIC 2026-12
+WBA,HD93,BMW M5 (5-Series),,,NHTSA vPIC 2026-12
+WBA,HE13,BMW 530i (5-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBA,HE23,BMW 530i (5-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBA,HE53,BMW 540i (5-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,HE63,BMW 540i (5-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBA,HJ63,BMW 525i (5-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBA,HK23,BMW 530i (5-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBA,HL03,BMW 760i (7-Series),327,,NHTSA vPIC 2026-12; power converted from hp
+WBA,HL83,BMW 750i (7-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBA,HN03,BMW 760Li (7-Series),327,,NHTSA vPIC 2026-12; power converted from hp
+WBA,HN83,BMW 750Li (7-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBA,JA9C,BMW 530e (5-Series),134,,NHTSA vPIC 2026-12; power converted from hp
+WBA,JB1C,BMW 530e (5-Series),134,,NHTSA vPIC 2026-12; power converted from hp
+WBA,JB9C,BMW M550i (5-Series),339,,NHTSA vPIC 2026-12; power converted from hp
+WBA,JD1C,BMW 540d (5-Series),195,,NHTSA vPIC 2026-12; power converted from hp
+WBA,JF0C,BMW M5 (5-Series),447,,NHTSA vPIC 2026-12; power converted from hp
+WBA,JR3C,BMW 530i (5-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,JR7C,BMW 530i (5-Series),185,,NHTSA vPIC 2026-12; power converted from hp
+WBA,JS1C,BMW 540i (5-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,JS3C,BMW 540i (5-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,JS7C,BMW M550i (5-Series),339,,NHTSA vPIC 2026-12; power converted from hp
+WBA,JV6C,BMW 640xi (6-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KA4C,BMW 740i (7-Series),235,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KA83,BMW 750i (7-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KA8C,BMW 750i (7-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KB0C,BMW 760Li (7-Series),399,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KB4C,BMW 740Li (7-Series),235,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KB83,BMW 750Li (7-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KB8C,BMW 750Li (7-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KC6C,BMW 750xi (7-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KC8C,BMW 750Lxi (7-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KE3C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KE5C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KF3C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KF5C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KF9C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KG1C,BMW 335is (3-Series),,,NHTSA vPIC 2026-12
+WBA,KG7C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KX6C,BMW 750i (7-Series),339,,NHTSA vPIC 2026-12; power converted from hp
+WBA,KX8C,BMW 750Li (7-Series),339,,NHTSA vPIC 2026-12; power converted from hp
+WBA,LL5C,BMW Z4,180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,LM1C,BMW Z4,250,,NHTSA vPIC 2026-12; power converted from hp
+WBA,LM53,BMW Z4,172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,LM5C,BMW Z4,190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,LM73,BMW Z4,224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,LM7C,BMW Z4,224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,LW3C,BMW 640i (6-Series),,,NHTSA vPIC 2026-12
+WBA,LW7C,BMW 640i (6-Series),,,NHTSA vPIC 2026-12
+WBA,LX3C,BMW 650i (6-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,LX5C,BMW 650xi (6-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,LY1C,BMW 640i (6-Series),235,,NHTSA vPIC 2026-12; power converted from hp
+WBA,LZ3C,BMW 650xi (6-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,LZ5C,BMW 650xi (6-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NA53,BMW 525i (5-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NA73,BMW 530i (5-Series),168,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NB33,BMW 545i (5-Series),,,NHTSA vPIC 2026-12
+WBA,NB53,BMW 550i (5-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NE53,BMW 525i (5-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NE73,BMW 530i (5-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NF33,BMW 525xi (5-Series),,,NHTSA vPIC 2026-12
+WBA,NF73,BMW 530xi (5-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NN73,BMW 530xi (5-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NU53,BMW 528i (5-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NU5C,BMW 528i (5-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NV1C,BMW 528i (5-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NV9C,BMW 535i (5-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NW13,BMW 535i (5-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NW1C,BMW 535i (5-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NW53,BMW 550i (5-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBA,NW5C,BMW 550i (5-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PA73,BMW X3,137,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PA93,BMW X3,168,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PH53,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PH57,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PH5C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PH5G,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PH73,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PH77,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PH7C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PH7G,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PK53,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PK5C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PK5G,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PK73,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PK7C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PK7G,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PL33,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PL3C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PL5C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PL5G,BMW 335i,224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PM5C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PM5G,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PM73,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PM77,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PM7C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PM7G,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PN73,BMW 335d (3-Series),198,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PN7C,BMW 335d (3-Series),198,,NHTSA vPIC 2026-12; power converted from hp
+WBA,PT7C,BMW 535i (5-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,SN0C,BMW 550i (5-Series),328,,NHTSA vPIC 2026-12; power converted from hp
+WBA,SN2C,BMW 535i (5-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,SN4C,BMW 550i (5-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,SP0C,BMW 550i (5-Series),328,,NHTSA vPIC 2026-12; power converted from hp
+WBA,SP2C,BMW 535i (5-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,SP4C,BMW 550i (5-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UC73,BMW 135i (1-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UC7C,BMW 135i (1-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UC9C,BMW 135i (1-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UL73,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UL7C,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UN13,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UN1C,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UN7C,BMW 135i (1-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UN93,BMW 135i (1-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UN9C,BMW 135i (1-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UP3C,BMW ActiveE (1-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UP73,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UP7C,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UP93,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UP9C,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UT93,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UT9C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UU33,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,UU3C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VA33,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VA37,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VA53,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VB13,BMW 325i (3-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VB17,BMW 325i (3-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VB33,BMW 330i (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VB73,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VB77,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VC53,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VC57,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VC73,BMW 328xi (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VC93,BMW 328xi (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VD13,BMW 325xi (3-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VD33,BMW 330xi (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VD53,BMW 335xi (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VL1C,BMW X1,180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VM1C,BMW X1,180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VM5C,BMW X1,224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VS13,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VT13,BMW 325xi (3-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBA,VT73,BMW 328xi (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WB33,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WB3C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WB73,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WB7C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WC3C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WC7C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WL13,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WL1C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WL73,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WL7C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WR33,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WR3C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WV13,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WV1C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,WV5C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBA,XG5C,BMW 528i (5-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,XH5C,BMW 528xi (5-Series),180,,NHTSA vPIC 2026-12; power converted from hp
+WBA,YA6C,BMW 740i (7-Series),235,,NHTSA vPIC 2026-12; power converted from hp
+WBA,YE4C,BMW 740Li (7-Series),235,,NHTSA vPIC 2026-12; power converted from hp
+WBA,YF0C,BMW 740Li (7-Series),261,,NHTSA vPIC 2026-12; power converted from hp
+WBA,YF4C,BMW 740Li (7-Series),235,,NHTSA vPIC 2026-12; power converted from hp
+WBA,YG0C,BMW 760Li (7-Series),399,,NHTSA vPIC 2026-12; power converted from hp
+WBA,YG6C,BMW 740Li (7-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBA,YM1C,BMW 650i (6-Series),,,NHTSA vPIC 2026-12
+WBA,YM9C,BMW 650i (6-Series),,,NHTSA vPIC 2026-12
+WBA,YP1C,BMW 650i (6-Series),,,NHTSA vPIC 2026-12
+WBA,YP5C,BMW 640i (6-Series),235,,NHTSA vPIC 2026-12; power converted from hp
+WBA,YP9C,BMW 650i (6-Series),,,NHTSA vPIC 2026-12
+WBS,13HJ,BMW M3 (3-Series),353,,NHTSA vPIC 2026-12; power converted from hp
+WBS,1J3C,BMW M2 (2-Series),331,,NHTSA vPIC 2026-12; power converted from hp
+WBS,1J5C,BMW M2 (2-Series),272,,NHTSA vPIC 2026-12; power converted from hp
+WBS,1M1C,BMW M235i (2-Series),239,,NHTSA vPIC 2026-12; power converted from hp
+WBS,23HJ,BMW M3 (3-Series),375,,NHTSA vPIC 2026-12; power converted from hp
+WBS,33AY,BMW M3 (3-Series),375,,NHTSA vPIC 2026-12; power converted from hp
+WBS,33AZ,BMW M4 (4-Series),375,,NHTSA vPIC 2026-12; power converted from hp
+WBS,33BA,BMW M4 (4-Series),375,,NHTSA vPIC 2026-12; power converted from hp
+WBS,33HJ,BMW M3 (3-Series),390,,NHTSA vPIC 2026-12; power converted from hp
+WBS,3C9C,BMW M3 (3-Series),317,,NHTSA vPIC 2026-12; power converted from hp
+WBS,3S7C,BMW M4 (4-Series),338,,NHTSA vPIC 2026-12; power converted from hp
+WBS,43AY,BMW M3 (3-Series),375,,NHTSA vPIC 2026-12; power converted from hp
+WBS,43AZ,BMW M4 (4-Series),375,,NHTSA vPIC 2026-12; power converted from hp
+WBS,43BA,BMW M4 (4-Series),390,,NHTSA vPIC 2026-12; power converted from hp
+WBS,43HK,BMW M4 (4-Series),405,,NHTSA vPIC 2026-12; power converted from hp
+WBS,4S9C,BMW M4 (4-series),368,,NHTSA vPIC 2026-12; power converted from hp
+WBS,4Y9C,BMW M4 (4-Series),317,,NHTSA vPIC 2026-12; power converted from hp
+WBS,4Z9C,BMW M4 (4-series),317,,NHTSA vPIC 2026-12; power converted from hp
+WBS,53AY,BMW M3 (3-Series),353,,NHTSA vPIC 2026-12; power converted from hp
+WBS,53AZ,BMW M4 (4-Series),353,,NHTSA vPIC 2026-12; power converted from hp
+WBS,63AZ,BMW M4 (4-Series),405,,NHTSA vPIC 2026-12; power converted from hp
+WBS,6C9C,BMW M6 (6-Series),412,,NHTSA vPIC 2026-12; power converted from hp
+WBS,6E9C,BMW M6 (6-series),412,,NHTSA vPIC 2026-12; power converted from hp
+WBS,6G9C,BMW M6 (6-series),412,,NHTSA vPIC 2026-12; power converted from hp
+WBS,6J9C,BMW M6 (6-series),412,,NHTSA vPIC 2026-12; power converted from hp
+WBS,73CH,BMW M5 (5-Series),468,,NHTSA vPIC 2026-12; power converted from hp
+WBS,83CH,BMW M5 (5-Series),447,,NHTSA vPIC 2026-12; power converted from hp
+WBS,83FK,BMW M5 (5-Series),535,,NHTSA vPIC 2026-12; power converted from hp
+WBS,83GV,BMW M5 (5-Series),535,,NHTSA vPIC 2026-12; power converted from hp
+WBS,AA13,BMW 325iS (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBS,AA23,BMW 325iS (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBS,AB03,BMW 325ix (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBS,AB54,BMW 325/325eS (3-Series),90,,NHTSA vPIC 2026-12; power converted from hp
+WBS,AB64,BMW 325/325eS (3-Series),90,,NHTSA vPIC 2026-12; power converted from hp
+WBS,AB93,BMW 325ix (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBS,AD13,BMW 325i (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBS,AD23,BMW 325i (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBS,AE03,BMW 325ix (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBS,AE54,BMW 325/325e (3-Series),90,,NHTSA vPIC 2026-12; power converted from hp
+WBS,AE64,BMW 325/325e (3-Series),90,,NHTSA vPIC 2026-12; power converted from hp
+WBS,AE93,BMW 325ix (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBS,AK03,BMW M3 (3-Series),143,,NHTSA vPIC 2026-12; power converted from hp
+WBS,BB13,BMW 325iC (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBS,BB23,BMW 325iC (3-Series),125,,NHTSA vPIC 2026-12; power converted from hp
+WBS,BE53,BMW 318iS (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBS,BF03,BMW M3 (3-Series),179,,NHTSA vPIC 2026-12; power converted from hp
+WBS,BF43,BMW 325iS (3-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBS,BJ53,BMW 325iC (3-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBS,BJ63,BMW 325iC (3-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBS,BL93,BMW M3 (3-Series),248,,NHTSA vPIC 2026-12; power converted from hp
+WBS,BR93,BMW M3Ci (3-Series),248,,NHTSA vPIC 2026-12; power converted from hp
+WBS,CA53,BMW 318i (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBS,CA63,BMW 318i (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBS,CB33,BMW 325i (3-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBS,CB43,BMW 325i (3-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBS,CC73,BMW 318i (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBS,CD03,BMW M3,179,,NHTSA vPIC 2026-12; power converted from hp
+WBS,CD93,BMW M3,179,,NHTSA vPIC 2026-12; power converted from hp
+WBS,CG53,BMW 318ti (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBS,CG63,BMW 318ti (3-Series),102,,NHTSA vPIC 2026-12; power converted from hp
+WBS,CK53,BMW Z3,,,NHTSA vPIC 2026-12
+WBS,CK73,BMW Z3,,,NHTSA vPIC 2026-12
+WBS,CK93,BMW Z3,179,,NHTSA vPIC 2026-12; power converted from hp
+WBS,CM93,BMW Z3,179,,NHTSA vPIC 2026-12; power converted from hp
+WBS,CN33,BMW Z3,,,NHTSA vPIC 2026-12
+WBS,CN53,BMW Z3,,,NHTSA vPIC 2026-12
+WBS,DC74,BMW 535i/535is (5-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBS,DC84,BMW 535i/535is (5-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBS,DC93,BMW M5 (5-Series),191,,NHTSA vPIC 2026-12; power converted from hp
+WBS,DE93,BMW M5 (5-Series),294,,NHTSA vPIC 2026-12; power converted from hp
+WBS,EC74,BMW 635CSi (6-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBS,EC84,BMW 635CSi (6-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBS,EE14,BMW M6 (6-Series),191,,NHTSA vPIC 2026-12; power converted from hp
+WBS,EF53,BMW 840Ci (8-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBS,EF63,BMW 840Ci (8-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBS,EG13,BMW 850Ci (8-Series),,,NHTSA vPIC 2026-12
+WBS,EG23,BMW 850Ci (8-Series),220,,NHTSA vPIC 2026-12; power converted from hp
+WBS,EG43,BMW 850Ci (8-Series),240,,NHTSA vPIC 2026-12; power converted from hp
+WBS,EG93,BMW 850CSi (8-Series),281,,NHTSA vPIC 2026-12; power converted from hp
+WBS,EH93,BMW M6 (6-Series),373,,NHTSA vPIC 2026-12; power converted from hp
+WBS,EH9C,BMW M6 (6-Series),373,,NHTSA vPIC 2026-12; power converted from hp
+WBS,EK93,BMW M6 (6-Series),373,,NHTSA vPIC 2026-12; power converted from hp
+WBS,EK9C,BMW M6 (6-Series),373,,NHTSA vPIC 2026-12; power converted from hp
+WBS,FG24,BMW L7 (7-Series),,,NHTSA vPIC 2026-12
+WBS,GB33,BMW 735i (7-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBS,GB43,BMW 735i (7-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBS,GC43,BMW 735iL (7-Series),136,,NHTSA vPIC 2026-12; power converted from hp
+WBS,GD23,BMW 730i (7-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBS,GD43,BMW 740i (7-series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBS,GD83,BMW 740iL (7-series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBS,HD13,BMW 535i (7-Series),155,,NHTSA vPIC 2026-12; power converted from hp
+WBS,HD23,BMW 535i (5-Series),155,,NHTSA vPIC 2026-12; power converted from hp
+WBS,HD53,BMW 525i (5-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBS,HD63,BMW 525i (5-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBS,HD93,BMW M5 (5-Series),231,,NHTSA vPIC 2026-12; power converted from hp
+WBS,HE13,BMW 530i (5-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBS,HE23,BMW 530i (5-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBS,HE53,BMW 540i (5-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBS,HE63,BMW 540i (5-Series),210,,NHTSA vPIC 2026-12; power converted from hp
+WBS,HJ63,BMW 525i (5-Series),140,,NHTSA vPIC 2026-12; power converted from hp
+WBS,HK23,BMW 530i (5-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBS,JF0C,BMW M5 (5-series),447,,NHTSA vPIC 2026-12; power converted from hp
+WBS,LX9C,BMW M6 (6-Series),412,,NHTSA vPIC 2026-12; power converted from hp
+WBS,NB93,BMW M5 (5-Series),373,,NHTSA vPIC 2026-12; power converted from hp
+WBS,NB9C,BMW M5 (5-Series),373,,NHTSA vPIC 2026-12; power converted from hp
+WBS,PM93,BMW M3 (3-Series),309,,NHTSA vPIC 2026-12; power converted from hp
+WBS,PM9C,BMW M3 (3-Series),309,,NHTSA vPIC 2026-12; power converted from hp
+WBS,UR9C,BMW 1M (1-Series),250,,NHTSA vPIC 2026-12; power converted from hp
+WBS,VA93,BMW M3 (3-Series),309,,NHTSA vPIC 2026-12; power converted from hp
+WBS,WD93,BMW M3 (3-Series),309,,NHTSA vPIC 2026-12; power converted from hp
+WBS,WD9C,BMW M3 (3-Series),309,,NHTSA vPIC 2026-12; power converted from hp
+WBS,WL93,BMW M3 (3-Series),309,,NHTSA vPIC 2026-12; power converted from hp
+WBS,WL9C,BMW M3 (3-Series),309,,NHTSA vPIC 2026-12; power converted from hp
+WBX,13EF,BMW X1,233,,NHTSA vPIC 2026-12; power converted from hp
+WBX,23HU,BMW iX4,345,,NHTSA vPIC 2026-12; power converted from hp
+WBX,33HR,BMW iX3,345,,NHTSA vPIC 2026-12; power converted from hp
+WBX,63GM,BMW X2,180,,NHTSA vPIC 2026-12; power converted from hp
+WBX,73EF,BMW X1,180,,NHTSA vPIC 2026-12; power converted from hp
+WBX,83GM,BMW X2,233,,NHTSA vPIC 2026-12; power converted from hp
+WBX,AX13,BMW 325i (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBX,AZ33,BMW 325i (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBX,BD33,BMW 325Ci (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBX,BV13,BMW 325Ci (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBX,BW33,BMW 325Ci (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBX,BW53,BMW 330Ci (3-Series),168,,NHTSA vPIC 2026-12; power converted from hp
+WBX,EA53,BMW 650i (6-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBX,EA5C,BMW 650i (6-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBX,EB53,BMW 650i (6-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBX,EB5C,BMW 650i (6-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBX,EH13,BMW 650i (6-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBX,EK13,BMW 650i (6-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBX,EK73,BMW 645Ci (6-Series),242,,NHTSA vPIC 2026-12; power converted from hp
+WBX,EN33,BMW 325i (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBX,EP33,BMW 325xi (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBX,ET37,BMW 325i (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBX,EU33,BMW 325xi (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBX,EV33,BMW 325i (3-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBX,EV53,BMW 330i (3-Series),168,,NHTSA vPIC 2026-12; power converted from hp
+WBX,EW53,BMW 330xi (3-Series),168,,NHTSA vPIC 2026-12; power converted from hp
+WBX,GL63,BMW 745i (7-Series),,,NHTSA vPIC 2026-12
+WBX,GL93,BMW 745i (7-Series),245,,NHTSA vPIC 2026-12; power converted from hp
+WBX,GN63,BMW 745Li (7-Series),,,NHTSA vPIC 2026-12
+WBX,GN83,BMW 760Li (7-Series),,,NHTSA vPIC 2026-12
+WBX,HL03,BMW 760i (7-Series),327,,NHTSA vPIC 2026-12; power converted from hp
+WBX,HL83,BMW 750i (7-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBX,HN03,BMW 760Li (7-Series),327,,NHTSA vPIC 2026-12; power converted from hp
+WBX,HN83,BMW 750Li (7-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBX,HT3C,BMW X1,170,,NHTSA vPIC 2026-12; power converted from hp
+WBX,HT3Z,BMW X1,170,,NHTSA vPIC 2026-12; power converted from hp
+WBX,HU7C,BMW X1,170,,NHTSA vPIC 2026-12; power converted from hp
+WBX,JG7C,BMW X1,170,,NHTSA vPIC 2026-12; power converted from hp
+WBX,JG9C,BMW X1,170,,NHTSA vPIC 2026-12; power converted from hp
+WBX,KA83,BMW 750i (7-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBX,KA8C,BMW 750i (7-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBX,KB0C,BMW 760Li (7-Series),399,,NHTSA vPIC 2026-12; power converted from hp
+WBX,KB83,BMW 750Li (7-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBX,KB8C,BMW 750Li (7-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBX,KC6C,BMW 750xi (7-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBX,KC8C,BMW 750Lxi (7-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBX,LM53,BMW Z4,172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,LM5C,BMW Z4,190,,NHTSA vPIC 2026-12; power converted from hp
+WBX,LM73,BMW Z4,224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,LM7C,BMW Z4,224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NA53,BMW 525i (5-Series),137,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NA73,BMW 530i (5-Series),168,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NB33,BMW 545i (5-Series),,,NHTSA vPIC 2026-12
+WBX,NB53,BMW 550i (5-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NE53,BMW 525i (5-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NE73,BMW 530i (5-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NF33,BMW 525xi (5-Series),157,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NF73,BMW 530xi (5-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NN73,BMW 530xi (5-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NU53,BMW 528i (5-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NU5C,BMW 528i (5-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NV1C,BMW 528i (5-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NV9C,BMW 535i (5-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NW13,BMW 535i (5-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NW1C,BMW 535i (5-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NW53,BMW 550i (5-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBX,NW5C,BMW 550i (5-Series),268,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PA73,BMW X3,137,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PA93,BMW X3,168,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PH53,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PH57,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PH5C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PH5G,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PH73,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PH77,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PH7C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PH7G,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PK53,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PK5C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PK73,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PK7C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PL33,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PL3C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PM73,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PM77,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PM7C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PM7G,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PN73,BMW 335d (3-Series),198,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PN7C,BMW 335d (3-Series),198,,NHTSA vPIC 2026-12; power converted from hp
+WBX,PT7C,BMW 535i (5-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,SN2C,BMW 535i (5-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,SN4C,BMW 550i (5-Series),298,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UC73,BMW 135i (1-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UC7C,BMW 135i (1-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UL73,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UL7C,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UN13,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UN1C,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UN93,BMW 135i (1-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UN9C,BMW 135i (1-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UP73,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UP7C,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UP93,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UP9C,BMW 128i (1-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UT93,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UT9C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UU33,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,UU3C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VA33,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VA37,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VB13,BMW 325i (3-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VB17,BMW 325i (3-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VB33,BMW 330i (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VB73,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VB77,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VC53,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VC57,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VC73,BMW 328xi (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VC93,BMW 328xi (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VD13,BMW 325xi (3-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VD33,BMW 330xi (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VD53,BMW 335xi (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VS13,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VT13,BMW 325xi (3-Series),160,,NHTSA vPIC 2026-12; power converted from hp
+WBX,VT73,BMW 328xi (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WB33,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WB3C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WB73,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WB7C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WC3C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WC7C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WL13,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WL1C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WL73,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WL7C,BMW 335i (3-Series),224,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WR33,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WR3C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WV13,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WV1C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,WV5C,BMW 328i (3-Series),172,,NHTSA vPIC 2026-12; power converted from hp
+WBX,YH9C,BMW X2,170,,NHTSA vPIC 2026-12; power converted from hp
+WBX,YJ1C,BMW X2,170,,NHTSA vPIC 2026-12; power converted from hp
+WBX,YJ3C,BMW X2,170,,NHTSA vPIC 2026-12; power converted from hp
+WBX,YJ5C,BMW X2,170,,NHTSA vPIC 2026-12; power converted from hp
+WBX,YN1C,BMW X2,,,NHTSA vPIC 2026-12
+WBY,13HD,BMW i4,210,,NHTSA vPIC 2026-12; power converted from hp
+WBY,13HG,BMW i5,290,,NHTSA vPIC 2026-12; power converted from hp
+WBY,1Z6C,BMW i3,127,,NHTSA vPIC 2026-12; power converted from hp
+WBY,1Z8C,BMW i3,127,,NHTSA vPIC 2026-12; power converted from hp
+WBY,23HD,BMW i4,250,,NHTSA vPIC 2026-12; power converted from hp
+WBY,2Z4C,BMW i8,170,,NHTSA vPIC 2026-12; power converted from hp
+WBY,2Z6C,BMW i8,170,,NHTSA vPIC 2026-12; power converted from hp
+WBY,33FK,BMW i5,250,,NHTSA vPIC 2026-12; power converted from hp
+WBY,33HD,BMW i4,400,,NHTSA vPIC 2026-12; power converted from hp
+WBY,43EJ,BMW i7,335,,NHTSA vPIC 2026-12; power converted from hp
+WBY,43FK,BMW i5,442,,NHTSA vPIC 2026-12; power converted from hp
+WBY,43HD,BMW i4,295,,NHTSA vPIC 2026-12; power converted from hp
+WBY,7Z2C,BMW i3,127,,NHTSA vPIC 2026-12; power converted from hp
+WBY,7Z4C,BMW i3,127,,NHTSA vPIC 2026-12; power converted from hp
+WBY,7Z6C,BMW i3,127,,NHTSA vPIC 2026-12; power converted from hp
+WBY,7Z8C,BMW i3,127,,NHTSA vPIC 2026-12; power converted from hp
+WBY,83EH,BMW i7,485,,NHTSA vPIC 2026-12; power converted from hp
+WBY,83FB,BMW i4,295,,NHTSA vPIC 2026-12; power converted from hp
+WBY,8P2C,BMW i3,127,,NHTSA vPIC 2026-12; power converted from hp
+WBY,8P4C,BMW i3,127,,NHTSA vPIC 2026-12; power converted from hp
+WBY,8P6C,BMW i3,127,,NHTSA vPIC 2026-12; power converted from hp
+WBY,8P8C,BMW i3,127,,NHTSA vPIC 2026-12; power converted from hp
+WMW,13DJ,MINI Hardtop (Cooper SE),135,,NHTSA vPIC 2026-12; power converted from hp
+WMW,13GD,MINI Hardtop (Cooper),120,,NHTSA vPIC 2026-12; power converted from hp
+WMW,13GX,MINI Cooper Convertible (Cooper),120,,NHTSA vPIC 2026-12; power converted from hp
+WMW,23DL,MINI Cooper Convertible (Cooper),100,,NHTSA vPIC 2026-12; power converted from hp
+WMW,23GD,MINI Hardtop (Cooper S),150,,NHTSA vPIC 2026-12; power converted from hp
+WMW,23GX,MINI Cooper Convertible (Cooper S),150,,NHTSA vPIC 2026-12; power converted from hp
+WMW,33DH,MINI Hardtop (Cooper),100,,NHTSA vPIC 2026-12; power converted from hp
+WMW,33DK,MINI Hardtop (Cooper),100,,NHTSA vPIC 2026-12; power converted from hp
+WMW,33GD,MINI Hardtop (JCW),170,,NHTSA vPIC 2026-12; power converted from hp
+WMW,33GX,MINI Cooper Convertible (JCW),170,,NHTSA vPIC 2026-12; power converted from hp
+WMW,43DL,MINI Cooper Convertible (Cooper S),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,43GD,MINI Hardtop (Cooper),120,,NHTSA vPIC 2026-12; power converted from hp
+WMW,53DH,MINI Hardtop (Cooper S),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,53DK,MINI Hardtop (Cooper S),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,53GD,MINI Hardtop (Cooper S),150,,NHTSA vPIC 2026-12; power converted from hp
+WMW,63DL,MINI Cooper Convertible (JCW),170,,NHTSA vPIC 2026-12; power converted from hp
+WMW,73DH,MINI Hardtop (JCW),170,,NHTSA vPIC 2026-12; power converted from hp
+WMW,LN5C,MINI Clubman (Cooper),100,,NHTSA vPIC 2026-12; power converted from hp
+WMW,LN9C,MINI Clubman (Cooper S),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,LU1C,MINI Clubman (Cooper ALL4),100,,NHTSA vPIC 2026-12; power converted from hp
+WMW,LU5C,MINI Clubman (Cooper S ALL4),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,LV5C,MINI Clubman (Cooper ALL 4),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,LV7C,MINI Clubman (Cooper S),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,LV9C,MINI Clubman (JCW ALL4),170,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MF33,MINI Cooper (Cooper),,,NHTSA vPIC 2026-12
+WMW,MF3C,MINI Cooper (Cooper),89,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MF73,MINI Cooper (Cooper S),,,NHTSA vPIC 2026-12
+WMW,MF7C,MINI Cooper (Cooper S),130,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MF93,MINI Hardtop (JCW),153,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MF9C,MINI Hardtop (JCW),153,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MH9C,MINI Clubman (JCW),155,,NHTSA vPIC 2026-12; power converted from hp
+WMW,ML33,MINI Clubman (Cooper),,,NHTSA vPIC 2026-12
+WMW,ML3C,MINI Clubman (Cooper),89,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MM33,MINI Clubman (Cooper S),,,NHTSA vPIC 2026-12
+WMW,MM3C,MINI Clubman (Cooper S),130,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MM93,MINI Clubman (JCW),153,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MM9C,MINI Clubman (JCW),153,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MR33,MINI Cooper Convertible (Cooper),89,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MR3C,MINI Cooper Convertible (Cooper),89,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MR9C,MINI Cooper Convertible (JCW),155,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MS33,MINI Cooper Convertible (Cooper S),130,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MS3C,MINI Cooper Convertible (Cooper S),130,,NHTSA vPIC 2026-12; power converted from hp
+WMW,MS9C,MINI Cooper Convertible (JCW),153,,NHTSA vPIC 2026-12; power converted from hp
+WMW,RE33,MINI Cooper (Cooper S),,,NHTSA vPIC 2026-12
+WMW,RE93,MINI Cooper (Cooper S JCW GP),160,,NHTSA vPIC 2026-12; power converted from hp
+WMW,SS1C,MINI Paceman (Cooper),90,,NHTSA vPIC 2026-12; power converted from hp
+WMW,SS5C,MINI Paceman (Cooper S),,,NHTSA vPIC 2026-12
+WMW,SS7C,MINI Paceman (Cooper S ALL4),,,NHTSA vPIC 2026-12
+WMW,SS9C,MINI Paceman (JCW),155,,NHTSA vPIC 2026-12; power converted from hp
+WMW,SU3C,MINI Hardtop (Cooper),,,NHTSA vPIC 2026-12
+WMW,SU9C,MINI Hardtop (JCW),155,,NHTSA vPIC 2026-12; power converted from hp
+WMW,SV3C,MINI Hardtop (Cooper S),,,NHTSA vPIC 2026-12
+WMW,SV9C,MINI Hardtop (JCW),,,NHTSA vPIC 2026-12
+WMW,SX1C,MINI Cooper Coupe (Cooper),90,,NHTSA vPIC 2026-12; power converted from hp
+WMW,SX3C,MINI Cooper Coupe (Cooper S),135,,NHTSA vPIC 2026-12; power converted from hp
+WMW,SX5C,MINI Cooper Coupe (JCW),154,,NHTSA vPIC 2026-12; power converted from hp
+WMW,SX9C,MINI Cooper Coupe (JCW),155,,NHTSA vPIC 2026-12; power converted from hp
+WMW,SY1C,MINI Cooper Roadster (Cooper),90,,NHTSA vPIC 2026-12; power converted from hp
+WMW,SY3C,MINI Cooper Roadster (Cooper S),135,,NHTSA vPIC 2026-12; power converted from hp
+WMW,SY5C,MINI Cooper Roadster (JCW),,,NHTSA vPIC 2026-12
+WMW,SY9C,MINI Cooper Roadster (JCW),155,,NHTSA vPIC 2026-12; power converted from hp
+WMW,WG5C,MINI Cooper Convertible (Cooper),100,,NHTSA vPIC 2026-12; power converted from hp
+WMW,WG9C,MINI Cooper Convertible (Cooper S),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,WH9C,MINI Cooper Convertible (JCW),170,,NHTSA vPIC 2026-12; power converted from hp
+WMW,WJ3C,MINI Cooper Convertible (Cooper),100,,NHTSA vPIC 2026-12; power converted from hp
+WMW,WJ5C,MINI Cooper Convertible (Cooper S),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,WJ9C,MINI Cooper Convertible (JCW),170,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XD1C,MINI Countryman (JCW),155,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XJ1C,MINI Clubman (Cooper S ALL4),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XM5C,MINI Hardtop (Cooper),,,NHTSA vPIC 2026-12
+WMW,XM7C,MINI Hardtop (Cooper S),135,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XM9C,MINI Hardtop (JCW),170,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XP3C,MINI Hardtop (Cooper SE),,,NHTSA vPIC 2026-12
+WMW,XP5C,MINI Hardtop (Cooper),100,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XP7C,MINI Hardtop (Cooper S),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XR3C,MINI Hardtop (Cooper),100,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XR5C,MINI Hardtop (Cooper S),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XR9C,MINI Hardtop (JCW),170,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XS5C,MINI Hardtop (Cooper),100,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XU1C,MINI Hardtop (Cooper),100,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XU3C,MINI Hardtop (Cooper S),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XU7C,MINI Hardtop (Cooper),100,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XU9C,MINI Hardtop (Cooper S),141,,NHTSA vPIC 2026-12; power converted from hp
+WMW,XX9C,MINI Hardtop (JCW),224,,NHTSA vPIC 2026-12; power converted from hp
+WMW,ZB3C,MINI Countryman (Cooper),,,NHTSA vPIC 2026-12
+WMW,ZC3C,MINI Countryman (Cooper S),,,NHTSA vPIC 2026-12
+WMW,ZF3C,MINI Clubman (Cooper),,,NHTSA vPIC 2026-12
+WMW,ZG3C,MINI Clubman (Cooper S),,,NHTSA vPIC 2026-12
+WMW,ZG9C,MINI Clubman (JCW),,,NHTSA vPIC 2026-12
+WMW,ZN3C,MINI Cooper Convertible (Cooper),,,NHTSA vPIC 2026-12
+WMW,ZP3C,MINI Cooper Convertible (Cooper S),,,NHTSA vPIC 2026-12
+WMW,ZP9C,MINI Cooper Convertible (JCW),,,NHTSA vPIC 2026-12

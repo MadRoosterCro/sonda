@@ -60,7 +60,11 @@ Run the app in development with `cargo run -p sonda-app`.
   gives a name, the engine's power and the mass, each only when confirmed, and says
   where it came from. The connection check passes a recognised car's name and
   figures to the window, which fills the settings the user left empty. A row is
-  added only from a source that may be reused, named in its last column.
+  added only from a source that may be reused, named in its last column. Most rows
+  come from the VIN patterns of NHTSA's vPIC database of December 2026, which is in
+  the public domain: BMW, MINI and Rolls-Royce cars sold in the United States, with
+  power converted from horsepower. A type code that vPIC gives more than one model
+  for is left out.
 - `wheel`: estimates power at the wheels from a recording, from how fast the car
   gained speed inside one gear, for a mass the user gives. Speed is taken from engine
   speed and the gear's ratio, because road speed comes in whole km/h. Rotating parts
@@ -216,10 +220,11 @@ when the owner asked for the Tauri app the same day.
   and how the views change is checked by hand.
 - The power estimate does not know the slope of the road or the wind, and uses one
   typical air resistance, rolling resistance and tyre size for every car. Checked
-  against one real drive only. It needs rows closer than about 0.3 s, so a recording
-  at 1 row per second gives none. The car does not give its mass or engine power. They come
-  from the table of known cars, which has one row so far and no mass in it, or are
-  typed by the user. Only the app shows the estimate; the command line does not.
+  against one real drive only. It needs rows closer than about 0.3 s, so a recording at
+  1 row per second gives none. The car does not give its mass or engine power. They come
+  from the table of known cars or are typed by the user. The table has no mass yet, and
+  of cars sold only in Europe just one type. Only the app shows the estimate; the
+  command line does not.
 - The adapter step lists every interface with a 169.254.x.x address. It cannot tell
   whether the cable is plugged in: the adapter library reports no link state, and a
   system may keep such an address on an unplugged adapter.

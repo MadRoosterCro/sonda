@@ -102,6 +102,9 @@ reaches the network. See `crates/sonda-core/src/safety.rs`.
   means, because BMW's descriptions are not public.
 - The programming date comes from the module's software list. Tuning tools usually do
   not update it, so it shows the last programming with BMW's own tools.
+- Sonda recognises about a thousand BMW, MINI and Rolls-Royce types by VIN, mostly
+  those sold in the United States, from NHTSA's public vPIC data. For other cars you
+  enter the engine power yourself, and the mass always.
 - The power figure on the analysis view is an estimate from acceleration for the
   mass you enter. It does not know the road's slope or the wind, and is not a dyno
   run.
