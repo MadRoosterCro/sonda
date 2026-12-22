@@ -41,6 +41,15 @@ test("the fill takes the higher value as its upper edge whichever line that is",
   assert.equal(lower[1], 250);
 });
 
+test("a chart is as high as its box only when it is the large one", () => {
+  const height = ui("chartHeight");
+  const usual = ui("CHART_HEIGHT");
+  assert.equal(height(false, 900), usual);
+  assert.equal(height(true, 640.7), 640);
+  // a low window still gets a chart that can be read
+  assert.equal(height(true, 40), usual);
+});
+
 test("a deviation counts only the charted samples that have both values", () => {
   assert.deepEqual(plain(ui("gapSamples")(trace, trace.gaps[0])), [1, 2]);
   assert.deepEqual(plain(ui("gapSamples")(trace, { from: 2.2, to: 2.8 })), []);

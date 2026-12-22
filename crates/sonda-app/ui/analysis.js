@@ -130,6 +130,8 @@ function drawSide() {
   );
   if (key === nodes.sideKey) return;
   nodes.sideKey = key;
+  // a large chart must not be taken away while the page beside it is switched off
+  shrinkLargeChart();
   nodes.side.replaceChildren(...sideParts(t, recording));
   sweepCharts();
 }
@@ -541,6 +543,8 @@ function closeDialog(confirmed) {
 function onDialogKey(event, buttons) {
   if (event.key === "Escape") {
     event.preventDefault();
+    // this key is the dialog's alone: nothing behind it reacts to it
+    event.stopPropagation();
     return closeDialog(false);
   }
   if (event.key !== "Tab") return;
@@ -587,6 +591,7 @@ function backToList() {
 // Leaving the view takes its question, its notice and its selection with it.
 function leaveShelf() {
   closeDialog(false);
+  shrinkLargeChart();
   Object.assign(state.shelf, {
     notice: null, selecting: false, selected: new Set(), anchor: null, step: "list",
   });
@@ -612,6 +617,8 @@ const SHELF_ON = {
 
 function escapeShelf() {
   const shelf = state.shelf;
+  // a chart that fills the window goes back first
+  if (shrinkLargeChart()) return true;
   const step = escapeStep(shelf);
   if (step === "select") setSelecting(false);
   else if (step === "search") clearSearch();
@@ -624,6 +631,8 @@ function shelfKey(event) {
   if (state.view !== "analysis") return false;
   // an open dialog handles its own keys, and no shortcut reaches past it
   if (shelf.dialog) return true;
+  // over a large chart only Esc does something, and it puts the chart back
+  if (event.key !== "Escape" && document.querySelector(".sd-trace.is-large")) return false;
   const held = IS_MAC ? event.metaKey : event.ctrlKey;
   const key = event.key.toLowerCase();
   const typing = event.target instanceof Element && event.target.matches("input, select");

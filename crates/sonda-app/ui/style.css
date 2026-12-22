@@ -2,13 +2,14 @@
    and the sd- components from components.css, both copied unchanged from the Sonda
    design system. Nothing here animates: the design system owns all motion. */
 
+:root { --nav-width: 240px; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
 body {
   margin: 0;
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: var(--nav-width) minmax(0, 1fr);
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
@@ -87,6 +88,24 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 .readouts .sd-readout { flex: 1 1 180px; }
 .sd-trace { margin: 0; display: grid; gap: var(--space-2); min-width: 0; }
 .sd-trace .chart { min-width: 0; touch-action: pan-y; }
+/* One chart over the free part of the window, beside the navigation. */
+.sd-trace.is-large {
+  position: fixed;
+  inset: var(--space-4) var(--space-4) var(--space-4) calc(var(--nav-width) + var(--space-4));
+  z-index: 3;
+  /* the chart is never lower than its usual height, CHART_HEIGHT in trace.js */
+  grid-template-rows: auto minmax(200px, 1fr);
+  grid-auto-rows: auto;
+  overflow: hidden auto;
+  box-shadow: var(--shadow-md);
+}
+.sd-trace.is-large .chart { min-height: 0; overflow: hidden; }
+/* one line, so the reading under the cursor does not change the room the chart has */
+.sd-trace.is-large .panel-head { flex-wrap: nowrap; min-width: 0; }
+.sd-trace.is-large .panel-head > * { white-space: nowrap; flex: none; }
+.sd-trace.is-large .panel-head > .reading {
+  flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
 .sd-trace .reading { margin-left: auto; text-align: right; }
 .sd-trace .uplot { font-family: var(--font-sans); }
 .sd-trace .u-hz .u-cursor-x { border-right: 1px solid var(--line-strong); }
@@ -148,6 +167,7 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-2); m
 body > .sd-scrim { position: fixed; }
 @media (max-width: 759px) {
   .shelf > .sd-pane { max-height: calc(100vh - var(--space-6)); }
+  .sd-trace.is-large { left: var(--space-4); }
   .shelf[data-step="detail"] > .sd-pane,
   .shelf[data-step="list"] > .shelf-side { display: none; }
   .shelf-back { display: inline-flex; }

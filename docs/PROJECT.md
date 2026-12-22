@@ -137,6 +137,9 @@ App:
   between commanded and actual. Colours are read from the tokens and the charts are
   redrawn when the theme changes. There is no state band above the panels, because a
   recording holds no gear or full-throttle state to show there.
+  Each panel has an Enlarge button: the chart then fills the free part of the app
+  window beside the navigation, not the whole screen, and Shrink or Esc puts it back.
+  One chart is large at a time.
 - Shell: navigation on the left with Settings at the bottom, the connection bar on
   top. All settings are on the Settings view (Cmd+, or Ctrl+,). The window uses an
   overlay title bar on macOS and gets the theme's background colour before the page

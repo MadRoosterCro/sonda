@@ -4,6 +4,8 @@
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CHART_HEIGHT = 200;
+// On the chart that fills the free part of the window.
+const LARGE_CLASS = "is-large";
 const SYNC_KEY = "sonda-traces";
 const LABEL_ROOM = 76;
 // Charts on screen, so they can be redrawn in the other theme and let go afterwards.
@@ -155,7 +157,7 @@ function chartAxes(colors, locale) {
 // `view` holds the language, the chart width and the time span all panels share.
 // `onIndex` gets the sample under the cursor, or null when the cursor leaves.
 function chartOptions(t, trace, view, onIndex) {
-  const { locale, width, span } = view;
+  const { locale, width, height, span } = view;
   const colors = chartColors();
   const hooks = {
     setCursor: [(plot) => onIndex(Number.isInteger(plot.cursor.idx) ? plot.cursor.idx : null)],
@@ -165,7 +167,7 @@ function chartOptions(t, trace, view, onIndex) {
     }],
   };
   return {
-    width, height: CHART_HEIGHT, padding: [8, LABEL_ROOM, 0, 0],
+    width, height, padding: [8, LABEL_ROOM, 0, 0],
     legend: { show: false },
     scales: { x: { time: false, range: span } },
     cursor: {
@@ -194,19 +196,28 @@ function readingText(t, trace, index, locale) {
   return parts.join(" \u00b7 ");
 }
 
-// Builds the chart once its box has a width, and again when the width changes.
+// The height a chart is drawn at: its usual one, or all its box has when it is the
+// large one. Never less than the usual, so a low window still shows a readable chart.
+function chartHeight(large, boxHeight) {
+  return large ? Math.max(CHART_HEIGHT, Math.floor(boxHeight)) : CHART_HEIGHT;
+}
+
+// Builds the chart once its box has a width, and again when its size changes.
 function mountChart(holder, build) {
-  const chart = { plot: null, width: 0, build, holder };
+  const chart = { plot: null, width: 0, height: 0, build, holder };
   chart.draw = () => {
     if (chart.plot) chart.plot.destroy();
-    chart.plot = chart.width ? chart.build(chart.width) : null;
+    chart.plot = chart.width ? chart.build(chart.width, chart.height) : null;
   };
-  chart.watch = new ResizeObserver(() => {
+  chart.measure = () => {
     const width = Math.floor(holder.clientWidth);
-    if (width === chart.width) return;
-    chart.width = width;
+    const large = holder.parentElement.classList.contains(LARGE_CLASS);
+    const height = chartHeight(large, holder.clientHeight);
+    if (width === chart.width && height === chart.height) return;
+    Object.assign(chart, { width, height });
     chart.draw();
-  });
+  };
+  chart.watch = new ResizeObserver(chart.measure);
   chart.watch.observe(holder);
   liveCharts.push(chart);
 }
@@ -228,21 +239,71 @@ function gapList(t, trace, locale) {
   });
 }
 
+// Makes one chart fill the free part of the window, or puts it back. Only one
+// chart is large at a time.
+function setLargeChart(figure, large) {
+  for (const other of document.querySelectorAll(`.sd-trace.${LARGE_CLASS}`)) {
+    if (other !== figure || !large) drawLargeState(other, false);
+  }
+  if (figure && large) drawLargeState(figure, true);
+}
+
+// Everything in the main area beside the chart and the boxes it sits in.
+function besideChart(figure) {
+  const beside = [];
+  const top = document.querySelector("main");
+  for (let node = figure; node !== top && node.parentElement; node = node.parentElement) {
+    beside.push(...[...node.parentElement.children].filter((other) => other !== node));
+  }
+  return beside;
+}
+
+function drawLargeState(figure, large) {
+  figure.classList.toggle(LARGE_CLASS, large);
+  // what the large chart covers takes no keys and no focus
+  for (const node of besideChart(figure)) node.inert = large;
+  const toggle = figure.querySelector(".chart-size");
+  toggle.textContent = large ? toggle.dataset.shrink : toggle.dataset.enlarge;
+  toggle.setAttribute("aria-pressed", String(large));
+  if (large) toggle.focus();
+  // the box may keep its size when the chart goes back, so it is measured here too
+  liveCharts.filter((chart) => figure.contains(chart.holder)).forEach((chart) => chart.measure());
+}
+
+// Puts the large chart back among the others. Answers whether there was one.
+function shrinkLargeChart() {
+  const large = document.querySelector(`.sd-trace.${LARGE_CLASS}`);
+  if (large) setLargeChart(large, false);
+  return Boolean(large);
+}
+
+function sizeToggle(t, figure) {
+  const toggle = el("button", "sd-btn sd-btn--ghost sd-btn--sm chart-size", t.enlarge);
+  toggle.type = "button";
+  toggle.dataset.enlarge = t.enlarge;
+  toggle.dataset.shrink = t.shrink;
+  toggle.setAttribute("aria-pressed", "false");
+  toggle.addEventListener("click", () => {
+    setLargeChart(figure, !figure.classList.contains(LARGE_CLASS));
+  });
+  return toggle;
+}
+
 function traceFigure(t, trace, locale, span) {
   const figure = el("figure", "sd-trace");
   const reading = el("span", "sd-code sd-code--muted reading", t.hover);
   const head = el("div", "panel-head");
   const title = el("div", "label muted", `${trace.label} \u00b7 ${trace.unit}`);
   const flag = trace.gaps.length ? status("danger", t.deviates) : null;
-  head.append(...[title, flag, reading].filter(Boolean));
+  head.append(...[title, flag, reading, sizeToggle(t, figure)].filter(Boolean));
   const holder = el("div", "chart");
   holder.setAttribute("role", "img");
   holder.setAttribute("aria-label", t.chartLabel(trace.label, trace.gaps.length));
-  mountChart(holder, (width) => {
+  mountChart(holder, (width, height) => {
     const onIndex = (index) => {
       reading.textContent = index === null ? t.hover : readingText(t, trace, index, locale);
     };
-    const options = chartOptions(t, trace, { locale, width, span }, onIndex);
+    const options = chartOptions(t, trace, { locale, width, height, span }, onIndex);
     return new uPlot(options, chartData(trace), holder);
   });
   figure.append(head, holder, ...gapList(t, trace, locale));
