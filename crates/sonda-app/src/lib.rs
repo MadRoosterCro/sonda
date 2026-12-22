@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use commands::Request;
 use serde_json::Value;
@@ -19,6 +20,12 @@ use sonda_core::wheel::Car;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const RECORD_EVENT: &str = "record";
+const WATCH_EVENT: &str = "watch";
+/// How long a recording waits for a live reading to let go of the car, and how often
+/// it looks. The reading may be in the middle of a connection attempt of 3 seconds
+/// followed by a search for the engine, neither of which a stop cuts short.
+const LINE_WAIT: Duration = Duration::from_secs(8);
+const LINE_STEP: Duration = Duration::from_millis(20);
 const PROGRESS_EVENT: &str = "progress";
 #[cfg(target_os = "macos")]
 const SETTINGS_EVENT: &str = "open-settings";
@@ -48,6 +55,58 @@ struct Recording {
     hz: Arc<AtomicU64>,
     /// The file name of the recording that is being written.
     live: Arc<Mutex<Option<String>>>,
+}
+
+/// The one line to the car. Whoever reads from the car holds it for as long as it
+/// reads, so two readers never ask the car at once.
+#[derive(Default)]
+struct CarLine {
+    taken: Arc<AtomicBool>,
+}
+
+/// The line while it is held. Letting go of this frees the line.
+struct Held(Arc<AtomicBool>);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+impl CarLine {
+    fn take(&self) -> Option<Held> {
+        let free = self
+            .taken
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst);
+        free.ok().map(|_| Held(self.taken.clone()))
+    }
+
+    /// Takes the line as soon as it is free, or gives up after `wait`.
+    fn take_within(&self, wait: Duration) -> Option<Held> {
+        let started = std::time::Instant::now();
+        loop {
+            if let Some(held) = self.take() {
+                return Some(held);
+            }
+            if started.elapsed() >= wait {
+                return None;
+            }
+            std::thread::sleep(LINE_STEP);
+        }
+    }
+
+    /// The line for one read, or the words that say it is in use.
+    fn for_read(&self, request: &Request) -> Result<Held, String> {
+        self.take()
+            .ok_or_else(|| commands::busy_text(&request.lang))
+    }
+}
+
+/// Values read live for the chart, with no file kept.
+#[derive(Default)]
+struct Watching {
+    stop: Arc<AtomicBool>,
+    active: Arc<AtomicBool>,
 }
 
 impl Recording {
@@ -125,8 +184,10 @@ fn read_faults(
     app: AppHandle,
     state: State<Reading>,
     unsaved: State<Unsaved>,
+    line: State<CarLine>,
     request: Request,
 ) -> Result<Value, String> {
+    let _held = line.for_read(&request)?;
     let mut emit = progress_to(&app, &state.stop);
     let reply = commands::read_faults(&request, &out_dir(&app)?, &mut emit)?;
     Ok(keep_unsaved(&unsaved, "faults", reply))
@@ -143,16 +204,24 @@ fn read_versions(
     app: AppHandle,
     state: State<Reading>,
     unsaved: State<Unsaved>,
+    line: State<CarLine>,
     request: Request,
     all: bool,
 ) -> Result<Value, String> {
+    let _held = line.for_read(&request)?;
     let mut emit = progress_to(&app, &state.stop);
     let reply = commands::read_versions(&request, all, &out_dir(&app)?, &mut emit)?;
     Ok(keep_unsaved(&unsaved, "versions", reply))
 }
 
 #[tauri::command(async)]
-fn read_pids(app: AppHandle, unsaved: State<Unsaved>, request: Request) -> Result<Value, String> {
+fn read_pids(
+    app: AppHandle,
+    unsaved: State<Unsaved>,
+    line: State<CarLine>,
+    request: Request,
+) -> Result<Value, String> {
+    let _held = line.for_read(&request)?;
     let out = out_dir(&app);
     let reply = commands::read_pids(&request, out.as_deref().map_err(String::as_str))?;
     Ok(keep_unsaved(&unsaved, "pids", reply))
@@ -281,18 +350,26 @@ fn show_recording(
 
 /// Starts recording in the background. Progress arrives as `record` events. The answer
 /// says whether the computer is kept awake for as long as the recording runs.
-#[tauri::command]
+#[tauri::command(async)]
 fn start_recording(
     app: AppHandle,
     state: State<Recording>,
+    watching: State<Watching>,
+    line: State<CarLine>,
     request: Request,
     hz: f64,
     dense: bool,
 ) -> Result<bool, String> {
     let out = out_dir(&app)?;
-    if state.active.swap(true, Ordering::SeqCst) {
+    if state.active.load(Ordering::SeqCst) {
         return Err("a recording is already running".into());
     }
+    // a live reading is told to end, and the recording waits for it to let go
+    watching.stop.store(true, Ordering::SeqCst);
+    let held = line
+        .take_within(LINE_WAIT)
+        .ok_or_else(|| commands::busy_text(&request.lang))?;
+    state.active.store(true, Ordering::SeqCst);
     state.stop.store(false, Ordering::SeqCst);
     let (stop, active, live) = (state.stop.clone(), state.active.clone(), state.live.clone());
     let mut awake = Awake::start();
@@ -316,9 +393,41 @@ fn start_recording(
         let last = commands::record(&request, &out, (hz, dense), &stop, &mut emit);
         name_live(None);
         active.store(false, Ordering::SeqCst);
+        drop(held);
         let _ = app.emit(RECORD_EVENT, last);
     });
     Ok(kept_awake)
+}
+
+/// Starts reading the engine's values for the live chart. Nothing is saved. Refused
+/// while anything else reads from the car, since both would ask it at once.
+#[tauri::command]
+fn start_watching(
+    app: AppHandle,
+    state: State<Watching>,
+    line: State<CarLine>,
+    request: Request,
+    hz: f64,
+) -> Result<(), String> {
+    let held = line.for_read(&request)?;
+    state.active.store(true, Ordering::SeqCst);
+    state.stop.store(false, Ordering::SeqCst);
+    let (stop, active) = (state.stop.clone(), state.active.clone());
+    std::thread::spawn(move || {
+        let mut emit = |event: Value| {
+            let _ = app.emit(WATCH_EVENT, event);
+        };
+        let last = commands::watch(&request, hz, &stop, &mut emit);
+        active.store(false, Ordering::SeqCst);
+        drop(held);
+        let _ = app.emit(WATCH_EVENT, last);
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn stop_watching(state: State<Watching>) {
+    state.stop.store(true, Ordering::SeqCst);
 }
 
 #[tauri::command]
@@ -407,6 +516,8 @@ pub fn run() {
             Ok(())
         })
         .manage(Recording::default())
+        .manage(Watching::default())
+        .manage(CarLine::default())
         .manage(Reading::default())
         .manage(Unsaved::default())
         .invoke_handler(tauri::generate_handler![
@@ -426,10 +537,29 @@ pub fn run() {
             analyse_recording,
             start_recording,
             stop_recording,
+            start_watching,
+            stop_watching,
             is_recording,
             stop_read,
             set_settings_label
         ])
         .run(tauri::generate_context!())
         .expect("the Sonda window could not start");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_line_to_the_car_is_held_by_one_reader_at_a_time() {
+        let line = CarLine::default();
+        let first = line.take().expect("a free line is given");
+        assert!(line.take().is_none());
+        assert!(line.take_within(Duration::from_millis(60)).is_none());
+        drop(first);
+        assert!(line.take_within(Duration::ZERO).is_some());
+        // let go of again, it is free for the next reader
+        assert!(line.take().is_some());
+    }
 }

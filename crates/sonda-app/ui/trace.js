@@ -86,7 +86,7 @@ function lastX(plot, trace) {
 }
 
 // Names the lines where they end, in place of a legend. Close ends are moved apart.
-function drawLabels(plot, t, trace, colors) {
+function drawLabels(plot, t, trace, colors, locale) {
   const ratio = window.devicePixelRatio || 1;
   const ctx = plot.ctx;
   const x = plot.bbox.left + plot.bbox.width + 8 * ratio;
@@ -107,8 +107,11 @@ function drawLabels(plot, t, trace, colors) {
   }
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
+  // a live line is named by its newest figure, a recorded one by what it is
+  const newest = `${formatNumber(lastValue(trace.actual), locale)} ${trace.unit}`;
   for (const [y, text, weight, color] of [
-    [commanded, t.setpoint, 400, colors.muted], [actual, t.actual, 600, colors.ink],
+    [commanded, t.setpoint, 400, colors.muted],
+    [actual, trace.live ? newest : t.actual, 600, colors.ink],
   ]) {
     if (y === null) continue;
     ctx.font = `${weight} ${12 * ratio}px ${colors.font}`;
@@ -166,14 +169,16 @@ function chartSeries(trace, colors) {
   return [...series, dashed, quiet, quiet];
 }
 
-function chartAxes(colors, locale) {
+// `nowLabel` names the right edge of a chart whose time is counted back from now.
+function chartAxes(colors, locale, nowLabel) {
   const font = `12px ${colors.font}`;
   const number = (value) => formatNumber(Math.round(value * 100) / 100, locale);
+  const moment = (value) => (nowLabel && value === 0 ? nowLabel : `${number(value)} s`);
   const base = { stroke: colors.muted, font, ticks: { show: false } };
   return [
     {
       ...base, grid: { show: false },
-      values: (plot, splits) => splits.map((value) => `${number(value)} s`),
+      values: (plot, splits) => splits.map(moment),
     },
     {
       ...base, size: 56, space: 56,
@@ -192,7 +197,7 @@ function chartOptions(t, trace, view, onIndex) {
     setCursor: [(plot) => onIndex(Number.isInteger(plot.cursor.idx) ? plot.cursor.idx : null)],
     draw: [(plot) => {
       if (trace.setpoint) drawGaps(plot, trace, colors, locale);
-      drawLabels(plot, t, trace, colors);
+      drawLabels(plot, t, trace, colors, locale);
     }],
   };
   return {
@@ -210,7 +215,7 @@ function chartOptions(t, trace, view, onIndex) {
     },
     bands: trace.setpoint ? [{ series: [3, 4], fill: colors.tint }] : [],
     series: chartSeries(trace, colors),
-    axes: chartAxes(colors, locale),
+    axes: chartAxes(colors, locale, view.nowLabel),
     hooks,
   };
 }
@@ -396,6 +401,19 @@ function gapPane(t, gaps, locale, goTo) {
   return pane;
 }
 
+// The charts of several traces one under another on one time axis. `onTime` hears
+// the moment under the cursor, or null when the cursor leaves.
+function stackedPanels(t, traces, view, onTime) {
+  const panels = el("div", "trace-panels");
+  const charts = traces.map((trace) => {
+    const onIndex = (index) => onTime(index === null ? null : trace.t[index]);
+    const { holder, chart } = chartHolder(t, trace, view, onIndex);
+    panels.append(el("div", "label muted", `${trace.label} \u00b7 ${trace.unit}`), holder);
+    return chart;
+  });
+  return { panels, charts };
+}
+
 // The panels of a recording, large: over the whole content area, with what the
 // cursor is over, every panel on one time axis, and the list of marked stretches.
 // `title` names the recording and `collapse` puts the screen back.
@@ -406,10 +424,6 @@ function renderLarge(t, data, common, title, collapse) {
   const head = el("div", "sd-trace__head");
   head.append(el("span", "sd-trace__title", title), sizeButton(t, "collapse", collapse));
   const readrow = el("div", "sd-readrow");
-  const panels = el("div", "trace-panels");
-  panels.tabIndex = 0;
-  panels.setAttribute("role", "group");
-  panels.setAttribute("aria-label", t.panelsLabel);
   const times = allTimes(traces);
   let time = null;
   // where the keys or the list put the cursor: it stays read when the mouse is away
@@ -418,12 +432,11 @@ function renderLarge(t, data, common, title, collapse) {
     time = at;
     readrow.replaceChildren(...readChips(t, traces, time, common.locale));
   };
-  const charts = traces.map((trace) => {
-    const onIndex = (index) => show(index === null ? pinned : trace.t[index]);
-    const { holder, chart } = chartHolder(t, trace, view, onIndex);
-    panels.append(el("div", "label muted", `${trace.label} \u00b7 ${trace.unit}`), holder);
-    return chart;
-  });
+  const onTime = (at) => show(at === null ? pinned : at);
+  const { panels, charts } = stackedPanels(t, traces, view, onTime);
+  panels.tabIndex = 0;
+  panels.setAttribute("role", "group");
+  panels.setAttribute("aria-label", t.panelsLabel);
   const goTo = (at) => {
     for (const chart of charts.filter((one) => one.plot)) {
       const left = chart.plot.valToPos(at, "x");

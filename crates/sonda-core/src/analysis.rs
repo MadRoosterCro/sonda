@@ -289,6 +289,25 @@ pub(crate) fn power_trace(points: &[(f64, f64)]) -> Value {
     trace_json(&POWER, &points)
 }
 
+/// The values a live view can chart out of the given columns: each with its name,
+/// its unit and where its actual and its commanded figure stand in a row.
+pub fn live_values(columns: &[&str]) -> Value {
+    let at = |name: &str| columns.iter().position(|column| *column == name);
+    let values: Vec<Value> = TRACES
+        .iter()
+        .filter_map(|trace| {
+            Some(json!({
+                "id": trace.id,
+                "label": tr(trace.en, trace.hr),
+                "unit": trace.unit,
+                "actual": at(trace.actual)?,
+                "setpoint": trace.setpoint.and_then(at),
+            }))
+        })
+        .collect();
+    Value::Array(values)
+}
+
 pub fn analyse(csv: &str) -> Result<Value> {
     let table = Table::parse(csv)?;
     let traces: Vec<Value> = TRACES
@@ -318,6 +337,29 @@ mod tests {
             csv += &format!("x,{t:.3},1,800,200,{},0c80\n", actual(t));
         }
         csv
+    }
+
+    #[test]
+    fn a_live_view_is_offered_only_the_values_the_car_gives() {
+        let columns = [
+            "rpm",
+            "boost_a_actual_kpa",
+            "rail_cmd_bar",
+            "boost_a_cmd_kpa",
+        ];
+        let values = live_values(&columns);
+        let ids: Vec<&str> = values
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v["id"].as_str().unwrap())
+            .collect();
+        // rail has only its commanded figure, so there is nothing to draw for it
+        assert_eq!(ids, ["boost", "rpm"]);
+        assert_eq!(values[0]["actual"], 1);
+        assert_eq!(values[0]["setpoint"], 3);
+        assert_eq!(values[1]["actual"], 0);
+        assert!(values[1]["setpoint"].is_null());
     }
 
     fn boost(report: &Value) -> &Value {

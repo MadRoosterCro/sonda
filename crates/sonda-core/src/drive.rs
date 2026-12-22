@@ -1,6 +1,7 @@
 //! The recording loop: connect, record, reconnect by itself, until stopped.
 
 use std::fs::File;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -15,7 +16,8 @@ const RETRY_EVERY: Duration = Duration::from_secs(2);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 
 pub struct Plan {
-    pub path: PathBuf,
+    /// Where the rows are written. `None` reads without keeping a file.
+    pub path: Option<PathBuf>,
     /// Shortest time between two rows.
     pub period: Duration,
     /// Stop by itself after this long. `None` records until `stop` is set.
@@ -24,30 +26,45 @@ pub struct Plan {
     pub status_every: Duration,
     /// Read only the key values on every row. See [`Recorder::dense`].
     pub dense: bool,
+    /// Send every row as a `Row` event, for a live view.
+    pub rows: bool,
 }
 
 impl Plan {
+    /// A plan that keeps no file and sends every row: for watching values live.
+    pub fn watch(hz: f64) -> Plan {
+        Plan {
+            path: None,
+            rows: true,
+            ..Plan::new(PathBuf::new(), hz, None)
+        }
+    }
+
     /// `hz` is clamped to 0.1 to 50 rows per second.
     pub fn new(path: PathBuf, hz: f64, duration_s: Option<f64>) -> Plan {
         let period = Duration::from_secs_f64(1.0 / hz.clamp(0.1, 50.0));
         let duration = duration_s.map(Duration::from_secs_f64);
         Plan {
-            path,
+            path: Some(path),
             period,
             duration,
             status_every: Duration::from_secs(5),
             dense: false,
+            rows: false,
         }
     }
 }
 
 /// What happens while recording, for the front end to show.
 pub enum Event<'a> {
-    /// The file is open. Sent once.
+    /// The values are known and the file, if one is kept, is open. Sent once.
     Recording {
         columns: &'a [&'static str],
-        path: &'a Path,
+        path: Option<&'a Path>,
     },
+    /// One row: seconds since the start and the values in the order of the columns.
+    /// Sent only when the plan asks for rows.
+    Row { t_s: f64, values: &'a [Option<f64>] },
     /// Sent on every connection, so also after a reconnect.
     Connected { link: &'static str },
     Status {
@@ -62,7 +79,8 @@ pub enum Event<'a> {
 pub struct Summary {
     pub rows: u64,
     pub connections: u32,
-    pub path: PathBuf,
+    /// The file, when one was kept.
+    pub path: Option<PathBuf>,
 }
 
 struct Run<'a> {
@@ -70,7 +88,7 @@ struct Run<'a> {
     plan: &'a Plan,
     stop: &'a AtomicBool,
     on_event: &'a mut dyn FnMut(Event),
-    recorder: Option<Recorder<File>>,
+    recorder: Option<Recorder<Box<dyn Write>>>,
     engine: u8,
     connections: u32,
 }
@@ -87,6 +105,18 @@ impl Run<'_> {
         while Instant::now() < end && !self.stop.load(Ordering::Relaxed) {
             std::thread::sleep(Duration::from_millis(20).min(end - Instant::now()));
         }
+    }
+
+    /// The file the rows go to, or nothing that keeps them when the plan has no file.
+    fn open(&self) -> Result<Box<dyn Write>> {
+        let Some(path) = &self.plan.path else {
+            return Ok(Box::new(std::io::sink()));
+        };
+        let io = |e: std::io::Error| Error::Io(format!("{}: {e}", path.display()));
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(io)?;
+        }
+        Ok(Box::new(File::create(path).map_err(io)?))
     }
 
     /// Probes the car and opens the file on the first successful connection.
@@ -109,16 +139,10 @@ impl Run<'_> {
         if signals.is_empty() {
             return Err(Error::Link("the engine module gives no OBD values".into()));
         }
-        let path = &self.plan.path;
-        let io = |e: std::io::Error| Error::Io(format!("{}: {e}", path.display()));
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(io)?;
-        }
-        let file = File::create(path).map_err(io)?;
-        let recorder = Recorder::new(file, signals)?.dense(self.plan.dense);
+        let recorder = Recorder::new(self.open()?, signals)?.dense(self.plan.dense);
         (self.on_event)(Event::Recording {
             columns: recorder.column_names(),
-            path,
+            path: self.plan.path.as_deref(),
         });
         self.engine = engine;
         self.recorder = Some(recorder);
@@ -144,7 +168,10 @@ impl Run<'_> {
             let Some(rec) = self.recorder.as_mut() else {
                 return Ok(());
             };
-            rec.step(car, engine, connections)?;
+            if rec.step(car, engine, connections)? && self.plan.rows {
+                let (t_s, values) = rec.last_row();
+                (self.on_event)(Event::Row { t_s, values });
+            }
             if last_status.elapsed() >= self.plan.status_every {
                 self.report(rows_at_status, last_status);
                 last_status = Instant::now();
@@ -240,6 +267,7 @@ mod tests {
                 Event::Recording { .. } => "recording",
                 Event::Connected { .. } => "connected",
                 Event::Status { .. } => "status",
+                Event::Row { .. } => "row",
                 Event::NoConnection(_) => "no connection",
             })
         };
@@ -248,9 +276,39 @@ mod tests {
         assert_eq!(seen, ["recording", "connected"]);
         assert!(summary.rows >= 3, "rows: {}", summary.rows);
         assert_eq!(summary.connections, 1);
-        let text = std::fs::read_to_string(&plan.path).unwrap();
+        let path = plan.path.as_ref().unwrap();
+        assert_eq!(summary.path.as_ref(), Some(path));
+        let text = std::fs::read_to_string(path).unwrap();
         assert_eq!(text.lines().count() as u64, summary.rows + 1);
-        std::fs::remove_dir_all(plan.path.parent().unwrap()).unwrap();
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn watching_sends_every_row_and_keeps_no_file() {
+        let mut plan = Plan::watch(50.0);
+        plan.duration = Some(Duration::from_secs_f64(0.3));
+        let (mut rows, mut width, mut file) = (0, 0, true);
+        let mut times = Vec::new();
+        let mut on_event = |e: Event| match e {
+            Event::Recording { columns, path } => {
+                width = columns.len();
+                file = path.is_some();
+            }
+            Event::Row { t_s, values } => {
+                rows += 1;
+                times.push(t_s);
+                assert_eq!(values.len(), width);
+                assert!(values.iter().any(Option::is_some));
+            }
+            _ => {}
+        };
+        let stop = AtomicBool::new(false);
+        let summary = run(&sim(), &plan, &stop, &mut on_event).unwrap().unwrap();
+        assert!(!file);
+        assert!(summary.path.is_none());
+        assert_eq!(rows, summary.rows);
+        assert!(rows >= 3, "rows: {rows}");
+        assert!(times.windows(2).all(|pair| pair[0] < pair[1]));
     }
 
     #[test]
@@ -258,6 +316,6 @@ mod tests {
         let plan = Plan::new(temp_csv("stopped"), 5.0, None);
         let stop = AtomicBool::new(true);
         assert!(run(&sim(), &plan, &stop, &mut |_| {}).unwrap().is_none());
-        assert!(!plan.path.exists());
+        assert!(!plan.path.unwrap().exists());
     }
 }

@@ -29,7 +29,7 @@ test("stored settings keep only known keys of the right kind", () => {
   const stored = { sim: "yes", hideVin: true, lang: "hr", ip: "10.0.0.1", theme: "dark", x: 1 };
   assert.deepEqual(plain(cleanSettings(stored)), {
     sim: false, hideVin: true, lang: "hr", ip: "10.0.0.1", theme: "dark", hz: 5, dense: false,
-    ...NO_CAR, faultFilter: "all",
+    ...NO_CAR, faultFilter: "all", liveView: "table", liveWindow: 120,
   });
   assert.equal(cleanSettings({ faultFilter: "active" }).faultFilter, "active");
   assert.equal(cleanSettings({ faultFilter: "odd" }).faultFilter, "all");
@@ -38,7 +38,7 @@ test("stored settings keep only known keys of the right kind", () => {
 test("stored settings that make no sense fall back to the defaults", () => {
   const base = { sim: false, hideVin: false, lang: "en", ip: "", theme: "system", hz: 5 };
   base.dense = false;
-  const defaults = { ...base, ...NO_CAR, faultFilter: "all" };
+  const defaults = { ...base, ...NO_CAR, faultFilter: "all", liveView: "table", liveWindow: 120 };
   assert.deepEqual(plain(cleanSettings(null)), defaults);
   assert.deepEqual(plain(cleanSettings("text")), defaults);
   const odd = { lang: "toString", ip: "999.1.1.1", theme: "pink" };
@@ -147,4 +147,15 @@ test("the dense recording setting is kept only as a plain yes or no", () => {
   assert.equal(cleanSettings({ dense: true }).dense, true);
   assert.equal(cleanSettings({ dense: false }).dense, false);
   for (const odd of ["true", 1, null, {}]) assert.equal(cleanSettings({ dense: odd }).dense, false);
+});
+
+test("the live view and its window are kept only when they are known ones", () => {
+  const clean = ui("cleanSettings");
+  assert.equal(clean({}).liveView, "table");
+  assert.equal(clean({}).liveWindow, 120);
+  assert.equal(clean({ liveView: "chart", liveWindow: 600 }).liveView, "chart");
+  assert.equal(clean({ liveView: "chart", liveWindow: 600 }).liveWindow, 600);
+  assert.equal(clean({ liveView: "pie", liveWindow: 45 }).liveView, "table");
+  assert.equal(clean({ liveView: "pie", liveWindow: 45 }).liveWindow, 120);
+  assert.equal(clean(null).liveWindow, 120);
 });

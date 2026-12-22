@@ -5,6 +5,7 @@ import { loadUi } from "./load.mjs";
 
 const FILES = [
   "strings.js", "settings.js", "render.js", "trace.js", "library.js", "faults.js", "print.js",
+  "live.js",
 ];
 const ui = loadUi(FILES);
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -311,4 +312,59 @@ test("the printed page carries the time of the newest read", () => {
   };
   assert.equal(time(results).getMinutes(), 5);
   assert.equal(time({ faults: { savedAt: "nonsense" } }), null);
+});
+
+test("a live value is charted by a tick, four at most", () => {
+  const toggle = ui("togglePick");
+  assert.deepEqual(plain(toggle(["a"], "b", 4)), ["a", "b"]);
+  assert.deepEqual(plain(toggle(["a", "b"], "a", 4)), ["b"]);
+  assert.deepEqual(plain(toggle(["a", "b", "c", "d"], "e", 4)), ["a", "b", "c", "d"]);
+  assert.deepEqual(plain(toggle(["a", "b", "c", "d"], "d", 4)), ["a", "b", "c"]);
+});
+
+test("live rows become samples, old ones are let go, and a break breaks the line", () => {
+  const live = ui("newLive")();
+  live.values = [{ id: "boost", actual: 1, setpoint: 2 }, { id: "rpm", actual: 0, setpoint: null }];
+  const push = (t, values) => ui("pushRow")(live, { t, values }, 10);
+  push(0, [800, 100, 110]);
+  push(1, [null, 120, null]);
+  push(2, [900, 130, 140]);
+  const series = (id) => live.series.get(id);
+  assert.deepEqual(plain(series("boost").t), [0, 1, 2]);
+  assert.deepEqual(plain(series("boost").setpoint), [110, null, 140]);
+  // a row without the value adds no sample of it
+  assert.deepEqual(plain(series("rpm").t), [0, 2]);
+  assert.equal(live.now, 2);
+  assert.equal(ui("liveLatest")(live, "rpm"), 900);
+  assert.equal(ui("liveLatest")(live, "none"), null);
+  ui("pushBreak")(live);
+  ui("pushBreak")(live);
+  assert.deepEqual(plain(series("rpm").actual), [800, 900, null]);
+  assert.ok(series("rpm").t[2] > 2);
+  push(11.5, [950, 150, 160]);
+  assert.deepEqual(plain(series("boost").t.slice(0, 1)), [2]);
+  assert.deepEqual(plain(series("rpm").actual), [900, null, 950]);
+});
+
+test("a frozen live chart keeps the samples it shows", () => {
+  const live = ui("newLive")();
+  live.values = [{ id: "rpm", actual: 0, setpoint: null }];
+  ui("pushRow")(live, { t: 0, values: [800] }, 10);
+  Object.assign(live, { frozen: true, frozenAt: 0 });
+  ui("pushRow")(live, { t: 50, values: [900] }, 10);
+  assert.deepEqual(plain(live.series.get("rpm").t), [0, 50]);
+  live.frozen = false;
+  ui("pushRow")(live, { t: 51, values: [900] }, 10);
+  assert.deepEqual(plain(live.series.get("rpm").t), [50, 51]);
+});
+
+test("the live chart shows the last stretch of time, counted back from now", () => {
+  const one = { t: [0, 10, 20, 30], actual: [1, 2, 3, 4], setpoint: [5, 6, 7, 8] };
+  const seen = ui("windowed")(one, 30, 20);
+  assert.deepEqual(plain(seen.t), [-20, -10, 0]);
+  assert.deepEqual(plain(seen.actual), [2, 3, 4]);
+  assert.deepEqual(plain(seen.setpoint), [6, 7, 8]);
+  assert.deepEqual(plain(ui("windowed")(one, 100, 20).t), []);
+  // frozen at an earlier moment: what was read after it is not shown
+  assert.deepEqual(plain(ui("windowed")(one, 20, 15).actual), [2, 3]);
 });

@@ -42,8 +42,12 @@ fn print_event(event: Event) {
                 columns.len(),
                 columns.join(", ")
             );
-            println!("{}: {}", tr("Recording to", "Snimam u"), path.display());
+            if let Some(path) = path {
+                println!("{}: {}", tr("Recording to", "Snimam u"), path.display());
+            }
         }
+        // the command line asks for no rows
+        Event::Row { .. } => {}
         Event::Connected { link } => {
             let how = tr(
                 "recording. Stop with Ctrl+C",
@@ -92,6 +96,8 @@ pub fn run(ctx: &Ctx, hz: f64, duration: Option<f64>) -> Result<ExitCode> {
         "\n{stopped}: {}, {connections}: {}",
         summary.rows, summary.connections
     );
-    println!("{}: {}", tr("File", "Datoteka"), summary.path.display());
+    if let Some(path) = summary.path {
+        println!("{}: {}", tr("File", "Datoteka"), path.display());
+    }
     Ok(ExitCode::SUCCESS)
 }

@@ -35,6 +35,8 @@ const state = {
   generation: 0,
   // The last data each view read, so leaving a view does not lose a slow read.
   results: {},
+  // The live reading for the chart of values.
+  live: newLive(),
   // The app's own version, for the printed page. Outside the app there is none.
   version: null,
   // The names of the recordings, newest first, and all the core says about them.
@@ -334,8 +336,10 @@ function showView(view) {
     return showResult([empty(t.off.title, t.off[view], openView(t.off.open, "check"), false)]);
   }
   if (view === "record") return drawRecording();
+  if (view === "pids" && showLiveChart(t)) return;
+  const bar = view === "pids" ? [liveSwitch(t)] : [];
   const data = state.results[view];
-  if (data === undefined) return showResult([]);
+  if (data === undefined) return showResult(bar);
   const actions = {
     again: { label: t.faults.again, run: () => run("faults", ACTIONS.faults[0]) },
     show: (name) => showSaved(view, name),
@@ -349,7 +353,7 @@ function showView(view) {
     retry: () => saveAgain(view),
     print: PRINTED_VIEWS.includes(view) ? printReport : null,
   };
-  showResult(RENDERERS[view](t[view], data, t, actions));
+  showResult([...bar, ...RENDERERS[view](t[view], data, t, actions)]);
 }
 
 // What is open and closed in the fault list, kept with the read it belongs to, and
@@ -444,6 +448,8 @@ async function run(view, action) {
   if (state.busy || (state.rec.active && !action.offline)) return;
   const generation = state.generation;
   setBusy(action, view);
+  // the car is asked over one connection: a live reading ends before another read
+  await stopWatching();
   if (action.command === "check") loadAdapters();
   const loader = startLoader(view, action);
   let [data, error] = [null, null];
@@ -600,6 +606,7 @@ function ipBlocksLeaving(view) {
 function selectView(view) {
   if (ipBlocksLeaving(view)) return;
   if (state.view === "analysis" && view !== "analysis") leaveShelf();
+  if (view !== "pids") leaveLive();
   setMenu(false);
   state.view = view;
   const reads = view === "check" || (CAR_VIEWS.includes(view) && view !== "record");
@@ -609,6 +616,140 @@ function selectView(view) {
   showView(view);
   if (view === "analysis") loadRecordings();
   if (view === "check") loadAdapters();
+}
+
+// ---- live values as a chart ----
+
+function liveChartChosen() {
+  return liveViewOf(state.settings.liveView) === "chart";
+}
+
+function liveSwitch(t) {
+  const choose = (view) => {
+    state.settings.liveView = view;
+    saveSettings();
+    showView("pids");
+  };
+  return liveToolbar(t.pids, liveViewOf(state.settings.liveView), choose);
+}
+
+// Starts reading for the chart. Nothing is read while a recording runs or before a
+// connection check has reached the car.
+async function startWatching() {
+  if (state.live.active || state.rec.active || state.busy || !connected()) return;
+  state.live = { ...newLive(), active: true };
+  try {
+    await invoke("start_watching", { request: request(), hz: state.settings.hz });
+  } catch (error) {
+    onWatchEvent({ kind: "failed", message: String(error) });
+  }
+}
+
+// Asks the reading to end. The answer comes when it has ended.
+function stopWatching() {
+  const live = state.live;
+  if (!live.active) return Promise.resolve();
+  if (!live.ended) {
+    live.ended = new Promise((resolve) => {
+      live.resolve = resolve;
+    });
+    invoke("stop_watching", {}).catch(live.resolve);
+  }
+  return live.ended;
+}
+
+function leaveLive() {
+  document.querySelector(".page").classList.remove("page--live");
+  stopWatching();
+}
+
+function scheduleLiveDraw() {
+  const live = state.live;
+  if (live.timer) return;
+  live.timer = setTimeout(() => {
+    live.timer = null;
+    const on = state.view === "pids" && liveChartChosen();
+    if (on) drawLive(live, liveWindowOf(state.settings.liveWindow), strings().locale);
+  }, LIVE_DRAW_MS);
+}
+
+// The events a live reading ends with.
+const LIVE_ENDS = ["finished", "nothing", "failed"];
+
+// What the reading says: the values the car gives, a row, the connection, the end.
+function onWatchEvent(event) {
+  const live = state.live;
+  if (event.kind === "row") {
+    pushRow(live, event, LIVE_WINDOWS[LIVE_WINDOWS.length - 1]);
+    return scheduleLiveDraw();
+  }
+  if (event.kind === "watching") {
+    live.values = event.values;
+    live.picks = event.values.slice(0, LIVE_FIRST).map((value) => value.id);
+  } else if (event.kind === "connected") {
+    live.offline = false;
+  } else if (event.kind === "no_connection") {
+    live.offline = true;
+    pushBreak(live);
+  } else if (LIVE_ENDS.includes(event.kind)) {
+    live.active = false;
+    live.error = event.kind === "failed" ? event.message : null;
+    if (live.resolve) live.resolve();
+  } else {
+    // anything else the loop says, such as its count of rows, changes nothing here
+    return;
+  }
+  if (state.view === "pids") showView("pids");
+}
+
+function liveControls() {
+  const live = state.live;
+  const again = () => showView("pids");
+  return {
+    toggle: (id) => {
+      live.picks = togglePick(live.picks, id, LIVE_MAX);
+      again();
+    },
+    window: (span) => {
+      state.settings.liveWindow = span;
+      saveSettings();
+      again();
+    },
+    freeze: () => {
+      live.frozen = !live.frozen;
+      live.frozenAt = live.now;
+      again();
+    },
+  };
+}
+
+// Draws the chart of live values when that is the chosen view, and says whether it
+// did. The reading starts by itself and ends when the view is left.
+function showLiveChart(t) {
+  const chosen = liveChartChosen();
+  document.querySelector(".page").classList.toggle("page--live", chosen);
+  if (!chosen) {
+    stopWatching();
+    return false;
+  }
+  const live = state.live;
+  const bar = liveSwitch(t);
+  if (state.rec.active) return showResult([bar, el("p", "note", t.whileRecording)]) || true;
+  if (live.error) {
+    const retry = { label: t.retry, run: () => {
+      live.error = null;
+      showView("pids");
+    } };
+    return showResult([bar, empty(t.failed, live.error, retry, true)]) || true;
+  }
+  startWatching();
+  const span = liveWindowOf(state.settings.liveWindow);
+  const view = {
+    hz: state.settings.hz, span, locale: t.locale, chart: t.analysis, waiting: t.working,
+  };
+  showResult([bar, ...renderLive(t.pids, state.live, view, liveControls())]);
+  drawLive(state.live, span, t.locale);
+  return true;
 }
 
 // The file name of the last recording, without its folder.
@@ -692,6 +833,9 @@ function listenForRecording() {
   const events = window.__TAURI__ && window.__TAURI__.event;
   if (!events) return;
   events.listen("record", (message) => onRecordEvent(message.payload));
+  events.listen("watch", (message) => onWatchEvent(message.payload));
+  // a reading left running by a page that was loaded again is told to end
+  invoke("stop_watching", {}).catch(() => {});
   events.listen("progress", (message) => onProgress(message.payload));
   events.listen("open-settings", () => selectView("prefs"));
   invoke("is_recording", {}).then((running) => {

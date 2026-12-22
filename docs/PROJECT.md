@@ -145,6 +145,17 @@ App:
   or switched off: the navigation and the connection bar stay. A recording holds no
   pulls, so there is no stepping between pulls. Panels are not merged by unit and
   their number is not capped at four yet.
+- Live values have a Table | Chart switch, as the design system's `ScreenUzivo` sets
+  out; the table is the usual view and the choice is kept. The chart reads the
+  engine's values again and again at the recording rate through the recording loop
+  run without a file (`Plan::watch`, the `start_watching` and `stop_watching`
+  commands, rows as `watch` events), with the same read-only requests a recording
+  makes. Nothing of it is saved. Up to four values are charted, each in its own panel,
+  over the last 30 s, 2 min or 10 min; Freeze stops the drawing while the reading goes
+  on; the chart is drawn at most five times a second and a lost connection breaks the
+  lines. The reading starts when the chart is shown and ends when the view is left or
+  another read starts; it does not run during a recording, and starting a recording
+  waits for it to end.
 - Printing (the Print button in the saved row, or Cmd/Ctrl+P) lays out what was read
   as the design system's `sd-print` page and opens the system's print dialog through
   the window's own `print`; that dialog also saves a PDF, and there is no PDF library.

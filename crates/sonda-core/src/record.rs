@@ -131,6 +131,8 @@ pub struct Recorder<W: Write> {
     failed: u32,
     dense: bool,
     pub latest: Latest,
+    /// The seconds and the values of the row written last, in the order of the columns.
+    last: (f64, Vec<Option<f64>>),
 }
 
 fn io(e: std::io::Error) -> Error {
@@ -163,6 +165,7 @@ impl<W: Write> Recorder<W> {
             rows: 0,
             failed: 0,
             latest: Latest::default(),
+            last: (0.0, Vec::new()),
         })
     }
 
@@ -176,6 +179,12 @@ impl<W: Write> Recorder<W> {
 
     pub fn column_names(&self) -> &[&'static str] {
         &self.columns
+    }
+
+    /// The row written last: its seconds since the start and its values in the order
+    /// of the columns. A value that was not read for that row is `None`.
+    pub fn last_row(&self) -> (f64, &[Option<f64>]) {
+        (self.last.0, &self.last.1)
     }
 
     fn remember(&mut self, column: &str, value: f64) {
@@ -247,6 +256,7 @@ impl<W: Write> Recorder<W> {
         }
         self.failed = 0;
         self.write_row(t, link, &values, &raw)?;
+        self.last = (t, values);
         Ok(true)
     }
 

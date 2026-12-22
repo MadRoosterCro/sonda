@@ -160,6 +160,16 @@ fn with_saved(mut reply: Value, saved: Value) -> Value {
     reply
 }
 
+/// Said when something else is reading from the car.
+pub fn busy_text(lang: &str) -> String {
+    set_lang(detect_lang(Some(lang)));
+    tr(
+        "something else is reading from the car; try again in a moment",
+        "nešto drugo upravo čita iz auta; pokušaj ponovno za trenutak",
+    )
+    .into()
+}
+
 /// Tries once more to save what an earlier read could not. `left` is the `unsaved`
 /// part of that read's answer; a name that is not a plain file name is refused.
 pub fn save_again(lang: &str, out: Result<&Path, &str>, left: &Value) -> Reply {
@@ -363,9 +373,15 @@ pub fn recording_name(event: &Value) -> Option<String> {
 
 fn event_json(event: Event) -> Value {
     match event {
-        Event::Recording { columns, path } => {
-            json!({ "kind": "recording", "columns": columns, "path": path })
+        Event::Recording {
+            columns,
+            path: Some(path),
+        } => json!({ "kind": "recording", "columns": columns, "path": path }),
+        // no file is kept: the values are only watched
+        Event::Recording { columns, .. } => {
+            json!({ "kind": "watching", "values": sonda_core::analysis::live_values(columns) })
         }
+        Event::Row { t_s, values } => json!({ "kind": "row", "t": t_s, "values": values }),
         Event::Connected { link } => json!({ "kind": "connected", "link": link }),
         Event::Status { rows, rate, latest } => json!({
             "kind": "status",
@@ -399,7 +415,28 @@ pub fn record(
     let mut plan = Plan::new(output_path(out, "drive", options.sim, "csv"), hz, None);
     plan.status_every = Duration::from_secs(1);
     plan.dense = dense;
-    match drive::run(&options, &plan, stop, &mut |event| emit(event_json(event))) {
+    driven(&options, &plan, stop, emit)
+}
+
+/// Reads the engine's values until `stop` is set, at `hz` rows a second at most, and
+/// keeps no file. The values and every row go to `emit`; the returned value is the
+/// last event, as for a recording.
+pub fn watch(request: &Request, hz: f64, stop: &AtomicBool, emit: &mut dyn FnMut(Value)) -> Value {
+    set_lang(detect_lang(Some(&request.lang)));
+    match options(request) {
+        Ok(options) => driven(&options, &Plan::watch(hz), stop, emit),
+        Err(message) => json!({ "kind": "failed", "message": message }),
+    }
+}
+
+// Runs the plan and says how it ended.
+fn driven(
+    options: &sonda_core::session::Options,
+    plan: &Plan,
+    stop: &AtomicBool,
+    emit: &mut dyn FnMut(Value),
+) -> Value {
+    match drive::run(options, plan, stop, &mut |event| emit(event_json(event))) {
         Ok(Some(done)) => json!({
             "kind": "finished",
             "rows": done.rows,
@@ -418,6 +455,33 @@ mod tests {
     use std::sync::atomic::Ordering;
 
     use crate::testing::Out;
+
+    #[test]
+    fn watching_names_the_values_then_sends_rows_and_saves_nothing() {
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        // a reading that sends no rows must fail the test, not hang it
+        let late = stop.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(5));
+            late.store(true, Ordering::SeqCst);
+        });
+        let mut kinds = Vec::new();
+        let mut emit = |event: Value| {
+            let kind = event["kind"].as_str().unwrap().to_string();
+            if kind == "watching" {
+                assert!(event["values"].as_array().is_some_and(|v| !v.is_empty()));
+            }
+            if kind == "row" && kinds.iter().filter(|k| *k == "row").count() == 2 {
+                stop.store(true, Ordering::SeqCst);
+            }
+            kinds.push(kind);
+        };
+        let last = watch(&sim(false, "en"), 50.0, &stop, &mut emit);
+        assert_eq!(kinds[..2], ["watching", "connected"]);
+        assert_eq!(kinds[2..], ["row", "row", "row"]);
+        assert_eq!(last["kind"], "finished");
+        assert!(last["path"].is_null());
+    }
 
     #[test]
     fn a_read_tells_the_window_whether_the_engine_answered() {

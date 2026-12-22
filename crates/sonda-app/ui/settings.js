@@ -5,6 +5,20 @@ const THEMES = ["system", "light", "dark"];
 const RATES = [1, 5, 10];
 const DEFAULT_RATE = 5;
 
+// Live values are shown as a table or as a chart; the table is the usual one.
+const LIVE_VIEWS = ["table", "chart"];
+// The stretches of time the live chart can show, in seconds, and the usual one.
+const LIVE_WINDOWS = [30, 120, 600];
+const LIVE_WINDOW = 120;
+
+function liveViewOf(value) {
+  return LIVE_VIEWS.includes(value) ? value : LIVE_VIEWS[0];
+}
+
+function liveWindowOf(value) {
+  return LIVE_WINDOWS.includes(value) ? value : LIVE_WINDOW;
+}
+
 // What the user says about the car, for the power estimate. The core has the same
 // limits and drops anything outside them.
 const AMOUNTS = { massKg: [500, 5000], ratedKw: [20, 1000] };
@@ -80,6 +94,8 @@ function cleanSettings(raw) {
   settings.ratedKw = null;
   settings.car = null;
   settings.faultFilter = "all";
+  settings.liveView = liveViewOf(null);
+  settings.liveWindow = liveWindowOf(null);
   if (!raw || typeof raw !== "object") return settings;
   if (typeof raw.sim === "boolean") settings.sim = raw.sim;
   if (typeof raw.hideVin === "boolean") settings.hideVin = raw.hideVin;
@@ -95,5 +111,7 @@ function cleanSettings(raw) {
   }
   settings.car = cleanCar(raw.car);
   if (raw.faultFilter === "active") settings.faultFilter = raw.faultFilter;
+  settings.liveView = liveViewOf(raw.liveView);
+  settings.liveWindow = liveWindowOf(raw.liveWindow);
   return settings;
 }

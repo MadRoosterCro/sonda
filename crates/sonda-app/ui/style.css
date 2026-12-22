@@ -52,6 +52,9 @@ p { text-wrap: pretty; }
 
 /* The top bar stands in for the navigation in a narrow window. */
 .sd-topbar { display: none; }
+/* a long screen name gives way to the state of the connection, on one line */
+.sd-topbar__title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#topbar-conn { flex: none; }
 
 /* Navigation */
 .sd-nav { position: relative; height: 100%; overflow-y: auto; }
@@ -139,6 +142,10 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 .page--wide { max-width: none; }
 .page--wide .intro, .page--wide .actions, .page--wide .status { display: none; }
 .sd-trace--expanded { gap: var(--space-3); }
+/* The live chart: the page's own read button belongs to the table, not to it. */
+.page--live .actions { display: none; }
+.live-side { display: grid; gap: var(--space-2); min-width: 0; }
+.live-side .sd-trace__head { flex-wrap: wrap; }
 .trace-wide { display: grid; gap: var(--space-4); align-items: start; min-width: 0; }
 .trace-panels { display: grid; gap: var(--space-2); min-width: 0; }
 @media (min-width: 1000px) {
