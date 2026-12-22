@@ -332,12 +332,16 @@ async function showSaved(view, name) {
 // Saves again what the last read of this view could not. The car is not read.
 async function saveAgain(view) {
   const data = state.results[view];
+  // one try at a time: a second one would find nothing left and call that a failure
+  if (data.saving) return;
+  data.saving = true;
   let answer = null;
   try {
     answer = await invoke("save_again", { request: request(), kind: view });
   } catch (error) {
     answer = { saveError: String(error) };
   }
+  data.saving = false;
   if (state.results[view] !== data) return;
   // files saved by an earlier try stay named
   const saved = [...(data.saved || []), ...(answer.saved || [])];

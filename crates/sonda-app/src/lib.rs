@@ -69,19 +69,24 @@ struct Unsaved {
     files: Mutex<HashMap<String, Value>>,
 }
 
-// Takes the unsaved files out of a reply and keeps them under the kind of the read.
-fn keep_unsaved(unsaved: &Unsaved, kind: &str, mut reply: Value) -> Value {
+// Takes the unsaved files out of a reply and puts them under the kind of the read.
+fn take_unsaved(files: &mut HashMap<String, Value>, kind: &str, mut reply: Value) -> Value {
     let left = reply
         .as_object_mut()
         .and_then(|reply| reply.remove(UNSAVED_KEY));
     let some = left.filter(|left| left.as_array().is_some_and(|files| !files.is_empty()));
-    if let Ok(mut files) = unsaved.files.lock() {
-        match some {
-            Some(left) => files.insert(kind.to_string(), left),
-            None => files.remove(kind),
-        };
-    }
+    match some {
+        Some(left) => files.insert(kind.to_string(), left),
+        None => files.remove(kind),
+    };
     reply
+}
+
+fn keep_unsaved(unsaved: &Unsaved, kind: &str, reply: Value) -> Value {
+    match unsaved.files.lock() {
+        Ok(mut files) => take_unsaved(&mut files, kind, reply),
+        Err(_) => reply,
+    }
 }
 
 /// Reports and recordings go to `Documents/Sonda`, or the app's own folder.
@@ -170,14 +175,13 @@ fn save_again(
     request: Request,
     kind: String,
 ) -> Result<Value, String> {
-    let left = {
-        let files = unsaved.files.lock().map_err(|e| e.to_string())?;
-        files.get(&kind).cloned().unwrap_or(Value::Null)
-    };
+    // held to the end, so a read that finishes meanwhile is not overwritten by this try
+    let mut files = unsaved.files.lock().map_err(|e| e.to_string())?;
+    let left = files.get(&kind).cloned().unwrap_or(Value::Null);
     let out = out_dir(&app);
     let out = out.as_deref().map_err(String::as_str);
     let reply = commands::save_again(&request.lang, out, &left)?;
-    Ok(keep_unsaved(&unsaved, &kind, reply))
+    Ok(take_unsaved(&mut files, &kind, reply))
 }
 
 /// The recordings and the removed ones with their figures, the name of the one
