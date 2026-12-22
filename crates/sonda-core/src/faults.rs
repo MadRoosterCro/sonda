@@ -99,8 +99,42 @@ pub fn parse_faults(reply: &[u8]) -> Vec<(u32, u8)> {
         .collect()
 }
 
+/// What comes before the first stored value in a reply to "stored conditions of
+/// one fault": the service, the report type, the code, its status, the record
+/// number and the count of values.
+const RECORD_HEAD: usize = 8;
+/// The values that lead a stored record on the car this was checked on: the
+/// distance in km as three bytes, then a second value of four bytes.
+const KM_ID: [u8; 2] = [0x17, 0x00];
+const NEXT_ID: [u8; 2] = [0x17, 0x01];
+/// All bits set means the module had no distance to store.
+const NO_KM: u32 = 0x00FF_FFFF;
+
+/// The distance on the clock, in km, when a fault was stored, from the reply to
+/// "stored conditions of one fault". Only for a record laid out as on the one car
+/// this was checked against, a 2019 G20 320d whose clock agreed; `None` for
+/// anything else, so a guess is never shown as a reading.
+///
+/// `request` is what was asked, so an answer about another fault is not read. Only
+/// record number 1 is read, the one seen on that car; what a module with several
+/// records per fault sends was not seen, so the figure is named "first record".
+pub fn stored_km(request: &[u8], reply: &[u8]) -> Option<u32> {
+    // the distance, then the second value whole: identifier and its four bytes
+    let values = reply.get(RECORD_HEAD..RECORD_HEAD + 11)?;
+    let asked = request.get(2..5)? == &reply[2..5];
+    let framed = reply.starts_with(&[0x59, 0x04]) && asked && reply[6] == 1 && reply[7] >= 2;
+    if !framed || values[..2] != KM_ID || values[5..7] != NEXT_ID {
+        return None;
+    }
+    let km = u32::from_be_bytes([0, values[2], values[3], values[4]]);
+    (km != NO_KM).then_some(km)
+}
+
 fn raw(car: &mut Car, address: u8, request: &[u8]) -> Result<Value> {
     match car.request(address, request, Duration::from_secs(2)) {
+        Ok(reply) if request[1] == 0x04 => Ok(json!({
+            "raw": hex(&reply.data), "km": stored_km(request, &reply.data),
+        })),
         Ok(reply) => Ok(json!({ "raw": hex(&reply.data) })),
         Err(Error::NoResponse(_)) => Ok(json!({ "unavailable": "no response" })),
         Err(e @ Error::Negative { .. }) => Ok(json!({ "unavailable": e.to_string() })),
@@ -286,6 +320,10 @@ fn fault_lines(fault: &Value) -> Vec<String> {
         };
         lines.push(format!("      {title}: {value}"));
     }
+    if let Some(km) = fault["freeze_frame"]["km"].as_u64() {
+        let first = tr("first stored record at", "prvi spremljeni zapis na");
+        lines.push(format!("      {first} {km} km"));
+    }
     lines
 }
 
@@ -355,6 +393,81 @@ pub fn report(result: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // service, type, code, status, record 1, three values, then the values
+    const RECORD: [u8; 19] = [
+        0x59, 0x04, 0xCD, 0x97, 0x63, 0x2F, 0x01, 0x03, 0x17, 0x00, 0x01, 0xE2, 0x40, 0x17, 0x01,
+        0x00, 0x00, 0x00, 0x00,
+    ];
+    const ASKED: [u8; 6] = [0x19, 0x04, 0xCD, 0x97, 0x63, 0xFF];
+
+    fn km(reply: &[u8]) -> Option<u32> {
+        stored_km(&ASKED, reply)
+    }
+
+    fn changed(at: usize, byte: u8) -> Vec<u8> {
+        let mut record = RECORD.to_vec();
+        record[at] = byte;
+        record
+    }
+
+    #[test]
+    fn the_stored_distance_is_read_only_from_the_layout_that_was_checked() {
+        assert_eq!(km(&RECORD), Some(123_456));
+        // the second value must be there whole
+        assert_eq!(km(&RECORD[..18]), None);
+        assert_eq!(km(&[]), None);
+        // an answer about another fault, or another record than the first
+        assert_eq!(
+            stored_km(&[0x19, 0x04, 0xCD, 0x97, 0x67, 0xFF], &RECORD),
+            None
+        );
+        assert_eq!(stored_km(&[0x19, 0x04], &RECORD), None);
+        assert_eq!(km(&changed(6, 2)), None);
+        // another service, report type, leading value or following value: not this layout
+        for (at, byte) in [
+            (0, 0x7F),
+            (1, 0x06),
+            (8, 0x18),
+            (9, 0x01),
+            (13, 0x18),
+            (14, 0x02),
+        ] {
+            assert_eq!(km(&changed(at, byte)), None, "byte {at}");
+        }
+        // a record of one value cannot hold the two that mark the layout
+        assert_eq!(km(&changed(7, 1)), None);
+        assert_eq!(km(&changed(7, 2)), Some(123_456));
+        // all bits set is the module saying it had no distance
+        let mut none = RECORD.to_vec();
+        none[10..13].fill(0xFF);
+        assert_eq!(km(&none), None);
+        assert_eq!(km(&changed(12, 0x41)), Some(123_457));
+    }
+
+    #[test]
+    fn the_text_report_names_the_stored_distance_when_there_is_one() {
+        let fault = |frame: Value| {
+            json!({ "code": "CD9763", "status": "2F", "freeze_frame": frame,
+                    "extended_data": { "raw": "5906" } })
+        };
+        let with = fault_lines(&fault(json!({ "raw": "5904", "km": 123_456 })));
+        assert!(
+            with.iter()
+                .any(|line| line.trim() == "first stored record at 123456 km"),
+            "{with:?}"
+        );
+        for frame in [
+            json!({ "raw": "5904", "km": null }),
+            json!({ "unavailable": "x" }),
+        ] {
+            let without = fault_lines(&fault(frame));
+            assert!(
+                !without.iter().any(|line| line.contains("stored record at")),
+                "{without:?}"
+            );
+        }
+    }
 
     #[test]
     fn a_report_without_the_engine_says_it_is_incomplete() {

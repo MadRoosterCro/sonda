@@ -158,3 +158,16 @@ test("the delete question stands only for the file it was asked about", () => {
   assert.equal(view(asked, "drive_a.csv", true).locked, true);
   assert.equal(view({ ...asked, busy: true }, "drive_a.csv", false).locked, true);
 });
+
+test("a fault shows the stored distance only when the core read one", () => {
+  const t = ui("STRINGS").en.faults;
+  const text = (fault) => ui("storedText")(t, fault, "en-GB");
+  const read = { freeze_frame: { raw: "5904", km: 123456 } };
+  assert.equal(text(read), "First stored record at 123,456 km");
+  assert.equal(text({ freeze_frame: { raw: "5904", km: 0 } }), "First stored record at 0 km");
+  for (const km of [null, undefined, "123456", -1, 12.5, NaN]) {
+    assert.equal(text({ freeze_frame: { raw: "5904", km } }), null, String(km));
+  }
+  assert.equal(text({ freeze_frame: { unavailable: "no response" } }), null);
+  assert.equal(text({}), null);
+});

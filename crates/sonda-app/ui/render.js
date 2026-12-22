@@ -286,8 +286,20 @@ function copyCode(t, text) {
   return node;
 }
 
-function faultRow(t, module, fault) {
-  const details = [el("div", "muted", t.unknown), el("div", "note", fault.status_text.join("; "))];
+// The distance on the clock when the fault was stored, when the core could read it.
+function storedText(t, fault, locale) {
+  const km = fault.freeze_frame ? fault.freeze_frame.km : null;
+  if (!Number.isInteger(km) || km < 0) return null;
+  return t.storedAt(formatNumber(km, locale));
+}
+
+function faultRow(t, module, fault, locale) {
+  const stored = storedText(t, fault, locale);
+  const details = [
+    el("div", "muted", t.unknown),
+    el("div", "note", fault.status_text.join("; ")),
+    stored ? el("div", "note", stored) : null,
+  ];
   const kind = status(KIND_STATUS[fault.kind] || "", t.kinds[fault.kind] || fault.kind);
   const fresh = fault.new === true ? el("span", "sd-new", t.isNew) : null;
   return [[copyCode(t, fault.code), fresh], moduleCell(module), details, kind];
@@ -316,9 +328,9 @@ function sortedFaults(modules) {
   return found.sort(compare);
 }
 
-function faultRows(t, modules) {
+function faultRows(t, modules, locale) {
   const found = sortedFaults(modules);
-  const rows = found.map(({ module, fault }) => faultRow(t, module, fault));
+  const rows = found.map(({ module, fault }) => faultRow(t, module, fault, locale));
   for (const module of modules.filter((m) => m.note)) {
     rows.push([code(DASH, true), moduleCell(module), el("div", "note", module.note), null]);
   }
@@ -349,7 +361,7 @@ function renderFaults(t, reply, common, actions) {
     data.vin ? code("VIN " + data.vin) : null,
     el("p", "note", t.noMeaning),
   );
-  const rows = faultRows(t, data.modules);
+  const rows = faultRows(t, data.modules, common.locale);
   return [
     incompleteNote(common, reply),
     summary,

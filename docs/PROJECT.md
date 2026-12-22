@@ -44,6 +44,12 @@ Run the app in development with `cargo run -p sonda-app`.
 - `discovery`: finds the car by UDP and opens a link.
 - `uds`, `pids`: reading identifiers and OBD values, and decoding them.
 - `faults`, `versions`, `record`: the three readers. They return data, they do not print.
+  A fault's stored record is kept raw. Its `km` field holds the distance on the clock
+  in the first stored record, read only from record 1 of the fault that was asked
+  about, when it opens with the two values seen on one real car (a 2019 G20 320d,
+  where it agreed with the clock), and null otherwise. What a module with several
+  records per fault sends was not seen. The saved JSON and text reports carry it,
+  and the app shows it.
 - `session`: connect to a real or simulated car and identify it. Shared by the
   command line and the app, together with `faults::collect` and `versions::collect`.
 - `analysis`: reads a recording back and pairs actual with commanded values. A
@@ -141,7 +147,8 @@ App:
 - Known gaps against the design system: the connection confirmation has no module
   count (the check does not scan modules), live readouts have no range bar or trend
   line (no ranges are known), the Live values view is a one-off table and not
-  readouts, and fault rows do not expand (freeze frames are not read).
+  readouts, and fault rows do not expand (of a stored record only the distance is
+  shown, see below).
 
 - The app saves reports and recordings to `Documents/Sonda`. Recording runs on its
   own thread and reports to the window through `record` events.
