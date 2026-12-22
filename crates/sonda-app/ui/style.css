@@ -2,7 +2,13 @@
    and the sd- components from components.css, both copied unchanged from the Sonda
    design system. Nothing here animates: the design system owns all motion. */
 
-:root { --nav-width: 240px; }
+:root {
+  --nav-width: 240px;
+  /* the height the design system gives the top bar of a narrow window */
+  --topbar-height: 48px;
+  /* room for the window buttons macOS draws over the top left corner */
+  --mac-buttons: 78px;
+}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
@@ -17,6 +23,9 @@ h1, h2, h3, p { margin: 0; }
 h3 { font: 600 18px/24px var(--font-sans); text-wrap: balance; }
 p { text-wrap: pretty; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* The top bar stands in for the navigation in a narrow window. */
+.sd-topbar { display: none; }
 
 /* Navigation */
 .sd-nav { position: relative; height: 100%; overflow-y: auto; }
@@ -98,25 +107,17 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 .readouts .sd-readout { flex: 1 1 180px; }
 .sd-trace { margin: 0; display: grid; gap: var(--space-2); min-width: 0; }
 .sd-trace .chart { min-width: 0; touch-action: pan-y; }
-/* One chart over the free part of the window, beside the navigation. */
-.sd-trace.is-large {
-  position: fixed;
-  inset: var(--space-4) var(--space-4) var(--space-4) calc(var(--nav-width) + var(--space-4));
-  z-index: 3;
-  /* the chart is never lower than its usual height, CHART_HEIGHT in trace.js */
-  grid-template-rows: auto minmax(200px, 1fr);
-  grid-auto-rows: auto;
-  overflow: hidden auto;
-  box-shadow: var(--shadow-md);
+.sd-trace .reading { text-align: right; min-height: 18px; }
+/* The charts over the whole content area: the page gives up its width limit, its
+   title and its buttons, and the list of deviations stands beside the panels. */
+.page--wide { max-width: none; }
+.page--wide .intro, .page--wide .actions, .page--wide .status { display: none; }
+.sd-trace--expanded { gap: var(--space-3); }
+.trace-wide { display: grid; gap: var(--space-4); align-items: start; min-width: 0; }
+.trace-panels { display: grid; gap: var(--space-2); min-width: 0; }
+@media (min-width: 1000px) {
+  .trace-wide:has(.sd-pane) { grid-template-columns: minmax(0, 1fr) 250px; }
 }
-.sd-trace.is-large .chart { min-height: 0; overflow: hidden; }
-/* one line, so the reading under the cursor does not change the room the chart has */
-.sd-trace.is-large .panel-head { flex-wrap: nowrap; min-width: 0; }
-.sd-trace.is-large .panel-head > * { white-space: nowrap; flex: none; }
-.sd-trace.is-large .panel-head > .reading {
-  flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis;
-}
-.sd-trace .reading { margin-left: auto; text-align: right; }
 .sd-trace .uplot { font-family: var(--font-sans); }
 .sd-trace .u-hz .u-cursor-x { border-right: 1px solid var(--line-strong); }
 .skeletons { display: grid; gap: var(--space-2); }
@@ -165,6 +166,7 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-2); m
 .shelf-head__acts { display: flex; flex-wrap: wrap; }
 .shelf-grow { margin-right: auto; min-width: 0; }
 .shelf-end { margin-left: auto; }
+.shelf .sd-seg button { white-space: nowrap; }
 .shelf-pad { padding: var(--space-4); }
 .shelf-none {
   display: grid;
@@ -180,15 +182,33 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-2); m
 body > .sd-scrim { position: fixed; }
 @media (max-width: 759px) {
   .shelf > .sd-pane { max-height: calc(100vh - var(--space-6)); }
-  .sd-trace.is-large { left: var(--space-4); }
   .shelf[data-step="detail"] > .sd-pane,
   .shelf[data-step="list"] > .shelf-side { display: none; }
   .shelf-back { display: inline-flex; }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 759px) {
   body { display: block; overflow: auto; }
-  .sd-nav { width: auto; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .sd-topbar { display: flex; position: sticky; top: 0; z-index: 4; }
+  .is-mac .sd-topbar { padding-left: var(--mac-buttons); }
+  /* the navigation opens from the menu button, over the page */
+  .sd-nav { display: none; }
+  .nav-open .sd-nav {
+    display: flex;
+    position: fixed;
+    inset: var(--topbar-height) auto 0 0;
+    width: min(var(--nav-width), 86vw);
+    height: auto;
+    z-index: 5;
+    box-shadow: var(--shadow-md);
+  }
+  .is-mac .nav-open .sd-nav, .is-mac.nav-open .sd-nav { padding-top: var(--space-5); }
+  .nav-open .drag { display: none; }
+  /* the bar says the screen and the connection, so the page does not repeat them */
+  #conn, .intro { display: none; }
+  /* that the car is simulated is said at every width: the second part of the bar */
+  #conn.is-sim { display: flex; }
+  #conn.is-sim > :not(:nth-child(2)) { display: none; }
   main { overflow: visible; }
   .page { padding: var(--space-5) var(--space-4) var(--space-7); }
   dl.facts { grid-template-columns: 1fr; gap: 0; }

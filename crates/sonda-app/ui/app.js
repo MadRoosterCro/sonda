@@ -164,7 +164,30 @@ function showResult(nodes) {
 }
 
 function drawConnection() {
-  byId("conn").replaceChildren(...renderConnection(strings(), state.conn, state.settings.sim));
+  const parts = renderConnection(strings(), state.conn, state.settings.sim);
+  // the narrow top bar repeats the state of the connection, the first part
+  byId("topbar-conn").replaceChildren(parts[0].cloneNode(true));
+  byId("conn").replaceChildren(...parts);
+  // a narrow window keeps of this bar only the word that the car is made up
+  byId("conn").classList.toggle("is-sim", state.settings.sim);
+}
+
+// Opens or closes the navigation of a narrow window.
+function setMenu(open) {
+  document.body.classList.toggle("nav-open", open);
+  byId("menu").setAttribute("aria-expanded", String(open));
+}
+
+function menuOpen() {
+  return document.body.classList.contains("nav-open");
+}
+
+function bindMenu() {
+  byId("menu").addEventListener("click", () => setMenu(!menuOpen()));
+  // a click on the page behind the open navigation closes it
+  document.querySelector("main").addEventListener("click", () => setMenu(false));
+  // a window made wide again has its navigation back, so nothing is left open
+  if (narrowQuery) narrowQuery.addEventListener("change", () => setMenu(false));
 }
 
 function setConnection(conn) {
@@ -574,6 +597,7 @@ function ipBlocksLeaving(view) {
 function selectView(view) {
   if (ipBlocksLeaving(view)) return;
   if (state.view === "analysis" && view !== "analysis") leaveShelf();
+  setMenu(false);
   state.view = view;
   const reads = view === "check" || (CAR_VIEWS.includes(view) && view !== "record");
   const waiting = state.rec.active && reads;
@@ -771,6 +795,8 @@ function draw() {
     "view-title": t[state.view].title, "view-text": t[state.view].text,
   };
   for (const [id, text] of Object.entries(labels)) byId(id).textContent = text;
+  byId("topbar-title").textContent = t.tabs[state.view];
+  byId("menu").setAttribute("aria-label", t.menuLabel);
   byId("prefs").hidden = state.view !== "prefs";
   byId("set-ip").placeholder = t.ipAuto;
   drawConnection();
@@ -814,6 +840,7 @@ function bindIp() {
 
 // Shortcuts: the views by number, Settings by comma, and the connection check.
 function onKey(event) {
+  if (event.key === "Escape" && menuOpen()) return setMenu(false);
   if (shelfKey(event)) return;
   const held = IS_MAC ? event.metaKey : event.ctrlKey;
   if (!held || event.altKey || event.shiftKey || event.key.length !== 1) return;
@@ -836,6 +863,7 @@ function bindWindow() {
   window.addEventListener("blur", () => root.classList.add("is-inactive"));
   window.addEventListener("focus", () => root.classList.remove("is-inactive"));
   document.addEventListener("keydown", onKey);
+  bindMenu();
   byId("progress-stop").addEventListener("click", stopRead);
 }
 

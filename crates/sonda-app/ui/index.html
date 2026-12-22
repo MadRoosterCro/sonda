@@ -11,6 +11,14 @@
 <script src="theme.js"></script>
 </head>
 <body class="sd-root">
+<div class="sd-topbar sd-chrome" id="topbar" data-tauri-drag-region>
+  <button type="button" class="sd-iconbtn sd-iconbtn--sm" id="menu" aria-controls="nav"
+    aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <span class="sd-topbar__title" id="topbar-title"></span>
+  <span id="topbar-conn"></span>
+</div>
 <nav class="sd-nav sd-chrome" id="nav" aria-label="Sonda">
   <div class="drag" data-tauri-drag-region></div>
   <div class="sd-nav__brand">

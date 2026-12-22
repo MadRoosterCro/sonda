@@ -137,9 +137,17 @@ App:
   between commanded and actual. Colours are read from the tokens and the charts are
   redrawn when the theme changes. There is no state band above the panels, because a
   recording holds no gear or full-throttle state to show there.
-  Each panel has an Enlarge button: the chart then fills the free part of the app
-  window beside the navigation, not the whole screen, and Shrink or Esc puts it back.
-  One chart is large at a time.
+  Each panel has an icon button (and the F key, or a double click) that makes the
+  charts large, as the design system's `ScreenGrafVeliki` sets out: all panels over the
+  whole content area, a row of what the cursor is over, and the list of marked
+  stretches, which moves the cursor when clicked. The arrow keys move the cursor a
+  sample, with Shift a second. Esc or the icon puts the screen back. Nothing is dimmed
+  or switched off: the navigation and the connection bar stay. A recording holds no
+  pulls, so there is no stepping between pulls. Panels are not merged by unit and
+  their number is not capped at four yet.
+- Under 760 px the navigation folds into a top bar with a menu button, the name of the
+  screen and the state of the connection; the page then leaves out its own title and
+  connection bar, and keeps of that bar only the word that the car is simulated.
 - Shell: navigation on the left with Settings at the bottom, the connection bar on
   top. All settings are on the Settings view (Cmd+, or Ctrl+,). The window uses an
   overlay title bar on macOS and gets the theme's background colour before the page
@@ -212,9 +220,9 @@ App:
   others can, also while a recording runs.
 - The Deleted tab shows that folder while it holds any recording. Restore moves a
   file back; when its name is taken it becomes `<name>-restored.csv`, then
-  `-restored-2` and so on, and nothing is replaced. "Delete permanently" is the only place where the app
-  erases a recording: one named file in `Deleted`, after a dialog. The app never
-  empties that folder by itself.
+  `-restored-2` and so on, and nothing is replaced. "Delete permanently" is the only
+  place where the app erases a recording: one named file in `Deleted`, after a dialog.
+  The app never empties that folder by itself.
 - Every one of these commands takes only a plain recording name, never a path, and
   acts only on a plain file (not a link) in the output folder or its `Deleted`
   folder. "Open folder" and "Show in folder" start the system's file manager (`open`,

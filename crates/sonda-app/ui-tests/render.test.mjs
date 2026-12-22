@@ -42,13 +42,47 @@ test("the fill takes the higher value as its upper edge whichever line that is",
   assert.equal(lower[1], 250);
 });
 
-test("a chart is as high as its box only when it is the large one", () => {
-  const height = ui("chartHeight");
-  const usual = ui("CHART_HEIGHT");
-  assert.equal(height(false, 900), usual);
-  assert.equal(height(true, 640.7), 640);
-  // a low window still gets a chart that can be read
-  assert.equal(height(true, 40), usual);
+test("the cursor of the large charts steps a sample, or a second, and stays inside", () => {
+  const step = ui("steppedTime");
+  const times = [0, 0.2, 0.4, 0.6, 2];
+  assert.equal(step(times, 0.2, true, false), 0.4);
+  assert.equal(step(times, 0.2, false, false), 0);
+  assert.equal(step(times, 0.2, true, true), 1.2);
+  assert.equal(step(times, 0, false, true), 0);
+  assert.equal(step(times, 2, true, false), 2);
+  // with no cursor yet, a key puts it at the end it moves away from
+  assert.equal(step(times, null, true, false), 0);
+  assert.equal(step(times, null, false, false), 2);
+  assert.equal(ui("nearestIndex")(times, 0.55), 3);
+});
+
+test("a reading is taken only from a sample as near as its neighbours are", () => {
+  const at = ui("sampleAt");
+  const times = [40, 40.2, 40.4, 52];
+  assert.equal(at(times, 40.25), 1);
+  // far past the end, or before the start, there is nothing to read
+  assert.equal(at(times, 90), -1);
+  assert.equal(at(times, 10), -1);
+  // inside a long hole the nearer end is still a neighbour's reach away
+  assert.equal(at(times, 50), 3);
+  assert.equal(at([0, 10, 10.2], 4), 0);
+  assert.equal(at([], 1), -1);
+  assert.equal(at([5], 5), 0);
+  assert.equal(at([5], 5.1), -1);
+});
+
+test("the arrow keys step along every moment any panel has", () => {
+  const traces = [{ t: [40, 41] }, { t: [0, 41, 90] }];
+  assert.deepEqual(plain(ui("allTimes")(traces)), [0, 40, 41, 90]);
+});
+
+test("the list beside the large charts holds every deviation in the order of time", () => {
+  const traces = [
+    { label: "a", gaps: [{ from: 9, to: 10 }, { from: 1, to: 2 }] },
+    { label: "b", gaps: [{ from: 5, to: 6 }] }, { label: "c", gaps: [] },
+  ];
+  const order = ui("allGaps")(traces).map((one) => `${one.trace.label}${one.gap.from}`);
+  assert.deepEqual(plain(order), ["a1", "b5", "a9"]);
 });
 
 test("a deviation counts only the charted samples that have both values", () => {

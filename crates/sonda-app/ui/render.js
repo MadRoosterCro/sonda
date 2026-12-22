@@ -2,6 +2,10 @@
 // Class names starting with sd- are the design system's components (components.css).
 
 const DASH = "\u2014";
+// Below this width the window is narrow: the navigation folds into the top bar and
+// the fault table stacks. The figure is the one the design system's own rules use.
+const NARROW = "(max-width: 759px)";
+const narrowQuery = window.matchMedia ? window.matchMedia(NARROW) : null;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);

@@ -6,8 +6,12 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const CHART_HEIGHT = 200;
 // A deviation comes from the core in percent; Intl takes a share of one.
 const PERCENT = 100;
-// On the chart that fills the free part of the window.
-const LARGE_CLASS = "is-large";
+// The key that makes the charts large, and the one that puts them back.
+const SIZE_KEYS = { expand: "F", collapse: "Esc" };
+// A step of the cursor with Shift held, in seconds of the recording.
+const LONG_STEP_S = 1;
+// The mark at the end of the actual line: a circle of this radius.
+const END_MARK_RADIUS = 3.5;
 const SYNC_KEY = "sonda-traces";
 const LABEL_ROOM = 76;
 // Charts on screen, so they can be redrawn in the other theme and let go afterwards.
@@ -61,6 +65,13 @@ function lastValue(values) {
   return null;
 }
 
+// Where the actual line ends, across the chart.
+function lastX(plot, trace) {
+  let index = trace.actual.length - 1;
+  while (index > 0 && trace.actual[index] === null) index -= 1;
+  return plot.valToPos(trace.t[index], "x", true);
+}
+
 // Names the lines where they end, in place of a legend. Close ends are moved apart.
 function drawLabels(plot, t, trace, colors) {
   const ratio = window.devicePixelRatio || 1;
@@ -78,6 +89,14 @@ function drawLabels(plot, t, trace, colors) {
     [actual, commanded] = [middle + (up * room) / 2, middle - (up * room) / 2];
   }
   ctx.save();
+  // the mark of the first series, a circle, where the actual line ends
+  const end = at(trace.actual);
+  if (end !== null) {
+    ctx.fillStyle = colors.ink;
+    ctx.beginPath();
+    ctx.arc(lastX(plot, trace), end, END_MARK_RADIUS * ratio, 0, 2 * Math.PI);
+    ctx.fill();
+  }
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   for (const [y, text, weight, color] of [
@@ -159,7 +178,7 @@ function chartAxes(colors, locale) {
 // `view` holds the language, the chart width and the time span all panels share.
 // `onIndex` gets the sample under the cursor, or null when the cursor leaves.
 function chartOptions(t, trace, view, onIndex) {
-  const { locale, width, height, span } = view;
+  const { locale, width, span } = view;
   const colors = chartColors();
   const hooks = {
     setCursor: [(plot) => onIndex(Number.isInteger(plot.cursor.idx) ? plot.cursor.idx : null)],
@@ -169,7 +188,7 @@ function chartOptions(t, trace, view, onIndex) {
     }],
   };
   return {
-    width, height, padding: [8, LABEL_ROOM, 0, 0],
+    width, height: CHART_HEIGHT, padding: [8, LABEL_ROOM, 0, 0],
     legend: { show: false },
     scales: { x: { time: false, range: span } },
     cursor: {
@@ -198,30 +217,22 @@ function readingText(t, trace, index, locale) {
   return parts.join(" \u00b7 ");
 }
 
-// The height a chart is drawn at: its usual one, or all its box has when it is the
-// large one. Never less than the usual, so a low window still shows a readable chart.
-function chartHeight(large, boxHeight) {
-  return large ? Math.max(CHART_HEIGHT, Math.floor(boxHeight)) : CHART_HEIGHT;
-}
-
-// Builds the chart once its box has a width, and again when its size changes.
+// Builds the chart once its box has a width, and again when the width changes.
 function mountChart(holder, build) {
-  const chart = { plot: null, width: 0, height: 0, build, holder };
+  const chart = { plot: null, width: 0, build, holder };
   chart.draw = () => {
     if (chart.plot) chart.plot.destroy();
-    chart.plot = chart.width ? chart.build(chart.width, chart.height) : null;
+    chart.plot = chart.width ? chart.build(chart.width) : null;
   };
-  chart.measure = () => {
+  chart.watch = new ResizeObserver(() => {
     const width = Math.floor(holder.clientWidth);
-    const large = holder.parentElement.classList.contains(LARGE_CLASS);
-    const height = chartHeight(large, holder.clientHeight);
-    if (width === chart.width && height === chart.height) return;
-    Object.assign(chart, { width, height });
+    if (width === chart.width) return;
+    chart.width = width;
     chart.draw();
-  };
-  chart.watch = new ResizeObserver(chart.measure);
+  });
   chart.watch.observe(holder);
   liveCharts.push(chart);
+  return chart;
 }
 
 // Lets go of the charts that are no longer on the page.
@@ -242,75 +253,201 @@ function gapList(t, trace, locale) {
   });
 }
 
-// Makes one chart fill the free part of the window, or puts it back. Only one
-// chart is large at a time.
-function setLargeChart(figure, large) {
-  for (const other of document.querySelectorAll(`.sd-trace.${LARGE_CLASS}`)) {
-    if (other !== figure || !large) drawLargeState(other, false);
-  }
-  if (figure && large) drawLargeState(figure, true);
+// A small button with only an icon: it makes the charts large, or small again.
+function sizeButton(t, kind, run) {
+  const label = kind === "expand" ? t.enlarge : t.shrink;
+  const node = iconButton(label, `${label} (${SIZE_KEYS[kind]})`, kind, run);
+  node.classList.add("chart-size");
+  return node;
 }
 
-// Everything in the main area beside the chart and the boxes it sits in.
-function besideChart(figure) {
-  const beside = [];
-  const top = document.querySelector("main");
-  for (let node = figure; node !== top && node.parentElement; node = node.parentElement) {
-    beside.push(...[...node.parentElement.children].filter((other) => other !== node));
-  }
-  return beside;
-}
-
-function drawLargeState(figure, large) {
-  figure.classList.toggle(LARGE_CLASS, large);
-  // what the large chart covers takes no keys and no focus
-  for (const node of besideChart(figure)) node.inert = large;
-  const toggle = figure.querySelector(".chart-size");
-  toggle.textContent = large ? toggle.dataset.shrink : toggle.dataset.enlarge;
-  toggle.setAttribute("aria-pressed", String(large));
-  if (large) toggle.focus();
-  // the box may keep its size when the chart goes back, so it is measured here too
-  liveCharts.filter((chart) => figure.contains(chart.holder)).forEach((chart) => chart.measure());
-}
-
-// Puts the large chart back among the others. Answers whether there was one.
-function shrinkLargeChart() {
-  const large = document.querySelector(`.sd-trace.${LARGE_CLASS}`);
-  if (large) setLargeChart(large, false);
-  return Boolean(large);
-}
-
-function sizeToggle(t, figure) {
-  const toggle = el("button", "sd-btn sd-btn--ghost sd-btn--sm chart-size", t.enlarge);
-  toggle.type = "button";
-  toggle.dataset.enlarge = t.enlarge;
-  toggle.dataset.shrink = t.shrink;
-  toggle.setAttribute("aria-pressed", "false");
-  toggle.addEventListener("click", () => {
-    setLargeChart(figure, !figure.classList.contains(LARGE_CLASS));
-  });
-  return toggle;
-}
-
-function traceFigure(t, trace, locale, span) {
-  const figure = el("figure", "sd-trace");
-  const reading = el("span", "sd-code sd-code--muted reading", t.hover);
-  const head = el("div", "panel-head");
-  const title = el("div", "label muted", `${trace.label} \u00b7 ${trace.unit}`);
-  const flag = trace.gaps.length ? status("danger", t.deviates) : null;
-  head.append(...[title, flag, reading, sizeToggle(t, figure)].filter(Boolean));
+// The box a chart is drawn in, and the chart. `onIndex` hears of the cursor.
+function chartHolder(t, trace, view, onIndex) {
   const holder = el("div", "chart");
   holder.setAttribute("role", "img");
   holder.setAttribute("aria-label", t.chartLabel(trace.label, trace.gaps.length));
-  mountChart(holder, (width, height) => {
-    const onIndex = (index) => {
-      reading.textContent = index === null ? t.hover : readingText(t, trace, index, locale);
-    };
-    const options = chartOptions(t, trace, { locale, width, height, span }, onIndex);
+  const chart = mountChart(holder, (width) => {
+    const options = chartOptions(t, trace, { ...view, width }, onIndex);
     return new uPlot(options, chartData(trace), holder);
   });
-  figure.append(head, holder, ...gapList(t, trace, locale));
+  return { holder, chart };
+}
+
+// `expand` makes the charts large; a double click on the chart does the same.
+function traceFigure(t, trace, view, expand) {
+  const figure = el("figure", "sd-trace");
+  const reading = el("div", "sd-code sd-code--muted reading", t.hover);
+  const head = el("div", "sd-trace__head");
+  const title = el("span", "sd-trace__title", `${trace.label} \u00b7 ${trace.unit}`);
+  const flag = trace.gaps.length ? status("danger", t.deviates) : null;
+  head.append(...[title, flag, sizeButton(t, "expand", expand)].filter(Boolean));
+  const onIndex = (index) => {
+    reading.textContent = index === null ? t.hover : readingText(t, trace, index, view.locale);
+  };
+  const { holder } = chartHolder(t, trace, view, onIndex);
+  holder.addEventListener("dblclick", expand);
+  figure.append(head, reading, holder, ...gapList(t, trace, view.locale));
   return figure;
+}
+
+// What the cursor is over, one chip for each line of each panel, after the time.
+function readChips(t, traces, time, locale) {
+  const chip = (name, text) => {
+    const node = el("span", "sd-chip");
+    node.append(el("b", "", name), text);
+    return node;
+  };
+  const chips = [chip("T", time === null ? DASH : `${formatNumber(time, locale)} s`)];
+  for (const trace of traces) {
+    const index = time === null ? -1 : sampleAt(trace.t, time);
+    const value = (values) => {
+      const found = index < 0 || !values ? null : values[index];
+      return found === null ? DASH : `${formatNumber(found, locale)} ${trace.unit}`;
+    };
+    chips.push(chip(trace.label, value(trace.actual)));
+    const asked = `${trace.label} \u00b7 ${t.setpoint}`;
+    if (trace.setpoint) chips.push(chip(asked, value(trace.setpoint)));
+  }
+  return chips;
+}
+
+// The sample of a sorted list of times that is closest to `time`.
+function nearestIndex(times, time) {
+  let best = 0;
+  times.forEach((at, index) => {
+    if (Math.abs(at - time) < Math.abs(times[best] - time)) best = index;
+  });
+  return best;
+}
+
+// The sample a reading at `time` may be taken from, or -1: each trace has its own
+// times, and a sample further away than its neighbours are is not a reading of it.
+function sampleAt(times, time) {
+  if (!times.length) return -1;
+  const index = nearestIndex(times, time);
+  const apart = (a, b) => (a < 0 || b >= times.length ? 0 : times[b] - times[a]);
+  const reach = Math.max(apart(index - 1, index), apart(index, index + 1));
+  return Math.abs(times[index] - time) <= reach ? index : -1;
+}
+
+// Every moment any panel has a sample for, in order: what the arrow keys step along.
+function allTimes(traces) {
+  return [...new Set(traces.flatMap((trace) => trace.t))].sort((a, b) => a - b);
+}
+
+// Every marked stretch of every panel, in the order they happened.
+function allGaps(traces) {
+  const found = traces.flatMap((trace) => trace.gaps.map((gap) => ({ trace, gap })));
+  return found.sort((a, b) => a.gap.from - b.gap.from);
+}
+
+// The time the cursor goes to for a key: a sample on, or a second with Shift.
+function steppedTime(times, time, forward, long) {
+  const sign = forward ? 1 : -1;
+  const [first, last] = [times[0], times[times.length - 1]];
+  if (time === null) return forward ? first : last;
+  if (long) return Math.min(last, Math.max(first, time + sign * LONG_STEP_S));
+  const index = nearestIndex(times, time) + sign;
+  return times[Math.min(times.length - 1, Math.max(0, index))];
+}
+
+// The list of marked stretches beside the large charts. A click goes to one.
+function gapPane(t, gaps, locale, goTo) {
+  const pane = el("section", "sd-pane shelf-flat");
+  const head = el("div", "sd-pane__head");
+  const row = el("div", "sd-pane__row");
+  const count = formatNumber(gaps.length, locale);
+  row.append(el("span", "sd-pane__title", `${t.deviations} \u00b7 ${count}`));
+  head.append(row);
+  const list = el("ul", "sd-devlist");
+  list.setAttribute("aria-label", t.deviations);
+  const seconds = (value) => `${formatNumber(Math.round(value * 10) / 10, locale)} s`;
+  gaps.forEach(({ trace, gap }, index) => {
+    const item = el("li");
+    item.tabIndex = 0;
+    const where = `${trace.label} \u00b7 ${seconds(gap.from)} \u00b7 ${seconds(gap.to - gap.from)}`;
+    item.append(
+      el("span", "sd-devlist__n", String(index + 1)),
+      el("span", "", where),
+      el("span", "sd-devlist__v", percentText(gap.percent, locale)),
+    );
+    const go = () => {
+      for (const other of list.children) other.removeAttribute("aria-current");
+      item.setAttribute("aria-current", "true");
+      goTo((gap.from + gap.to) / 2);
+    };
+    item.addEventListener("click", go);
+    item.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") go();
+    });
+    list.append(item);
+  });
+  const body = el("div", "sd-pane__body");
+  body.append(list);
+  pane.append(head, body);
+  return pane;
+}
+
+// The panels of a recording, large: over the whole content area, with what the
+// cursor is over, every panel on one time axis, and the list of marked stretches.
+// `title` names the recording and `collapse` puts the screen back.
+function renderLarge(t, data, common, title, collapse) {
+  const traces = shownTraces(data);
+  const view = { locale: common.locale, span: sharedSpan(traces) };
+  const figure = el("figure", "sd-trace sd-trace--expanded");
+  const head = el("div", "sd-trace__head");
+  head.append(el("span", "sd-trace__title", title), sizeButton(t, "collapse", collapse));
+  const readrow = el("div", "sd-readrow");
+  const panels = el("div", "trace-panels");
+  panels.tabIndex = 0;
+  panels.setAttribute("role", "group");
+  panels.setAttribute("aria-label", t.panelsLabel);
+  const times = allTimes(traces);
+  let time = null;
+  // where the keys or the list put the cursor: it stays read when the mouse is away
+  let pinned = null;
+  const show = (at) => {
+    time = at;
+    readrow.replaceChildren(...readChips(t, traces, time, common.locale));
+  };
+  const charts = traces.map((trace) => {
+    const onIndex = (index) => show(index === null ? pinned : trace.t[index]);
+    const { holder, chart } = chartHolder(t, trace, view, onIndex);
+    panels.append(el("div", "label muted", `${trace.label} \u00b7 ${trace.unit}`), holder);
+    return chart;
+  });
+  const goTo = (at) => {
+    for (const chart of charts.filter((one) => one.plot)) {
+      const left = chart.plot.valToPos(at, "x");
+      chart.plot.setCursor({ left, top: chart.plot.over.clientHeight / 2 }, true, false);
+    }
+    pinned = at;
+    show(at);
+  };
+  panels.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    goTo(steppedTime(times, time, event.key === "ArrowRight", event.shiftKey));
+  });
+  show(null);
+  const body = el("div", "trace-wide");
+  const gaps = allGaps(traces);
+  body.append(panels);
+  if (gaps.length) body.append(gapPane(t, gaps, common.locale, goTo));
+  figure.append(head, readrow, body);
+  return figure;
+}
+
+// The panels an analysis draws: the power estimate first when there is one.
+function shownTraces(data) {
+  const drawn = data.power && data.power.trace;
+  return drawn ? [data.power.trace, ...data.traces] : data.traces;
+}
+
+// One time span for every panel, so the same moment sits at the same place in all.
+function sharedSpan(traces) {
+  const times = traces.flatMap((trace) => [trace.t[0], trace.t[trace.t.length - 1]]);
+  return [Math.min(...times), Math.max(...times)];
 }
 
 // Only a value the car gave a commanded figure for can be said to deviate or not.
@@ -321,7 +458,8 @@ function verdict(t, traces, flagged) {
   return compared === traces.length ? t.clean : t.cleanSome(compared, traces.length);
 }
 
-function renderAnalysis(t, data, common) {
+// `expand` makes the charts large.
+function renderAnalysis(t, data, common, expand) {
   const seconds = formatNumber(Math.round(data.duration_s), common.locale);
   const flagged = data.traces.filter((trace) => trace.gaps.length).length;
   // the figure is what the analysis counted: marked deviations, never a diagnosis
@@ -342,12 +480,9 @@ function renderAnalysis(t, data, common) {
   const rule = el("p", "note", t.rule);
   const power = powerPanel(t, data, common.locale);
   if (!data.traces.length) return [summary, rule, power, panel(el("h3", "", t.noTraces))];
-  const drawn = data.power && data.power.trace;
-  const traces = drawn ? [data.power.trace, ...data.traces] : data.traces;
-  // one time span for every panel, so the same moment sits at the same place in all
-  const times = traces.flatMap((trace) => [trace.t[0], trace.t[trace.t.length - 1]]);
-  const span = [Math.min(...times), Math.max(...times)];
-  const figures = traces.map((trace) => traceFigure(t, trace, common.locale, span));
+  const traces = shownTraces(data);
+  const view = { locale: common.locale, span: sharedSpan(traces) };
+  const figures = traces.map((trace) => traceFigure(t, trace, view, expand));
   return [summary, rule, power, ...figures];
 }
 

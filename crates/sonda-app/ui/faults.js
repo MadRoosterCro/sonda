@@ -2,8 +2,6 @@
 // DOM in it, so it can be tested alone.
 
 const FAULT_FILTERS = ["all", "active"];
-// Below this width the fault table stacks: code and state above, description below.
-const STACK_BELOW = "(max-width: 759px)";
 const CHEVRON = { open: "\u25be", closed: "\u25b8" };
 const CLEAN_ROW_ID = "fault-group-clean";
 
@@ -80,14 +78,13 @@ function faultFilterOf(value) {
 
 // ---- drawing ----
 
-const stackQuery = window.matchMedia ? window.matchMedia(STACK_BELOW) : null;
-
+// In a narrow window the table stacks: code and state above, description below.
 function setStacked(table) {
-  table.classList.toggle("sd-faults--stack", Boolean(stackQuery && stackQuery.matches));
+  table.classList.toggle("sd-faults--stack", Boolean(narrowQuery && narrowQuery.matches));
 }
 
-if (stackQuery) {
-  stackQuery.addEventListener("change", () => {
+if (narrowQuery) {
+  narrowQuery.addEventListener("change", () => {
     document.querySelectorAll("table.sd-faults--plain").forEach(setStacked);
   });
 }

@@ -2,7 +2,11 @@
 // the moves to the Deleted folder and back. Drawing is in shelf.js, the rules of the
 // list in library.js. Loaded before app.js, which holds the state it works on.
 
-const shelfNodes = { split: null, pane: null, head: null, side: null, sideKey: null };
+const shelfNodes = {
+  split: null, pane: null, head: null, side: null, sideKey: null,
+  // What the large charts on the page were drawn from, so they are not drawn twice.
+  largeKey: null,
+};
 
 function newShelf() {
   return {
@@ -16,6 +20,8 @@ function newShelf() {
     token: 0,
     // Bumped when the charts to show have changed.
     version: 0,
+    // Whether the charts of the open recording fill the content area.
+    large: false,
   };
 }
 
@@ -107,7 +113,7 @@ function sideParts(t, recording) {
     node.classList.add("shelf-flat");
     parts.push(node);
   } else if (data && data.name === recording.name) {
-    parts.push(...renderAnalysis(t.analysis, data, t));
+    parts.push(...renderAnalysis(t.analysis, data, t, () => setLarge(true)));
   } else if (shelf.slow) {
     parts.push(skeleton());
   }
@@ -130,8 +136,6 @@ function drawSide() {
   );
   if (key === nodes.sideKey) return;
   nodes.sideKey = key;
-  // a large chart must not be taken away while the page beside it is switched off
-  shrinkLargeChart();
   nodes.side.replaceChildren(...sideParts(t, recording));
   sweepCharts();
 }
@@ -153,7 +157,50 @@ function buildShelf() {
 
 // Puts the list and the open recording on the page and starts the analysis that
 // is still owed.
+// The charts of the open recording over the whole content area, or back beside the
+// list. Nothing is covered or switched off: the navigation works as before.
+function setLarge(large) {
+  state.shelf.large = large;
+  mountShelf();
+  const target = state.shelf.large ? ".trace-panels" : ".chart-size";
+  const focus = byId("result").querySelector(target);
+  if (focus) focus.focus();
+}
+
+// The open recording, when its charts are the ones that were worked out.
+function chartedRecording() {
+  const data = state.results.analysis;
+  const open = recordingNamed(state.recording);
+  return data && open && data.name === open.name ? open : null;
+}
+
+// The button that makes the charts large, when it is on screen: in a narrow window
+// the list hides the charts of the recording beside it.
+function sizeControl() {
+  const control = byId("result").querySelector(".chart-size");
+  return control && control.offsetParent !== null ? control : null;
+}
+
+function mountLarge(open) {
+  const t = strings();
+  const key = [open.name, state.shelf.version, state.settings.lang].join("|");
+  const shown = byId("result").querySelector(".sd-trace--expanded");
+  // drawn already: the cursor and the place in the list of deviations are kept
+  if (shown && key === shelfNodes.largeKey) return;
+  shelfNodes.largeKey = key;
+  const title = titleText(t.shelf, startOf(open.name), t.locale);
+  const figure = renderLarge(t.analysis, state.results.analysis, t, title, () => setLarge(false));
+  shelfNodes.sideKey = null;
+  showResult([figure]);
+}
+
 function mountShelf() {
+  const open = chartedRecording();
+  // large charts go with the recording they were worked out for, and with no other
+  state.shelf.large = state.shelf.large && Boolean(open);
+  document.querySelector(".page").classList.toggle("page--wide", state.shelf.large);
+  if (state.shelf.large) return mountLarge(open);
+  shelfNodes.largeKey = null;
   if (!shelfNodes.split) buildShelf();
   const result = byId("result");
   const mounted = result.childNodes.length === 1 && result.firstChild === shelfNodes.split;
@@ -604,7 +651,9 @@ function backToList() {
 // Leaving the view takes its question, its notice and its selection with it.
 function leaveShelf() {
   closeDialog(false);
-  shrinkLargeChart();
+  state.shelf.large = false;
+  document.querySelector(".page").classList.remove("page--wide");
+  shelfNodes.largeKey = null;
   Object.assign(state.shelf, {
     notice: null, selecting: false, selected: new Set(), anchor: null, step: "list",
   });
@@ -630,8 +679,11 @@ const SHELF_ON = {
 
 function escapeShelf() {
   const shelf = state.shelf;
-  // a chart that fills the window goes back first
-  if (shrinkLargeChart()) return true;
+  // charts that fill the content area go back first
+  if (shelf.large) {
+    setLarge(false);
+    return true;
+  }
   const step = escapeStep(shelf);
   if (step === "select") setSelecting(false);
   else if (step === "search") clearSearch();
@@ -644,14 +696,17 @@ function shelfKey(event) {
   if (state.view !== "analysis") return false;
   // an open dialog handles its own keys, and no shortcut reaches past it
   if (shelf.dialog) return true;
-  // over a large chart only Esc does something, and it puts the chart back
-  if (event.key !== "Escape" && document.querySelector(".sd-trace.is-large")) return false;
   const held = IS_MAC ? event.metaKey : event.ctrlKey;
   const key = event.key.toLowerCase();
   const typing = event.target instanceof Element && event.target.matches("input, select");
   let taken = false;
+  const plain = !held && !event.altKey && !typing;
   if (event.key === "Escape") taken = escapeShelf();
-  else if (held && key === "z" && !typing && shelf.notice && shelf.notice.undo) {
+  else if (key === "f" && plain && !shelf.large && sizeControl()) {
+    setLarge(true);
+    taken = true;
+  }
+  else if (held && key === "z" && !typing && !shelf.large && shelf.notice && shelf.notice.undo) {
     undoMove();
     taken = true;
   } else if (held && key === "f" && byId("shelf-search")) {
