@@ -1,0 +1,138 @@
+//! Helpers on top of [`Car::request`]: reading identifiers, OBD PIDs, and finding modules.
+
+use std::time::Duration;
+
+use crate::error::{Error, Result};
+use crate::i18n::tr;
+use crate::transport::{Car, ENGINE, FUNCTIONAL, TESTER};
+
+pub fn hex(data: &[u8]) -> String {
+    data.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Approximate module names for the F/G series, from public sources. Display only.
+pub fn module_name(address: u8) -> &'static str {
+    match address {
+        0x01 => tr("ACSM (airbags)", "ACSM (zračni jastuci)"),
+        0x10 => tr("BDC/ZGW (gateway)", "BDC/ZGW (gateway)"),
+        0x12 => tr("DME/DDE (engine)", "DME/DDE (motor)"),
+        0x18 => tr("EGS (gearbox)", "EGS (mjenjač)"),
+        0x19 => tr("VTG (transfer case)", "VTG (razdjelnik pogona)"),
+        0x29 => tr("DSC (brakes/stability)", "DSC (kočnice/stabilnost)"),
+        0x30 => tr("EPS (power steering)", "EPS (servo upravljača)"),
+        0x40 => tr("BDC (body)", "BDC (karoserija)"),
+        0x56 => tr("FZD (roof module)", "FZD (krovni modul)"),
+        0x5D => tr("KAFAS (camera)", "KAFAS (kamera)"),
+        0x60 => tr("KOMBI (instrument cluster)", "KOMBI (instrumenti)"),
+        0x61 => tr("TCB/ATM (telematics)", "TCB/ATM (telematika)"),
+        0x63 => tr("HU (head unit)", "HU (glavna jedinica)"),
+        0x67 => tr("ZBE (iDrive controller)", "ZBE (iDrive kontroler)"),
+        0x72 => tr("SM-FA (driver seat)", "SM-FA (sjedalo vozača)"),
+        0x78 => tr("IHKA (climate)", "IHKA (klima)"),
+        _ => tr("unknown module", "nepoznat modul"),
+    }
+}
+
+/// Reads one data identifier and returns its value bytes.
+pub fn read_did(car: &mut Car, target: u8, did: u16, timeout: Duration) -> Result<Vec<u8>> {
+    let reply = car.request(target, &[0x22, (did >> 8) as u8, did as u8], timeout)?;
+    Ok(reply.data[3..].to_vec())
+}
+
+/// How an OBD PID is read from the engine module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PidMethod {
+    /// OBD mode 01 sent straight to the engine module.
+    Obd,
+    /// UDS ReadDataByIdentifier, DID 0xF4xx.
+    Uds,
+    /// OBD mode 01 sent to the functional address 0xDF.
+    ObdFunctional,
+}
+
+impl PidMethod {
+    pub const ALL: [PidMethod; 3] = [PidMethod::Obd, PidMethod::Uds, PidMethod::ObdFunctional];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            PidMethod::Obd => "obd",
+            PidMethod::Uds => "uds",
+            PidMethod::ObdFunctional => "obd_f",
+        }
+    }
+}
+
+/// Reads one OBD PID and returns its data bytes, without the header.
+pub fn read_pid(
+    car: &mut Car,
+    engine: u8,
+    pid: u8,
+    method: PidMethod,
+    timeout: Duration,
+) -> Result<Vec<u8>> {
+    match method {
+        PidMethod::Obd => Ok(car.request(engine, &[0x01, pid], timeout)?.data[2..].to_vec()),
+        PidMethod::ObdFunctional => Ok(car
+            .request_from(FUNCTIONAL, &[0x01, pid], timeout, Some(engine))?
+            .data[2..]
+            .to_vec()),
+        PidMethod::Uds => read_did(car, engine, 0xF400 | pid as u16, timeout),
+    }
+}
+
+/// Reads the VIN (DID 0xF190) from a module. `None` if the module does not give one.
+pub fn read_vin(car: &mut Car, target: u8) -> Result<Option<String>> {
+    match read_did(car, target, 0xF190, Duration::from_secs(1)) {
+        Ok(raw) if raw.len() >= 17 => Ok(Some(
+            String::from_utf8_lossy(&raw[raw.len() - 17..]).into_owned(),
+        )),
+        Ok(_) | Err(Error::NoResponse(_)) | Err(Error::Negative { .. }) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Addresses of all modules that answer TesterPresent, positively or with a refusal.
+pub fn scan_modules(car: &mut Car, mut progress: impl FnMut(u8, usize)) -> Result<Vec<u8>> {
+    let mut found = Vec::new();
+    for address in 0x01..0xF0u8 {
+        if address == TESTER || address == FUNCTIONAL {
+            continue;
+        }
+        match car.request(address, &[0x3E, 0x00], Duration::from_millis(300)) {
+            Ok(_) | Err(Error::Negative { .. }) => found.push(address),
+            Err(Error::NoResponse(_)) => {}
+            Err(e) => return Err(e),
+        }
+        progress(address, found.len());
+    }
+    Ok(found)
+}
+
+/// Does the engine module answer at all? G-series cars need the engine running
+/// (or diagnostic mode) before the engine, gearbox and stability modules respond.
+pub fn engine_answers(car: &mut Car) -> Result<bool> {
+    match car.request(ENGINE, &[0x3E, 0x00], Duration::from_millis(600)) {
+        Ok(_) | Err(Error::Negative { .. }) => Ok(true),
+        Err(Error::NoResponse(_)) => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// Hides the serial part of a VIN (the last 7 characters) for sharing.
+pub fn mask_vin(vin: &str) -> String {
+    let total = vin.chars().count();
+    let keep = total.saturating_sub(7);
+    let shown: String = vin.chars().take(keep).collect();
+    shown + &"*".repeat(total - keep)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn masks_the_serial_part_of_a_vin() {
+        assert_eq!(mask_vin("TESTVIN0123456789"), "TESTVIN012*******");
+        assert_eq!(mask_vin("ABC"), "***");
+    }
+}

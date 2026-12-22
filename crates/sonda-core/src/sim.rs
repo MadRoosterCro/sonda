@@ -1,0 +1,256 @@
+//! A simulated car, for trying the tool and for tests. All its data is made up.
+
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+
+use crate::error::{Error, Result};
+use crate::safety::check_request;
+use crate::transport::{Link, ENGINE, FUNCTIONAL, GEARBOX};
+
+pub const SIM_VIN: &str = "SIMULATEDCAR00001";
+const MODULES: [u8; 6] = [0x10, ENGINE, GEARBOX, 0x29, 0x40, 0x60];
+
+pub struct SimLink {
+    start: Instant,
+    queue: VecDeque<(u8, Vec<u8>)>,
+}
+
+impl Default for SimLink {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SimLink {
+    pub fn new() -> Self {
+        SimLink {
+            start: Instant::now(),
+            queue: VecDeque::new(),
+        }
+    }
+}
+
+fn negative(sid: u8, nrc: u8) -> Vec<u8> {
+    vec![0x7F, sid, nrc]
+}
+
+/// `(rpm, speed km/h, pedal %)` of a repeating 40 second drive.
+fn drive(t: f64) -> (f64, f64, f64) {
+    let phase = t % 40.0;
+    if phase < 8.0 {
+        (800.0, 0.0, 0.0)
+    } else if phase < 28.0 {
+        let x = (phase - 8.0) / 20.0;
+        (1800.0 + 2200.0 * ((x * 3.0) % 1.0), 30.0 + 110.0 * x, 100.0)
+    } else {
+        (1500.0, 140.0 - 110.0 * (phase - 28.0) / 12.0, 0.0)
+    }
+}
+
+fn be16(v: f64) -> Vec<u8> {
+    (v.clamp(0.0, 65535.0) as u16).to_be_bytes().to_vec()
+}
+
+fn byte(v: f64) -> Vec<u8> {
+    vec![v.clamp(0.0, 255.0) as u8]
+}
+
+/// Data bytes of an OBD PID, or `None` if the simulated engine does not support it.
+fn pid_data(pid: u8, t: f64) -> Option<Vec<u8>> {
+    let (rpm, speed, pedal) = drive(t);
+    Some(match pid {
+        0x04 => byte(pedal * 0.9 * 2.55),
+        0x05 => byte(88.0 + 40.0),
+        0x0B => byte(100.0 + pedal * 1.5),
+        0x0C => be16(rpm * 4.0),
+        0x0D => byte(speed),
+        0x0F => byte(25.0 + 40.0),
+        0x10 => be16(rpm / 25.0 * 100.0),
+        0x11 => byte(10.0 * 2.55),
+        0x33 => byte(100.0),
+        0x42 => be16(14200.0),
+        0x49 => byte((14.5 + pedal * 0.76) * 2.55),
+        0x5C => byte(95.0 + 40.0),
+        _ => return None,
+    })
+}
+
+fn svk(address: u8) -> Vec<u8> {
+    let (date, entries): ([u8; 3], &[[u8; 8]]) = match address {
+        ENGINE => (
+            [0x25, 0x03, 0x10],
+            &[
+                [0x08, 0, 0, 0x40, 0xC5, 7, 33, 0],
+                [0x08, 0, 0, 0x78, 0xE6, 7, 33, 18],
+            ],
+        ),
+        GEARBOX => (
+            [0x22, 0x11, 0x05],
+            &[
+                [0x08, 0, 0, 0x5F, 0x6F, 50, 93, 0],
+                [0x0D, 0, 0, 0x76, 0x22, 93, 178, 14],
+            ],
+        ),
+        _ => ([0x22, 0x11, 0x05], &[[0x01, 0, 0, 0x10, address, 1, 0, 0]]),
+    };
+    let mut d = vec![
+        0x01,
+        0x00,
+        0x00,
+        entries.len() as u8,
+        date[0],
+        date[1],
+        date[2],
+    ];
+    d.extend_from_slice(&[0; 10]);
+    entries.iter().for_each(|e| d.extend_from_slice(e));
+    d
+}
+
+fn read_did(address: u8, data: &[u8], t: f64) -> Vec<u8> {
+    let mut reply = vec![0x62, data[1], data[2]];
+    match (data[1], data[2]) {
+        (0xF1, 0x90) => reply.extend_from_slice(SIM_VIN.as_bytes()),
+        (0xF1, 0x01) => reply.extend(svk(address)),
+        (0xF4, pid) if address == ENGINE => match pid_data(pid, t) {
+            Some(d) => reply.extend(d),
+            None => return negative(0x22, 0x31),
+        },
+        _ => return negative(0x22, 0x31),
+    }
+    reply
+}
+
+fn read_faults(address: u8, data: &[u8]) -> Vec<u8> {
+    if data.get(1) != Some(&0x02) {
+        return negative(0x19, 0x31);
+    }
+    let mut reply = vec![0x59, 0x02, 0xFF];
+    match address {
+        ENGINE => reply.extend_from_slice(&[0x25, 0x5C, 0x00, 0x2F, 0x24, 0x1A, 0x00, 0x28]),
+        0x40 => reply.extend_from_slice(&[0x80, 0x40, 0x81, 0x28]),
+        _ => {}
+    }
+    reply
+}
+
+fn calibration(address: u8, data: &[u8]) -> Vec<u8> {
+    let cvn: [u8; 4] = if address == ENGINE {
+        [0x12, 0x34, 0xAB, 0xCD]
+    } else {
+        [0x55, 0x66, 0x77, 0x88]
+    };
+    match (address, data.get(1)) {
+        (ENGINE | GEARBOX, Some(0x04)) => {
+            let mut reply = vec![0x49, 0x04, 0x01];
+            reply.extend(format!("{:<16}", "SIMCAL0001").bytes());
+            reply
+        }
+        (ENGINE | GEARBOX, Some(0x06)) => [&[0x49, 0x06, 0x01][..], &cvn].concat(),
+        _ => negative(0x09, 0x31),
+    }
+}
+
+fn live(address: u8, data: &[u8], t: f64) -> Vec<u8> {
+    match (address == ENGINE).then(|| pid_data(data[1], t)).flatten() {
+        Some(d) => [&[0x41, data[1]][..], &d].concat(),
+        None => negative(0x01, 0x31),
+    }
+}
+
+fn respond(target: u8, data: &[u8], t: f64) -> Option<(u8, Vec<u8>)> {
+    let address = match target {
+        FUNCTIONAL if data[0] == 0x01 => ENGINE,
+        FUNCTIONAL => return None,
+        other => other,
+    };
+    if !MODULES.contains(&address) {
+        return None;
+    }
+    let reply = match data[0] {
+        0x3E => vec![0x7E, 0x00],
+        0x10 => vec![0x50, data[1] & 0x7F, 0x00, 0x32, 0x01, 0xF4],
+        0x22 => read_did(address, data, t),
+        0x19 => read_faults(address, data),
+        0x09 => calibration(address, data),
+        0x01 => live(address, data, t),
+        sid => negative(sid, 0x11),
+    };
+    Some((address, reply))
+}
+
+impl Link for SimLink {
+    fn name(&self) -> &'static str {
+        "simulation"
+    }
+
+    fn send(&mut self, target: u8, data: &[u8]) -> Result<()> {
+        check_request(data)?;
+        if let Some(reply) = respond(target, data, self.start.elapsed().as_secs_f64()) {
+            self.queue.push_back(reply);
+        }
+        Ok(())
+    }
+
+    fn recv(&mut self, _timeout: Duration) -> Result<(u8, Vec<u8>)> {
+        self.queue
+            .pop_front()
+            .ok_or_else(|| Error::NoResponse("timed out".into()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::transport::Car;
+    use crate::{faults, uds, versions};
+
+    fn car() -> Car {
+        Car::new(Box::new(SimLink::new()))
+    }
+
+    #[test]
+    fn finds_all_simulated_modules_and_the_vin() {
+        let mut car = car();
+        assert_eq!(
+            uds::scan_modules(&mut car, |_, _| {}).unwrap(),
+            MODULES.to_vec()
+        );
+        assert_eq!(
+            uds::read_vin(&mut car, ENGINE).unwrap().as_deref(),
+            Some(SIM_VIN)
+        );
+        assert_eq!(uds::read_vin(&mut car, 0x77).unwrap(), None);
+    }
+
+    #[test]
+    fn reads_faults_without_clearing_anything() {
+        let mut car = car();
+        let modules = faults::read_all(&mut car, |_| {}).unwrap();
+        assert_eq!(faults::count(&modules), 3);
+        let engine = modules.iter().find(|m| m["address"] == 0x12).unwrap();
+        assert_eq!(engine["faults"][0]["code"], "255C00");
+        assert_eq!(engine["faults"][0]["kind"], "active");
+        // reading twice gives the same result: the read did not change the memory
+        assert_eq!(
+            faults::count(&faults::read_all(&mut car, |_| {}).unwrap()),
+            3
+        );
+    }
+
+    #[test]
+    fn reads_versions_and_compares_programming_dates() {
+        let mut car = car();
+        let engine = versions::read_module(&mut car, ENGINE).unwrap();
+        let gearbox = versions::read_module(&mut car, GEARBOX).unwrap();
+        assert_eq!(engine["date"], "2025-03-10");
+        assert_eq!(gearbox["date"], "2022-11-05");
+        assert_eq!(engine["calid"][0], "SIMCAL0001");
+        assert_eq!(engine["cvn"][0], "1234ABCD");
+        let verdict = versions::compare(engine["date"].as_str(), gearbox["date"].as_str());
+        assert!(matches!(
+            verdict,
+            versions::Verdict::GearboxBeforeEngine { .. }
+        ));
+    }
+}

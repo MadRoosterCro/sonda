@@ -1,0 +1,4 @@
+/target
+/sonda-data
+*.csv
+.DS_Store

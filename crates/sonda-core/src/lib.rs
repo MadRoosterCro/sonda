@@ -1,0 +1,23 @@
+//! Sonda core: read-only diagnostics for BMW F/G-series cars over an ENET cable.
+//!
+//! This crate has no user interface and opens no network connection except to the
+//! car on the local link. Every request passes the allowlist in [`safety`].
+
+pub mod clock;
+pub mod discovery;
+pub mod doip;
+pub mod error;
+pub mod faults;
+pub mod hsfz;
+pub mod i18n;
+pub mod net;
+pub mod pids;
+pub mod record;
+pub mod safety;
+pub mod sim;
+pub mod transport;
+pub mod uds;
+pub mod versions;
+
+pub use error::{Error, Result};
+pub use transport::Car;

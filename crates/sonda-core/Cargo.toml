@@ -1,0 +1,15 @@
+[package]
+name = "sonda-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sonda core: read-only BMW diagnostics over ENET (HSFZ and DoIP)."
+
+[dependencies]
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+socket2 = { version = "0.5", features = ["all"] }
+if-addrs = "0.13"
+
+[lints]
+workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "sonda"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sonda command line: read-only BMW diagnostics over an ENET cable."
+
+[[bin]]
+name = "sonda"
+path = "src/main.rs"
+
+[dependencies]
+sonda-core = { path = "../sonda-core" }
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+ctrlc = "3"
+
+[lints]
+workspace = true
