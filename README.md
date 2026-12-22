@@ -42,7 +42,8 @@ Try it without a car:
 ## App
 
 There is also a window version, built with Tauri. It is early: it checks the
-connection, reads faults, software versions and live values, and records a drive.
+connection, reads faults, software versions and live values, records a drive, and
+charts a recording: what the engine was asked for against what it delivered.
 Reports and recordings are saved to `Documents/Sonda`.
 
     cargo run -p sonda-app

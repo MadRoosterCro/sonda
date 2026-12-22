@@ -46,6 +46,11 @@ Run the app in development with `cargo run -p sonda-app`.
 - `faults`, `versions`, `record`: the three readers. They return data, they do not print.
 - `session`: connect to a real or simulated car and identify it. Shared by the
   command line and the app, together with `faults::collect` and `versions::collect`.
+- `analysis`: reads a recording back and pairs actual with commanded values. A
+  stretch is marked when actual is more than 15 % from commanded for at least 1
+  second and by more than a fixed amount per value (10 kPa boost, 50 bar rail, 5
+  points for percentages). These limits are assumptions of this project, not BMW
+  figures.
 - `drive`: the recording loop with automatic reconnect. `files`: names and writes
   reports. Both are shared by the command line and the app.
 - `sim`: a simulated car used by `--sim` and by tests.
@@ -64,7 +69,8 @@ App:
 - Look: the Sonda design system. `ui/tokens.css`, `ui/components.css` (the `sd-`
   classes), `ui/fonts` and `ui/assets` are copied from it unchanged; change them there,
   not here. `ui/style.css` holds layout only. `ui/theme.js` sets light or dark from the
-  system. Motion is short and on transform and opacity only (entrance, button
+  system or from the Theme setting. `ui/trace.js` draws the charts as SVG, with no
+  chart library. Motion is short and on transform and opacity only (entrance, button
   press, shake on an error); the owner asked for it on top of the design system, which
   allows only the live status dot. Values that refresh every second never animate.
 - The interface is in English by default with Croatian as an option. The design system
@@ -129,4 +135,5 @@ when the owner asked for the Tauri app the same day.
 - The window's scripts have no automated test in the repository.
 - Stopping a recording is noticed between steps. During the first module scan, with
   the engine off, that can take about a minute; the window shows "Stopping" meanwhile.
-- No analysis of recordings yet.
+- The analysis charts were tried on simulated recordings only. On the real car the
+  commanded and actual values come from composite PIDs whose layout is not confirmed.
