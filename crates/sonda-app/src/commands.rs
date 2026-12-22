@@ -20,7 +20,7 @@ use sonda_core::session::{Options, Session};
 use sonda_core::uds::{hex, module_name};
 use sonda_core::versions::{verdict_of, Verdict};
 use sonda_core::wheel::{self, Car};
-use sonda_core::{faults, versions};
+use sonda_core::{cars, faults, versions};
 
 use crate::history;
 
@@ -79,7 +79,11 @@ pub fn check(request: &Request) -> Reply {
         Err(error) => return Ok(reached_json(&session, &error.to_string())),
     };
     let both = id.vin_gateway.is_some() && id.vin_engine.is_some();
+    // looked up before the VIN is hidden; only the car's name and figures go on
+    let vin = id.vin_engine.as_deref().or(id.vin_gateway.as_deref());
+    let known = vin.and_then(cars::find).map(|car| car.json());
     Ok(json!({
+        "car": known,
         "link": id.link,
         "address": id.address,
         "vinGateway": options.vin(id.vin_gateway.as_deref()),

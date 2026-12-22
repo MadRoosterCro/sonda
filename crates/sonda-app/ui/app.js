@@ -361,6 +361,7 @@ function finishRun(view, action, generation, data, error) {
   const isCheck = action.command === "check";
   if (isCheck) {
     setConnection(error ? { ...newConnection(), state: "failed" } : connectionFrom(data));
+    if (!error) takeCar(data.car);
   }
   if (!error) state.results[view] = data;
   else if (isCheck) state.results[view] = null;
@@ -686,10 +687,29 @@ const AMOUNT_FIELDS = [
   ["set-rated", "ratedKw", "rated-hint", "ratedText"],
 ];
 
+// A figure filled in from a recognised car says so, until the user types another.
+function amountHint(t, key, text) {
+  const car = state.settings.car;
+  return car && car.filled.includes(key) ? t.fromCar(car.name) : t[text];
+}
+
+// After a check: figures from another car go, the recognised car's come in.
+function takeCar(car) {
+  const { patch, changed } = applyCar(car, state.settings);
+  Object.assign(state.settings, patch);
+  saveSettings();
+  if (changed.length) delete state.results.analysis;
+  // only the fields that changed are redrawn: the others may be half typed
+  for (const field of AMOUNT_FIELDS.filter((f) => changed.includes(f[1]))) {
+    byId(field[0]).value = state.settings[field[1]] === null ? "" : state.settings[field[1]];
+    drawAmountHint(field, false);
+  }
+}
+
 function drawAmountHint([input, key, hint, text], isError) {
   const t = strings().prefs;
   const node = byId(hint);
-  node.textContent = isError ? t.amountBad(...AMOUNTS[key]) : t[text];
+  node.textContent = isError ? t.amountBad(...AMOUNTS[key]) : amountHint(t, key, text);
   node.className = isError ? "sd-row__d error" : "sd-row__d";
   byId(input).setAttribute("aria-invalid", String(isError));
 }
@@ -708,8 +728,10 @@ function bindAmounts() {
       input.value = value === null ? "" : String(value);
       drawAmountHint(field, false);
       state.settings[key] = value;
+      state.settings.car = carAfterTyping(state.settings.car, key, value);
       saveSettings();
       delete state.results.analysis;
+      drawAmountHint(field, false);
     });
   }
 }

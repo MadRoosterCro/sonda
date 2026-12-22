@@ -1,0 +1,2 @@
+wmi,type_code,name,rated_kw,mass_kg,source
+WBA,5V51,BMW 320d (G20),140,,read from a car of this type; mass not confirmed

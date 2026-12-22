@@ -1,5 +1,6 @@
 /target
 /sonda-data
 *.csv
+!/crates/sonda-core/data/cars.csv
 .DS_Store
 /crates/sonda-app/gen

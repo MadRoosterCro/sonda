@@ -25,6 +25,47 @@ function analysisFits(reply, settings) {
   return asked(power.mass_kg) === settings.massKg && asked(power.rated_kw) === settings.ratedKw;
 }
 
+// The recognised car that figures in settings came from: its name, which figures were
+// filled in from it, and which the user emptied again and wants left empty.
+function cleanCar(raw) {
+  if (!raw || typeof raw !== "object" || typeof raw.name !== "string") return null;
+  const known = (list) => Object.keys(AMOUNTS).filter((key) => list.includes(key));
+  const keys = (list) => (Array.isArray(list) ? known(list) : []);
+  return { name: raw.name.slice(0, 80), filled: keys(raw.filled), declined: keys(raw.declined) };
+}
+
+// What a finished check does to the car figures. Figures filled in from another car
+// are taken out, then the recognised car fills what is empty and was not declined.
+// Gives the settings to change and the keys whose value changed.
+function applyCar(car, settings) {
+  const known = car && typeof car === "object" && typeof car.name === "string" ? car : null;
+  const before = settings.car;
+  const same = before && known && before.name === known.name;
+  const patch = {};
+  if (before && !same) for (const key of before.filled) patch[key] = null;
+  const record = known ? { name: known.name, filled: [], declined: [] } : null;
+  if (same) Object.assign(record, { filled: [...before.filled], declined: [...before.declined] });
+  for (const [key, [low, high]] of Object.entries(AMOUNTS)) {
+    const value = known ? known[key] : null;
+    const sound = typeof value === "number" && value >= low && value <= high;
+    const empty = (key in patch ? patch[key] : settings[key]) === null;
+    if (!sound || !empty || record.declined.includes(key)) continue;
+    patch[key] = value;
+    record.filled.push(key);
+  }
+  const changed = Object.keys(patch).filter((key) => patch[key] !== settings[key]);
+  return { patch: { ...patch, car: record }, changed };
+}
+
+// The car record after the user typed a figure: it is no longer the car's, and
+// emptying it means the car's own figure is not wanted.
+function carAfterTyping(record, key, value) {
+  if (!record) return null;
+  const without = (list) => list.filter((name) => name !== key);
+  const declined = value === null ? [...without(record.declined), key] : without(record.declined);
+  return { name: record.name, filled: without(record.filled), declined };
+}
+
 // Typed addresses are forgiven spaces and a comma for a dot.
 function tidyIp(text) {
   return String(text || "").replace(/\s+/g, "").replace(/,/g, ".");
@@ -44,6 +85,7 @@ function cleanSettings(raw) {
   settings.hz = DEFAULT_RATE;
   settings.massKg = null;
   settings.ratedKw = null;
+  settings.car = null;
   if (!raw || typeof raw !== "object") return settings;
   if (typeof raw.sim === "boolean") settings.sim = raw.sim;
   if (typeof raw.hideVin === "boolean") settings.hideVin = raw.hideVin;
@@ -56,5 +98,6 @@ function cleanSettings(raw) {
       settings[key] = raw[key];
     }
   }
+  settings.car = cleanCar(raw.car);
   return settings;
 }

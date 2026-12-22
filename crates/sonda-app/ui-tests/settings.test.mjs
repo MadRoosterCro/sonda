@@ -7,7 +7,7 @@ const ui = loadUi(["strings.js", "settings.js"]);
 const [tidyIp, validIp, cleanSettings] = ["tidyIp", "validIp", "cleanSettings"].map(ui);
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-const NO_CAR = { massKg: null, ratedKw: null };
+const NO_CAR = { massKg: null, ratedKw: null, car: null };
 
 test("an address is four plain numbers up to 255, or empty for automatic", () => {
   assert.equal(validIp(""), true);
@@ -87,4 +87,67 @@ test("an analysis counts only for the car figures it was made with", () => {
   assert.ok(!fits({ power: null }, { massKg: 1720, ratedKw: null }));
   const bare = { best_kw: null, missing: "slow" };
   assert.ok(!fits({ power: bare }, { massKg: 1720, ratedKw: null }));
+});
+
+const CAR = { name: "Some car", ratedKw: 140, massKg: 1600 };
+const applied = (car, settings) => {
+  const { patch, changed } = plain(ui("applyCar")(car, settings));
+  return { settings: { ...settings, ...patch }, changed };
+};
+
+test("a recognised car fills only what the user left empty, and only sound figures", () => {
+  const empty = { massKg: null, ratedKw: null, car: null };
+  const first = applied(CAR, empty);
+  assert.deepEqual(first.changed, ["massKg", "ratedKw"]);
+  assert.equal(first.settings.massKg, 1600);
+  const record = { name: "Some car", filled: ["massKg", "ratedKw"], declined: [] };
+  assert.deepEqual(first.settings.car, record);
+  const typed = applied(CAR, { massKg: 1720, ratedKw: null, car: null });
+  assert.deepEqual(typed.changed, ["ratedKw"]);
+  assert.equal(typed.settings.massKg, 1720);
+  const odd = applied({ name: "Odd", ratedKw: "140", massKg: 99999 }, empty);
+  assert.deepEqual(odd.changed, []);
+  assert.equal(odd.settings.ratedKw, null);
+  // the same car again changes nothing
+  assert.deepEqual(applied(CAR, first.settings).changed, []);
+  assert.deepEqual(applied(CAR, first.settings).settings, first.settings);
+});
+
+test("figures filled in from one car do not stay for another", () => {
+  const empty = { massKg: null, ratedKw: null, car: null };
+  const first = applied(CAR, empty).settings;
+  const other = applied({ name: "Other car", ratedKw: 100, massKg: null }, first);
+  assert.equal(other.settings.ratedKw, 100);
+  assert.equal(other.settings.massKg, null);
+  assert.deepEqual(other.changed, ["massKg", "ratedKw"]);
+  const unknown = applied(null, first);
+  assert.deepEqual([unknown.settings.massKg, unknown.settings.ratedKw], [null, null]);
+  assert.equal(unknown.settings.car, null);
+  // what the user typed stays whatever car comes next
+  const mine = { ...first, massKg: 1720, car: ui("carAfterTyping")(first.car, "massKg", 1720) };
+  const next = applied(null, plain(mine));
+  assert.deepEqual([next.settings.massKg, next.settings.ratedKw], [1720, null]);
+});
+
+test("a figure the user emptied is not filled in again for the same car", () => {
+  const empty = { massKg: null, ratedKw: null, car: null };
+  const first = applied(CAR, empty).settings;
+  const car = plain(ui("carAfterTyping")(first.car, "ratedKw", null));
+  assert.deepEqual(car, { name: "Some car", filled: ["massKg"], declined: ["ratedKw"] });
+  const again = applied(CAR, { ...first, ratedKw: null, car });
+  assert.deepEqual(again.changed, []);
+  assert.equal(again.settings.ratedKw, null);
+  // typing a figure after all takes the refusal back
+  const back = plain(ui("carAfterTyping")(car, "ratedKw", 150));
+  assert.deepEqual(back.declined, []);
+  assert.equal(ui("carAfterTyping")(null, "ratedKw", 150), null);
+});
+
+test("a stored car record keeps only a name and known keys", () => {
+  const clean = (car) => plain(ui("cleanSettings")({ car }).car);
+  const kept = clean({ name: "Some car", filled: ["massKg", "x"], declined: "ratedKw", y: 1 });
+  assert.deepEqual(kept, { name: "Some car", filled: ["massKg"], declined: [] });
+  assert.equal(clean({ filled: ["massKg"] }), null);
+  assert.equal(clean("car"), null);
+  assert.equal(clean({ name: "n".repeat(200), filled: [], declined: [] }).name.length, 80);
 });

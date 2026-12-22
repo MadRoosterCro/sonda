@@ -55,6 +55,12 @@ Run the app in development with `cargo run -p sonda-app`.
   after each module), as text for the terminal and as data for the window. The caller
   answers each step with whether to go on; a read told to stop ends before the next
   module with the `Stopped` error and sends nothing more to the car.
+- `cars`: knows a car by the first seven characters of its VIN, the maker and the
+  type code, from `sonda-core/data/cars.csv`, which is built into the program. A row
+  gives a name, the engine's power and the mass, each only when confirmed, and says
+  where it came from. The connection check passes a recognised car's name and
+  figures to the window, which fills the settings the user left empty. A row is
+  added only from a source that may be reused, named in its last column.
 - `wheel`: estimates power at the wheels from a recording, from how fast the car
   gained speed inside one gear, for a mass the user gives. Speed is taken from engine
   speed and the gear's ratio, because road speed comes in whole km/h. Rotating parts
@@ -211,9 +217,9 @@ when the owner asked for the Tauri app the same day.
 - The power estimate does not know the slope of the road or the wind, and uses one
   typical air resistance, rolling resistance and tyre size for every car. Checked
   against one real drive only. It needs rows closer than about 0.3 s, so a recording
-  at 1 row per second gives none. Mass and engine power are typed by the user: the
-  car does not give them, and Sonda has no table from the VIN's type code to a
-  model's figures. Only the app shows the estimate; the command line does not.
+  at 1 row per second gives none. The car does not give its mass or engine power. They come
+  from the table of known cars, which has one row so far and no mass in it, or are
+  typed by the user. Only the app shows the estimate; the command line does not.
 - The adapter step lists every interface with a 169.254.x.x address. It cannot tell
   whether the cable is plugged in: the adapter library reports no link state, and a
   system may keep such an address on an unplugged adapter.

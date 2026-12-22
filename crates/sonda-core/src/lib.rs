@@ -4,6 +4,7 @@
 //! car on the local link. Every request passes the allowlist in [`safety`].
 
 pub mod analysis;
+pub mod cars;
 pub mod clock;
 pub mod discovery;
 pub mod doip;
