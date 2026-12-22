@@ -96,6 +96,12 @@ pub fn probe(car: &mut Car, engine: u8) -> Result<Vec<Signal>> {
     Ok(signals)
 }
 
+/// Known PIDs that are not among `signals`.
+pub fn missing(signals: &[Signal]) -> Vec<&'static Pid> {
+    let absent = |p: &&Pid| signals.iter().all(|s| s.pid.pid != p.pid);
+    PIDS.iter().filter(absent).collect()
+}
+
 /// What one recorded row contained, for progress display.
 #[derive(Debug, Default, Clone)]
 pub struct Latest {

@@ -14,6 +14,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand, ValueEnum};
 use sonda_core::discovery::ProtocolChoice;
 use sonda_core::i18n::{detect_lang, set_lang, tr};
+use sonda_core::session::Options;
 
 use context::Ctx;
 
@@ -81,18 +82,22 @@ enum Command {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     set_lang(detect_lang(cli.lang.as_deref()));
-    let ctx = Ctx {
+    let protocol = match cli.protocol {
+        Protocol::Auto => ProtocolChoice::Auto,
+        Protocol::Hsfz => ProtocolChoice::Hsfz,
+        Protocol::Doip => ProtocolChoice::Doip,
+    };
+    let options = Options {
         sim: cli.sim,
         ip: cli.ip,
-        protocol: match cli.protocol {
-            Protocol::Auto => ProtocolChoice::Auto,
-            Protocol::Hsfz => ProtocolChoice::Hsfz,
-            Protocol::Doip => ProtocolChoice::Doip,
-        },
-        out: cli.out,
+        protocol,
         hide_vin: cli.hide_vin,
     };
-    if ctx.sim {
+    let ctx = Ctx {
+        options,
+        out: cli.out,
+    };
+    if ctx.options.sim {
         println!(
             "{}",
             tr(

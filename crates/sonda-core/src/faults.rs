@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
 use crate::i18n::tr;
+use crate::session::{Options, Session};
 use crate::transport::Car;
 use crate::uds::{hex, module_name, scan_modules};
 
@@ -182,6 +183,24 @@ pub fn count(modules: &[Value]) -> usize {
         .iter()
         .map(|m| m["faults"].as_array().map_or(0, Vec::len))
         .sum()
+}
+
+/// Reads every module and builds the report value that front ends show and save.
+pub fn collect(
+    session: &mut Session,
+    options: &Options,
+    progress: impl FnMut(&str),
+) -> Result<Value> {
+    let modules = read_all(&mut session.car, progress)?;
+    let vin = session.best_vin()?;
+    Ok(json!({
+        "time": crate::clock::iso_seconds(),
+        "vin": options.vin(vin.as_deref()),
+        "link": session.car.link_name(),
+        "simulation": options.sim,
+        "total_faults": count(&modules),
+        "modules": modules,
+    }))
 }
 
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {

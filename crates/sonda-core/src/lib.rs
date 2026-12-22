@@ -6,14 +6,17 @@
 pub mod clock;
 pub mod discovery;
 pub mod doip;
+pub mod drive;
 pub mod error;
 pub mod faults;
+pub mod files;
 pub mod hsfz;
 pub mod i18n;
 pub mod net;
 pub mod pids;
 pub mod record;
 pub mod safety;
+pub mod session;
 pub mod sim;
 pub mod transport;
 pub mod uds;

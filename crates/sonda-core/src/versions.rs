@@ -13,8 +13,9 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
-use crate::transport::Car;
-use crate::uds::{hex, module_name, read_did};
+use crate::session::{Options, Session};
+use crate::transport::{Car, ENGINE, GEARBOX};
+use crate::uds::{hex, module_name, read_did, scan_modules};
 
 const DID_SVK: u16 = 0xF101;
 const HEADER: usize = 17;
@@ -157,6 +158,34 @@ pub fn compare(engine: Option<&str>, gearbox: Option<&str>) -> Verdict {
         },
         _ => Verdict::Unknown,
     }
+}
+
+fn date_of(modules: &[Value], address: u8) -> Option<&str> {
+    modules.iter().find(|m| m["address"] == address)?["date"].as_str()
+}
+
+/// Compares the engine and gearbox dates found in a list of read modules.
+pub fn verdict_of(modules: &[Value]) -> Verdict {
+    compare(date_of(modules, ENGINE), date_of(modules, GEARBOX))
+}
+
+/// Reads engine and gearbox, or every module with `all`, and builds the report value.
+pub fn collect(session: &mut Session, options: &Options, all: bool) -> Result<Value> {
+    let addresses = if all {
+        scan_modules(&mut session.car, |_, _| {})?
+    } else {
+        vec![ENGINE, GEARBOX]
+    };
+    let mut modules = Vec::new();
+    for address in addresses {
+        modules.push(read_module(&mut session.car, address)?);
+    }
+    Ok(json!({
+        "time": crate::clock::iso_seconds(),
+        "vin": options.vin(session.vin.as_deref()),
+        "simulation": options.sim,
+        "modules": modules,
+    }))
 }
 
 #[cfg(test)]
