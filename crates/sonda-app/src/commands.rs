@@ -295,6 +295,70 @@ pub fn list_recordings(out: &Path) -> Value {
     json!(names)
 }
 
+/// Where removed recordings are kept, inside the output folder.
+const REMOVED_DIR: &str = "Deleted";
+/// How many files of one name the `Deleted` folder holds before removal is refused.
+const MAX_SAME_NAME: u32 = 100;
+
+// The name a removed recording gets: its own, then with `-2`, `-3` and so on.
+fn kept_name(name: &str, attempt: u32) -> String {
+    let stem = name.trim_end_matches(RECORDING_SUFFIX);
+    match attempt {
+        0 | 1 => name.to_string(),
+        n => format!("{stem}-{n}{RECORDING_SUFFIX}"),
+    }
+}
+
+// Holds a free name in `folder` with an empty file. Creating it fails when the name
+// is taken, so a file already kept there is never replaced.
+fn hold_free_name(folder: &Path, name: &str) -> Result<PathBuf, String> {
+    for attempt in 1..=MAX_SAME_NAME {
+        let path = folder.join(kept_name(name, attempt));
+        match std::fs::File::create_new(&path) {
+            Ok(_) => return Ok(path),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(format!("{REMOVED_DIR}: {e}")),
+        }
+    }
+    let full = tr(
+        "the Deleted folder already holds too many files of this name",
+        "mapa Deleted već ima previše datoteka ovog imena",
+    );
+    Err(full.into())
+}
+
+/// Takes one recording off the list by moving it to the `Deleted` folder inside
+/// `out`. Nothing is erased, so a wrong click loses nothing. The answer says where
+/// the file went.
+pub fn remove_recording(lang: &str, out: &Path, name: &str) -> Reply {
+    set_lang(detect_lang(Some(lang)));
+    if !is_recording_name(name) {
+        return Err(tr("not a recording", "nije snimka").into());
+    }
+    let from = out.join(name);
+    // a link could stand for a file elsewhere, so only a plain file is moved
+    let plain = std::fs::symlink_metadata(&from).is_ok_and(|file| file.file_type().is_file());
+    if !plain {
+        return Err(tr("no such recording", "nema te snimke").into());
+    }
+    let folder = out.join(REMOVED_DIR);
+    std::fs::create_dir_all(&folder).map_err(|e| format!("{REMOVED_DIR}: {e}"))?;
+    let to = hold_free_name(&folder, name)?;
+    move_onto_held(&from, &to).map_err(|e| format!("{name}: {e}"))?;
+    Ok(json!({ "name": name, "movedTo": to.display().to_string() }))
+}
+
+// Moves `from` onto the empty file that holds its new name. When the move fails
+// that empty file is taken away again, so nothing false is left in the folder.
+fn move_onto_held(from: &Path, held: &Path) -> Result<(), String> {
+    let Err(e) = std::fs::rename(from, held) else {
+        return Ok(());
+    };
+    let left = std::fs::remove_file(held).err();
+    let also = left.map(|e| format!("; {}: {e}", held.display()));
+    Err(format!("{e}{}", also.unwrap_or_default()))
+}
+
 /// The time stamp in a saved file's name, whether the data was simulated or not.
 pub(crate) fn stamp<'a>(name: &'a str, prefix: &str) -> &'a str {
     name.trim_start_matches(prefix).trim_start_matches("SIM_")
@@ -642,6 +706,101 @@ mod tests {
             .collect();
         assert!(ids.contains(&"boost") && ids.contains(&"rpm"), "{ids:?}");
         assert_eq!(list_recordings(&out.0.join("missing")), json!([]));
+    }
+
+    #[test]
+    fn a_removed_recording_is_moved_aside_and_nothing_else_is_touched() {
+        let out = Out::new("remove");
+        std::fs::create_dir_all(&out.0).unwrap();
+        let (name, other) = ("drive_20200101_000000.csv", "drive_20200102_000000.csv");
+        std::fs::write(out.0.join(name), "first").unwrap();
+        std::fs::write(out.0.join(other), "second").unwrap();
+        std::fs::write(out.0.join("notes.txt"), "mine").unwrap();
+        let reply = remove_recording("en", &out.0, name).unwrap();
+        let kept = out.0.join("Deleted").join(name);
+        assert_eq!(reply["movedTo"], kept.display().to_string());
+        assert_eq!(std::fs::read_to_string(&kept).unwrap(), "first");
+        assert!(!out.0.join(name).exists());
+        assert_eq!(list_recordings(&out.0), json!([other]));
+        assert_eq!(
+            std::fs::read_to_string(out.0.join("notes.txt")).unwrap(),
+            "mine"
+        );
+        // a second file of the same name is kept beside the first, not over it
+        std::fs::write(out.0.join(name), "newer").unwrap();
+        let again = remove_recording("en", &out.0, name).unwrap();
+        let beside = out.0.join("Deleted").join("drive_20200101_000000-2.csv");
+        assert_eq!(again["movedTo"], beside.display().to_string());
+        assert_eq!(std::fs::read_to_string(&kept).unwrap(), "first");
+        assert_eq!(std::fs::read_to_string(&beside).unwrap(), "newer");
+        assert!(!out.0.join(name).exists());
+    }
+
+    #[test]
+    fn a_refused_removal_touches_nothing() {
+        let out = Out::new("remove-refused");
+        let folder = out.0.join("Deleted");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(out.0.join("notes.txt"), "mine").unwrap();
+        let name = "drive_20200101_000000.csv";
+        // only recordings, only by plain name, only files that are there
+        let nested = format!("Deleted/{name}");
+        for bad in ["notes.txt", "../drive_x.csv", nested.as_str(), ""] {
+            let refused = remove_recording("en", &out.0, bad);
+            assert_eq!(refused.unwrap_err(), "not a recording");
+        }
+        assert!(out.0.join("notes.txt").exists());
+        assert_eq!(
+            remove_recording("en", &out.0, name).unwrap_err(),
+            "no such recording"
+        );
+        std::fs::create_dir(out.0.join("drive_folder.csv")).unwrap();
+        let refused = remove_recording("en", &out.0, "drive_folder.csv");
+        assert_eq!(refused.unwrap_err(), "no such recording");
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+        // a move that fails takes its empty file away again
+        let held = hold_free_name(&folder, name).unwrap();
+        assert!(move_onto_held(&out.0.join(name), &held).is_err());
+        assert!(!held.exists());
+    }
+
+    #[test]
+    fn the_deleted_folder_takes_a_bounded_number_of_files_of_one_name() {
+        let out = Out::new("remove-full");
+        let folder = out.0.join("Deleted");
+        std::fs::create_dir_all(&folder).unwrap();
+        assert_eq!(kept_name("drive_a.csv", 1), "drive_a.csv");
+        assert_eq!(kept_name("drive_a.csv", 3), "drive_a-3.csv");
+        for attempt in 1..=MAX_SAME_NAME {
+            std::fs::write(folder.join(kept_name("drive_a.csv", attempt)), "kept").unwrap();
+        }
+        std::fs::write(out.0.join("drive_a.csv"), "new").unwrap();
+        let refused = remove_recording("en", &out.0, "drive_a.csv").unwrap_err();
+        assert!(refused.contains("too many"), "{refused}");
+        assert_eq!(
+            std::fs::read_to_string(out.0.join("drive_a.csv")).unwrap(),
+            "new"
+        );
+        assert_eq!(
+            std::fs::read_dir(&folder).unwrap().count(),
+            MAX_SAME_NAME as usize
+        );
+        assert!(is_recording_name(&kept_name("drive_a.csv", 2)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_named_like_a_recording_is_not_moved() {
+        let out = Out::new("remove-link");
+        std::fs::create_dir_all(&out.0).unwrap();
+        let target = out.0.join("elsewhere.txt");
+        std::fs::write(&target, "mine").unwrap();
+        let link = out.0.join("drive_link.csv");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        let refused = remove_recording("en", &out.0, "drive_link.csv");
+        assert_eq!(refused.unwrap_err(), "no such recording");
+        assert!(link.symlink_metadata().is_ok() && target.exists());
+        assert!(!out.0.join("Deleted").join("drive_link.csv").exists());
     }
 
     #[test]

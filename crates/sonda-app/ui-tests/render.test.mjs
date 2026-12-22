@@ -141,3 +141,20 @@ test("the rates kept are the last ten seconds that had rows", () => {
   const full = Array.from({ length: 10 }, (_, i) => i + 1);
   assert.deepEqual([...after(full, 11)], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 });
+
+test("the delete question stands only for the file it was asked about", () => {
+  const view = ui("removalView");
+  const idle = { asking: null, busy: false };
+  const free = { ...view(idle, "drive_a.csv", false) };
+  assert.deepEqual(free, { ask: true, confirm: false, locked: false });
+  assert.deepEqual({ ...view(idle, "", false) }, { ask: false, confirm: false, locked: false });
+  const asked = { asking: "drive_a.csv", busy: false };
+  const open = { ...view(asked, "drive_a.csv", false) };
+  assert.deepEqual(open, { ask: false, confirm: true, locked: false });
+  // another file was chosen since: the question is gone
+  assert.equal(view(asked, "drive_b.csv", false).confirm, false);
+  assert.equal(view({ asking: "", busy: false }, "", false).confirm, false);
+  // nothing is deleted while a recording runs or a removal is under way
+  assert.equal(view(asked, "drive_a.csv", true).locked, true);
+  assert.equal(view({ ...asked, busy: true }, "drive_a.csv", false).locked, true);
+});

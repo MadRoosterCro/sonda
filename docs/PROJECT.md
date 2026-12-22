@@ -145,6 +145,11 @@ App:
 
 - The app saves reports and recordings to `Documents/Sonda`. Recording runs on its
   own thread and reports to the window through `record` events.
+- The analysis view can take a recording off its list. After a question that names
+  the file, the app moves it to `Documents/Sonda/Deleted`; it erases nothing, and a
+  file of a name already kept there goes beside it as `-2`, `-3` and so on. It is
+  refused while a recording or a read runs, and for anything that is not a plain
+  recording file in the output folder.
 
 The pictures in `README.md` are in `docs/screenshots`, one light and one dark per
 view, 2240 pixels wide and shown at 800. They show the simulated car only. Retake them

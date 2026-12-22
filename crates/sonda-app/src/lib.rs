@@ -111,6 +111,21 @@ fn analyse_recording(
     commands::analyse_recording(&request.lang, &out_dir(&app)?, &name, car)
 }
 
+/// Moves a recording to the `Deleted` folder. Refused while a recording runs, so the
+/// file being written is never the one moved.
+#[tauri::command(async)]
+fn remove_recording(
+    app: AppHandle,
+    state: State<Recording>,
+    request: Request,
+    name: String,
+) -> Result<Value, String> {
+    if state.active.load(Ordering::SeqCst) {
+        return Err("a recording is running".into());
+    }
+    commands::remove_recording(&request.lang, &out_dir(&app)?, &name)
+}
+
 /// Starts recording in the background. Progress arrives as `record` events. The answer
 /// says whether the computer is kept awake for as long as the recording runs.
 #[tauri::command]
@@ -231,6 +246,7 @@ pub fn run() {
             read_pids,
             adapters,
             list_recordings,
+            remove_recording,
             analyse_recording,
             start_recording,
             stop_recording,

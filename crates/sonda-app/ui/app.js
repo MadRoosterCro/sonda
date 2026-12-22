@@ -36,6 +36,8 @@ const state = {
   // The last data each view read, so leaving a view does not lose a slow read.
   results: {},
   recordings: [],
+  // The delete step of the file picker: the file asked about, and what was said last.
+  removal: { asking: null, busy: false, note: null },
   recording: "",
   // Network adapters with a link-local address, as the core last saw them.
   adapters: [],
@@ -194,6 +196,7 @@ function setBusy(action, view) {
   byId("progress").hidden = true;
   byId("progress-stop").disabled = false;
   drawActions();
+  drawRemoval();
 }
 
 function drawProgress(label, name, hint) {
@@ -357,6 +360,8 @@ function finishRun(view, action, generation, data, error) {
   if (generation !== state.generation) return;
   // the car's figures were changed while the analysis ran: it is run again by hand
   if (view === "analysis" && !error && !analysisFits(data, state.settings)) return;
+  // charts of a file that is no longer the chosen one are not shown under another
+  if (view === "analysis" && !error && data.name !== state.recording) return;
   const t = strings();
   const isCheck = action.command === "check";
   if (isCheck) {
@@ -558,8 +563,60 @@ function drawRecordings() {
   const select = byId("set-recording");
   select.replaceChildren(...options);
   select.value = state.recording;
+  drawRemoval();
   drawTabs();
   drawActions();
+}
+
+function drawRemoval() {
+  const t = strings().analysis;
+  const removal = state.removal;
+  const view = removalView(removal, state.recording, state.rec.active || state.busy);
+  const ask = byId("remove-ask");
+  ask.hidden = !view.ask;
+  ask.disabled = view.locked;
+  ask.textContent = t.remove;
+  ask.title = state.rec.active ? t.removeBusy : "";
+  byId("remove-confirm").hidden = !view.confirm;
+  byId("remove-text").textContent = view.confirm ? t.removeAsk(state.recording) : "";
+  byId("remove-yes").textContent = t.removeYes;
+  byId("remove-yes").disabled = view.locked;
+  byId("remove-no").textContent = t.removeNo;
+  byId("remove-note").hidden = !removal.note || state.view !== "analysis";
+  byId("remove-note").textContent = removal.note || "";
+}
+
+function askRemoval() {
+  state.removal = { asking: state.recording, busy: false, note: null };
+  drawRemoval();
+  // the safe answer is the one under the user's hand
+  byId("remove-no").focus();
+}
+
+function dropRemoval() {
+  state.removal = { asking: null, busy: false, note: null };
+  drawRemoval();
+  if (!byId("remove-ask").hidden) byId("remove-ask").focus();
+}
+
+// Removes the file the question named, and only if it is still the chosen one.
+async function confirmRemoval() {
+  const name = state.removal.asking;
+  if (!name || name !== state.recording || state.removal.busy) return;
+  if (state.rec.active || state.busy) return;
+  state.removal.busy = true;
+  drawRemoval();
+  let note;
+  try {
+    const reply = await invoke("remove_recording", { request: request(), name });
+    note = strings().analysis.removed(String(reply.movedTo));
+    const shown = state.results.analysis;
+    if (shown && shown.name === name) delete state.results.analysis;
+  } catch (error) {
+    note = String(error);
+  }
+  state.removal = { asking: null, busy: false, note };
+  await loadRecordings();
 }
 
 // Charts of one recording are not left under the name of another.
@@ -871,8 +928,13 @@ function bindSettings() {
   }
   byId("set-recording").addEventListener("change", () => {
     state.recording = byId("set-recording").value;
+    state.removal = { asking: null, busy: false, note: null };
+    drawRemoval();
     drawActions();
   });
+  byId("remove-ask").addEventListener("click", askRemoval);
+  byId("remove-no").addEventListener("click", dropRemoval);
+  byId("remove-yes").addEventListener("click", confirmRemoval);
   bindIp();
   bindAmounts();
   byId("prefs").addEventListener("submit", (event) => event.preventDefault());
