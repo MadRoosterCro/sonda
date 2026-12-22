@@ -170,7 +170,8 @@ function savedRow(common, reply, actions) {
   show.setAttribute("aria-label", common.showInFolder);
   show.append(el("span", "", common.showInFolder));
   const acts = el("span", "sd-saved__actions");
-  acts.append(show);
+  // a file in a folder of the user's own choice was shown when it was saved
+  if (!reply.elsewhere) acts.append(show);
   // only a screen whose result is on the printed page offers to print
   if (actions.print) {
     const print = smallButton("ghost", "", actions.print, "print");
@@ -203,7 +204,8 @@ function saveNotice(common, reply, actions) {
   text.append(el("b", "", failed ? common.notSaved : common.notShown), ` ${reason}`);
   const acts = el("div", "sd-notice__actions");
   const again = smallButton("secondary", common.retry, actions.retry, null, "save-again");
-  if (failed) acts.append(again);
+  const other = smallButton("ghost", common.saveAs, actions.saveAs, null, "save-as");
+  if (failed) acts.append(again, other);
   node.append(shelfIcon("warning"), text, acts);
   return node;
 }

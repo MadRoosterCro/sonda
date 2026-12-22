@@ -156,6 +156,14 @@ App:
   lines. The reading starts when the chart is shown and ends when the view is left or
   another read starts; it does not run during a recording, and starting a recording
   waits for it to end.
+- When a read cannot be saved, "Save as…" beside "Try again" opens the system's
+  folder dialog (the official `tauri-plugin-dialog`, called from Rust), writes the
+  files into the folder the user picks and shows that folder. The files keep the
+  names Sonda gave them. The plugin registers its own commands and replaces the
+  page's `alert` and `confirm` with calls to them; no capability names those
+  commands, so the page cannot use them, and the page's scripts must not call
+  `alert` or `confirm`. A read saved in another folder takes no part in the
+  comparison with earlier reads, which looks only in Sonda's own folder.
 - Printing (the Print button in the saved row, or Cmd/Ctrl+P) lays out what was read
   as the design system's `sd-print` page and opens the system's print dialog through
   the window's own `print`; that dialog also saves a PDF, and there is no PDF library.
@@ -288,6 +296,7 @@ Each one needs explicit approval before it is added.
 | Crate | Used by | Why |
 |---|---|---|
 | serde_json | core, cli | JSON reports |
+| tauri-plugin-dialog | app | the system's folder dialog for "Save as…", from Rust only |
 | chrono | core | local timestamps |
 | socket2 | core | bind sockets to the cable's interface, UDP broadcast |
 | if-addrs | core | list local network interfaces |

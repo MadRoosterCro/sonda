@@ -350,7 +350,8 @@ function showView(view) {
       showView(view);
     },
     redraw: () => showView(view),
-    retry: () => saveAgain(view),
+    retry: () => saveAgain(view, "save_again"),
+    saveAs: () => saveAgain(view, "save_elsewhere"),
     print: PRINTED_VIEWS.includes(view) ? printReport : null,
   };
   showResult([...bar, ...RENDERERS[view](t[view], data, t, actions)]);
@@ -379,22 +380,24 @@ async function showSaved(view, name) {
 }
 
 // Saves again what the last read of this view could not. The car is not read.
-async function saveAgain(view) {
+// `command` is another try in Sonda's folder, or one in a folder the user picks.
+async function saveAgain(view, command) {
   const data = state.results[view];
   // one try at a time: a second one would find nothing left and call that a failure
   if (data.saving) return;
   data.saving = true;
   let answer = null;
   try {
-    answer = await invoke("save_again", { request: request(), kind: view });
+    answer = await invoke(command, { request: request(), kind: view });
   } catch (error) {
     answer = { saveError: String(error) };
   }
   data.saving = false;
-  if (state.results[view] !== data) return;
+  // no answer: the dialog for another folder was closed without a choice
+  if (state.results[view] !== data || answer === null) return;
   // files saved by an earlier try stay named
   const saved = [...(data.saved || []), ...(answer.saved || [])];
-  Object.assign(data, answer, { saved });
+  Object.assign(data, { elsewhere: false }, answer, { saved });
   if (state.view === view) showView(view);
 }
 

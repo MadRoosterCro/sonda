@@ -227,6 +227,47 @@ fn read_pids(
     Ok(keep_unsaved(&unsaved, "pids", reply))
 }
 
+/// Saves what a read could not save into a folder the user picks in the system's
+/// dialog, and then shows that folder. The answer is `null` when the dialog was
+/// closed without a choice; otherwise it is as for another try, marked `elsewhere`.
+#[tauri::command(async)]
+fn save_elsewhere(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    unsaved: State<Unsaved>,
+    request: Request,
+    kind: String,
+) -> Result<Value, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let held = |unsaved: &Unsaved| -> Result<Value, String> {
+        let files = unsaved.files.lock().map_err(|e| e.to_string())?;
+        Ok(files.get(&kind).cloned().unwrap_or(Value::Null))
+    };
+    // what is to be saved is fixed before the dialog opens: it stays open for as
+    // long as the user likes, and a newer read must not be saved in its place
+    let left = held(&unsaved)?;
+    let dialog = app.dialog().file().set_parent(&window);
+    let Some(picked) = dialog.blocking_pick_folder() else {
+        return Ok(Value::Null);
+    };
+    let folder = picked.into_path().map_err(|e| e.to_string())?;
+    let mut reply = {
+        let mut files = unsaved.files.lock().map_err(|e| e.to_string())?;
+        if files.get(&kind) != Some(&left) {
+            return Err(commands::busy_text(&request.lang));
+        }
+        let reply = commands::save_again(&request.lang, Ok(&folder), &left)?;
+        take_unsaved(&mut files, &kind, reply)
+    };
+    let saved = reply["saveError"].is_null();
+    reply["elsewhere"] = Value::Bool(saved);
+    if saved {
+        // the folder is the user's own choice; showing it is a courtesy that may fail
+        let _ = shown(&folder, false);
+    }
+    Ok(reply)
+}
+
 /// Opens the system's print dialog for the window. The page lays itself out for paper,
 /// and the dialog is also what saves a PDF.
 #[tauri::command]
@@ -497,7 +538,9 @@ fn set_settings_label(app: AppHandle, label: String) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
+    // the dialog plugin is called from this side only, to pick a folder to save into;
+    // its commands stay closed to the page because no capability names them
+    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
     #[cfg(target_os = "macos")]
     let builder = builder.menu(app_menu).on_menu_event(|app, event| {
         if event.id() == SETTINGS_MENU {
@@ -526,6 +569,7 @@ pub fn run() {
             read_versions,
             read_pids,
             save_again,
+            save_elsewhere,
             show_saved,
             print_page,
             adapters,
