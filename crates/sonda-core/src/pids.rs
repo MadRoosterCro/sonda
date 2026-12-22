@@ -4,7 +4,8 @@
 //! - Simple PIDs (coolant, rpm, speed, MAF, pedal...) use well-known formulas.
 //! - Composite diesel PIDs (0x69, 0x6D, 0x70, 0x71, 0x73, 0x74, 0x7A...) start with a
 //!   byte of "which fields are supported" bits, followed by the values. Their byte
-//!   layout is marked `verified: false` unless it was checked on a real car. The
+//!   fields count as not confirmed unless checked on a real car, as the actual boost
+//!   pressure (0x70) was. The
 //!   recorder therefore also stores the raw bytes of every PID, so values can be
 //!   recomputed later if a formula turns out to be wrong.
 
@@ -57,6 +58,8 @@ pub struct Field {
     pub width: usize,
     pub column: &'static str,
     pub decode: fn(&[u8], usize) -> f64,
+    /// Whether this field was checked on a real car.
+    pub confirmed: bool,
 }
 
 pub enum Decoder {
@@ -82,6 +85,20 @@ pub struct Pid {
 impl Pid {
     pub fn label(&self) -> &'static str {
         tr(self.en, self.hr)
+    }
+
+    /// Whether everything this reply decodes to was checked on a real car. For a
+    /// composite PID that depends on which fields the car put into the reply.
+    pub fn verified_for(&self, d: &[u8]) -> bool {
+        let Decoder::Flags(fields) = &self.decoder else {
+            return self.verified;
+        };
+        let flags = d.first().copied().unwrap_or(0);
+        let mut given = fields
+            .iter()
+            .filter(|f| flags & (1 << f.bit) != 0)
+            .peekable();
+        given.peek().is_some() && given.all(|f| f.confirmed)
     }
 
     /// Decoded `(column, value)` pairs. Empty if the data is too short.
@@ -152,6 +169,14 @@ const fn flags(
     }
 }
 
+/// Marks a field of a composite PID whose place and scale were checked on a real car.
+const fn confirmed(field: Field) -> Field {
+    Field {
+        confirmed: true,
+        ..field
+    }
+}
+
 const fn f(
     bit: u8,
     offset: usize,
@@ -165,6 +190,7 @@ const fn f(
         width,
         column,
         decode,
+        confirmed: false,
     }
 }
 
@@ -416,7 +442,9 @@ pub static PIDS: &[Pid] = &[
         "regulacija tlaka punjenja (zadani/stvarni)",
         &[
             f(0, 1, 2, "boost_a_cmd_kpa", kpa32),
-            f(1, 3, 2, "boost_a_actual_kpa", kpa32),
+            // On a 2019 G20 320d at idle this read 99.6 to 103.5 kPa while the car's own
+            // barometer (PID 0x33) read 99 kPa. The other fields were not in its reply.
+            confirmed(f(1, 3, 2, "boost_a_actual_kpa", kpa32)),
             f(3, 5, 2, "boost_b_cmd_kpa", kpa32),
             f(4, 7, 2, "boost_b_actual_kpa", kpa32),
             f(2, 9, 1, "boost_status", raw8),
@@ -543,6 +571,24 @@ mod tests {
             by_pid(0x70).unwrap().decode(&d),
             vec![("boost_a_actual_kpa", 256.0)]
         );
+    }
+
+    #[test]
+    fn a_composite_reply_is_confirmed_only_when_every_field_in_it_is() {
+        // an idle reply of that car: only "actual A", 0x0C5C / 32 = 98.875 kPa
+        let d = [0x02, 0, 0, 0x0C, 0x5C, 0, 0, 0, 0, 0];
+        let boost = by_pid(0x70).unwrap();
+        assert_eq!(boost.decode(&d), vec![("boost_a_actual_kpa", 98.875)]);
+        assert!(boost.verified_for(&d));
+        // commanded A was never seen from a car, so a reply with it is not confirmed
+        assert!(!boost.verified_for(&[0x03, 0, 0, 0x0C, 0x5C, 0, 0, 0, 0, 0]));
+        assert!(!boost.verified_for(&[0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+        assert!(!boost.verified_for(&[]));
+        // rail pressure gave a plausible figure there, with nothing to check it against
+        assert!(!by_pid(0x6D)
+            .unwrap()
+            .verified_for(&[0x02, 0, 0, 0x0E, 0x10, 0, 0, 0]));
+        assert!(by_pid(0x0C).unwrap().verified_for(&[0x0E, 0x04]));
     }
 
     #[test]

@@ -240,7 +240,7 @@ fn signal_json(signal: &Signal) -> Value {
         "method": signal.method.name(),
         "values": values,
         "raw": hex(&signal.sample),
-        "verified": signal.pid.verified,
+        "verified": signal.pid.verified_for(&signal.sample),
     })
 }
 

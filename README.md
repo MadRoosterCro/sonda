@@ -103,7 +103,8 @@ reaches the network. See `crates/sonda-core/src/safety.rs`.
 - The programming date comes from the module's software list. Tuning tools usually do
   not update it, so it shows the last programming with BMW's own tools.
 - Composite diesel values marked `(?)` use a byte layout that was not confirmed on a
-  real car. Raw bytes are always recorded next to the decoded values.
+  real car. Actual boost pressure is confirmed; EGR, rail pressure, exhaust temperatures and
+  DPF pressure are not yet. Raw bytes are always recorded next to the decoded values.
 
 ## Privacy
 

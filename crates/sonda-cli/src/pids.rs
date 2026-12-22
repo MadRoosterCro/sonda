@@ -17,7 +17,8 @@ fn print_signal(signal: &Signal) {
         .into_iter()
         .map(|(column, value)| format!("{column}={}", round2(value)))
         .collect();
-    let unverified = if signal.pid.verified { "" } else { " (?)" };
+    let sure = signal.pid.verified_for(&signal.sample);
+    let unverified = if sure { "" } else { " (?)" };
     println!(
         "0x{:02X}  {:<48}{:<7}{}   [{}]{unverified}",
         signal.pid.pid,
