@@ -6,9 +6,8 @@ const ALL_VIEWS = [...VIEWS, "prefs"];
 // Views that read the car, so they have nothing to show without a connection.
 const CAR_VIEWS = ["faults", "versions", "pids", "record"];
 // Segmented controls: element id and the setting each one shows.
-const SEGMENTS = [["set-lang", "lang"], ["set-theme", "theme"]];
+const SEGMENTS = [["set-lang", "lang"], ["set-theme", "theme"], ["set-rate", "hz"]];
 const SETTINGS_KEY = "sonda.settings";
-const RECORD_HZ = 5;
 const RECORD_FIELDS = [
   "message", "link", "path", "columns", "rows", "rate", "rpm", "speedKmh", "coolantC",
 ];
@@ -49,7 +48,7 @@ const tabLinks = {};
 function newRecording() {
   return {
     active: false, stopping: false, offline: false, last: null, message: null, link: null,
-    path: null, at: null, awake: null,
+    path: null, at: null, awake: null, hz: null,
     columns: [], rows: 0, rate: null, rpm: null, speedKmh: null, coolantC: null,
   };
 }
@@ -576,7 +575,7 @@ function drawRecording() {
   drawActions();
   if (emptyKind("record")) return showView("record");
   const t = strings();
-  showResult(renderRecord(t.record, state.rec, t, RECORD_HZ));
+  showResult(renderRecord(t.record, state.rec, t, state.rec.hz || state.settings.hz));
 }
 
 // The age under each live value moves on between the car's answers.
@@ -589,7 +588,9 @@ async function startRecording() {
   state.rec = { ...newRecording(), active: true };
   drawRecording();
   try {
-    const awake = await invoke("start_recording", { request: request(), hz: RECORD_HZ });
+    const hz = state.settings.hz;
+    state.rec.hz = hz;
+    const awake = await invoke("start_recording", { request: request(), hz });
     state.rec.awake = awake === true;
     drawRecording();
   } catch (error) {
@@ -630,6 +631,7 @@ function listenForRecording() {
   invoke("is_recording", {}).then((running) => {
     state.rec.active = Boolean(running) && running.active === true;
     if (state.rec.active) state.rec.awake = running.awake === true;
+    if (state.rec.active && RATES.includes(running.hz)) state.rec.hz = running.hz;
     drawRecording();
   });
 }
@@ -663,7 +665,8 @@ function draw() {
   document.documentElement.lang = state.settings.lang;
   for (const [id, key] of SEGMENTS) {
     for (const button of byId(id).querySelectorAll("button")) {
-      button.setAttribute("aria-pressed", String(button.dataset.value === state.settings[key]));
+      const chosen = button.dataset.value === String(state.settings[key]);
+      button.setAttribute("aria-pressed", String(chosen));
     }
   }
   for (const node of document.querySelectorAll("[data-t]")) {
@@ -746,6 +749,16 @@ function bindSettings() {
     button.addEventListener("click", () => {
       const lang = button.dataset.value;
       if (Object.hasOwn(STRINGS, lang)) changeSetting("lang", lang);
+    });
+  }
+  for (const button of byId("set-rate").querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const hz = Number(button.dataset.value);
+      if (!RATES.includes(hz)) return;
+      // applies to the next recording; nothing that was read depends on it
+      state.settings.hz = hz;
+      saveSettings();
+      draw();
     });
   }
   for (const button of byId("set-theme").querySelectorAll("button")) {

@@ -4,7 +4,7 @@ pub mod commands;
 mod history;
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use commands::Request;
@@ -30,6 +30,8 @@ struct Recording {
     active: Arc<AtomicBool>,
     /// Whether the computer is kept awake for the recording that is running.
     awake: Arc<AtomicBool>,
+    /// Rows per second of the recording that is running, as the bits of an `f64`.
+    hz: Arc<AtomicU64>,
 }
 
 /// Reports and recordings go to `Documents/Sonda`, or the app's own folder.
@@ -119,6 +121,7 @@ fn start_recording(
     let mut awake = Awake::start();
     let kept_awake = awake.is_on();
     state.awake.store(kept_awake, Ordering::SeqCst);
+    state.hz.store(hz.to_bits(), Ordering::SeqCst);
     std::thread::spawn(move || {
         // lives as long as the recording does
         let _awake = awake;
@@ -137,12 +140,13 @@ fn stop_recording(state: State<Recording>) {
     state.stop.store(true, Ordering::SeqCst);
 }
 
-/// Whether a recording runs, and whether the computer is kept awake for it.
+/// Whether a recording runs, whether the computer is kept awake for it, and its rate.
 #[tauri::command]
 fn is_recording(state: State<Recording>) -> Value {
     let active = state.active.load(Ordering::SeqCst);
     let awake = active && state.awake.load(Ordering::SeqCst);
-    serde_json::json!({ "active": active, "awake": awake })
+    let hz = f64::from_bits(state.hz.load(Ordering::SeqCst));
+    serde_json::json!({ "active": active, "awake": awake, "hz": hz })
 }
 
 // The window's own colour before the page draws, so a dark system shows no white

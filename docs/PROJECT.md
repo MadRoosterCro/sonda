@@ -175,7 +175,8 @@ when the owner asked for the Tauri app the same day.
 - DoIP is not confirmed on a real car.
 - The programming date layout was not compared against ISTA.
 - No duplication checker is set up yet. It would be a new dev dependency.
-- The app records at a fixed 5 rows per second; the command line lets it be set.
+- The app offers 1, 5 or 10 rows per second for a recording; the command line takes
+  any rate from 0.1 to 50. How fast a real car answers was not measured.
 - Only macOS is kept awake while recording. On other systems the user is told to turn
   sleep off. A closed lid puts a laptop to sleep on every system.
 - The app was built and started on macOS only. Its window was checked in a browser
