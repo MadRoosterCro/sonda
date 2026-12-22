@@ -7,10 +7,11 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
+use sonda_core::analysis;
 use sonda_core::discovery::ProtocolChoice;
 use sonda_core::drive::{self, Event, Plan};
 use sonda_core::files::{output_path, save};
-use sonda_core::i18n::{detect_lang, set_lang};
+use sonda_core::i18n::{detect_lang, set_lang, tr};
 use sonda_core::pids::{round2, Pid};
 use sonda_core::record::{find_engine, missing, probe, Signal};
 use sonda_core::session::{Options, Session};
@@ -173,6 +174,58 @@ pub fn read_pids(request: &Request) -> Reply {
     Ok(json!({ "engine": format!("{engine:02X}"), "signals": found, "missing": absent }))
 }
 
+const RECORDING_PREFIX: &str = "drive_";
+const RECORDING_SUFFIX: &str = ".csv";
+/// Far above any real drive, and small enough to read into memory.
+const MAX_RECORDING_BYTES: u64 = 64 * 1024 * 1024;
+
+// The name comes from the window, so it must be a plain file name of a recording.
+// Without a path separator it cannot point outside the output folder.
+fn is_recording_name(name: &str) -> bool {
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.';
+    name.starts_with(RECORDING_PREFIX)
+        && name.ends_with(RECORDING_SUFFIX)
+        && name.chars().all(plain)
+}
+
+/// File names of the recordings in `out`, newest first.
+pub fn list_recordings(out: &Path) -> Value {
+    let Ok(entries) = std::fs::read_dir(out) else {
+        return json!([]);
+    };
+    let mut names: Vec<String> = entries
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| is_recording_name(name))
+        .collect();
+    // the time stamp is the last part of the name, so this sorts by time
+    names.sort_by(|a, b| stamp(b).cmp(stamp(a)));
+    json!(names)
+}
+
+fn stamp(name: &str) -> &str {
+    name.trim_start_matches(RECORDING_PREFIX)
+        .trim_start_matches("SIM_")
+}
+
+/// Charts for one recording in `out`: actual against commanded, with deviations.
+pub fn analyse_recording(lang: &str, out: &Path, name: &str) -> Reply {
+    set_lang(detect_lang(Some(lang)));
+    if !is_recording_name(name) {
+        return Err(tr("not a recording", "nije snimka").into());
+    }
+    let path = out.join(name);
+    let size = std::fs::metadata(&path)
+        .map_err(|e| format!("{name}: {e}"))?
+        .len();
+    if size > MAX_RECORDING_BYTES {
+        return Err(tr("the recording is too large", "snimka je prevelika").into());
+    }
+    let csv = std::fs::read_to_string(&path).map_err(|e| format!("{name}: {e}"))?;
+    let mut report = analysis::analyse(&csv).map_err(text)?;
+    report["name"] = json!(name);
+    Ok(report)
+}
+
 fn event_json(event: Event) -> Value {
     match event {
         Event::Recording { columns, path } => {
@@ -286,6 +339,56 @@ mod tests {
             assert!(content.contains("SIMULATEDC*******"), "{path}");
             assert!(!content.contains("SIMULATEDCAR00001"), "{path}");
         }
+    }
+
+    #[test]
+    fn a_recording_can_be_listed_and_analysed() {
+        let out = Out::new("analysis");
+        let stop = AtomicBool::new(false);
+        let started = std::time::Instant::now();
+        let mut emit = |_: Value| {
+            if started.elapsed() > std::time::Duration::from_millis(300) {
+                stop.store(true, Ordering::Relaxed);
+            }
+        };
+        let last = record(&sim(false, "en"), &out.0, 50.0, &stop, &mut emit);
+        assert_eq!(last["kind"], "finished");
+        std::fs::write(out.0.join("notes.csv"), "x").unwrap();
+        std::fs::write(out.0.join("drive_20200101_000000.csv"), "time,t_s\nx,0\n").unwrap();
+
+        let names = list_recordings(&out.0);
+        let names = names.as_array().unwrap();
+        assert_eq!(names.len(), 2);
+        assert_eq!(names[1], "drive_20200101_000000.csv");
+        let report = analyse_recording("en", &out.0, names[0].as_str().unwrap()).unwrap();
+        let ids: Vec<&str> = report["traces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|t| t["id"].as_str())
+            .collect();
+        assert!(ids.contains(&"boost") && ids.contains(&"rpm"), "{ids:?}");
+        assert_eq!(list_recordings(&out.0.join("missing")), json!([]));
+    }
+
+    #[test]
+    fn only_recordings_in_the_output_folder_can_be_analysed() {
+        let out = Out::new("names");
+        std::fs::create_dir_all(out.0.join("inner")).unwrap();
+        std::fs::write(out.0.join("secret.csv"), "time,t_s\nx,0\n").unwrap();
+        for name in [
+            "secret.csv",
+            "../drive_x.csv",
+            "inner/drive_x.csv",
+            "drive_/../secret.csv",
+        ] {
+            let refused = analyse_recording("en", &out.0.join("inner"), name);
+            assert_eq!(refused.unwrap_err(), "not a recording", "{name}");
+        }
+        for name in ["drive_a.csv", "drive_SIM_20261222_150000.csv"] {
+            assert!(is_recording_name(name), "{name}");
+        }
+        assert!(!is_recording_name("drive_a.csv.txt") && !is_recording_name("drive_ a.csv"));
     }
 
     #[test]

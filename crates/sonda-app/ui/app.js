@@ -1,6 +1,9 @@
 // Window logic: settings, navigation, calling the core and showing what it returns.
 
-const VIEWS = ["check", "faults", "versions", "pids", "record"];
+const VIEWS = ["check", "faults", "versions", "pids", "record", "analysis"];
+const THEMES = ["system", "light", "dark"];
+// Segmented controls: element id and the setting each one shows.
+const SEGMENTS = [["set-lang", "lang"], ["set-theme", "theme"]];
 const SETTINGS_KEY = "sonda.settings";
 const RECORD_HZ = 5;
 const RECORD_FIELDS = [
@@ -20,6 +23,8 @@ const state = {
   generation: 0,
   // The last data each view read, so leaving a view does not lose a slow read.
   results: {},
+  recordings: [],
+  recording: "",
 };
 let actionsKey = null;
 
@@ -45,12 +50,13 @@ function validIp(text) {
 
 // Stored settings are untrusted input: only known keys with the right type survive.
 function cleanSettings(raw) {
-  const settings = { sim: false, hideVin: false, lang: "en", ip: "" };
+  const settings = { sim: false, hideVin: false, lang: "en", ip: "", theme: "system" };
   if (!raw || typeof raw !== "object") return settings;
   if (typeof raw.sim === "boolean") settings.sim = raw.sim;
   if (typeof raw.hideVin === "boolean") settings.hideVin = raw.hideVin;
   if (typeof raw.lang === "string" && Object.hasOwn(STRINGS, raw.lang)) settings.lang = raw.lang;
   if (typeof raw.ip === "string" && validIp(raw.ip)) settings.ip = raw.ip;
+  if (THEMES.includes(raw.theme)) settings.theme = raw.theme;
   return settings;
 }
 
@@ -114,7 +120,19 @@ const ACTIONS = {
   ],
 };
 
+// Reads a file, not the car, so it is allowed while a recording runs.
+ACTIONS.analysis = [
+  {
+    label: (t) => t.run,
+    command: "analyse_recording",
+    args: () => ({ name: state.recording }),
+    disabled: () => !state.recording,
+    offline: true,
+  },
+];
+
 const RENDERERS = {
+  analysis: renderAnalysis,
   check: renderCheck,
   faults: renderFaults,
   versions: renderVersions,
@@ -178,7 +196,14 @@ function showStored(view) {
   const data = state.results[view];
   if (data === undefined) return;
   const t = strings();
-  showResult(data === null ? [renderAdvice(t.check)] : RENDERERS[view](t[view], data, t));
+  const steps = {
+    next: { label: t.faults.run, run: () => selectView("faults") },
+    retry: { label: t.check.retry, run: () => run("check", ACTIONS.check[0]) },
+  };
+  const nodes = data === null
+    ? renderCheckFailed(t.check, steps)
+    : RENDERERS[view](t[view], data, t, steps);
+  showResult(nodes);
 }
 
 // Keeps what a read returned, unless the settings changed while it ran.
@@ -191,6 +216,7 @@ function finishRun(view, action, generation, data, error) {
   }
   if (!error) state.results[view] = data;
   else if (isCheck) state.results[view] = null;
+  drawTabs();
   if (state.view !== view) return;
   setStatus(error ? `${t.failed}: ${error}` : t.done, Boolean(error));
   showStored(view);
@@ -199,7 +225,7 @@ function finishRun(view, action, generation, data, error) {
 // One conversation with the car at a time: no read while another read or a
 // recording is running.
 async function run(view, action) {
-  if (state.busy || state.rec.active) return;
+  if (state.busy || (state.rec.active && !action.offline)) return;
   const t = strings();
   const generation = state.generation;
   setBusy(action);
@@ -222,6 +248,9 @@ function buildActions(box, view) {
   const buttons = ACTIONS[view].map((action) => {
     const button = el("button", `sd-btn sd-btn--${action.kind || "primary"}`);
     button.type = "button";
+    const spinner = el("span", "sd-spinner");
+    spinner.hidden = true;
+    button.append(spinner);
     if (action.dot) button.append(el("span", "sd-btn__rec"));
     button.append(el("span"));
     button.addEventListener("click", () => (action.run ? action.run() : run(view, action)));
@@ -248,16 +277,48 @@ function drawActions() {
     const blocked = action.disabled ? action.disabled() : state.rec.active;
     button.disabled = state.busy || blocked;
     button.setAttribute("aria-busy", String(busy));
+    button.children[0].hidden = !busy;
   });
+}
+
+const TAB_ICONS = {
+  check: "M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3",
+  faults: "M12 4 2.5 20h19zM12 10v4M12 17h.01",
+  versions: "M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"
+    + "M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4",
+  pids: "M3 12h4l3-8 4 16 3-8h4",
+  record: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6",
+  analysis: "M3 3v18h18M7 15l4-5 3 3 5-6",
+};
+
+// Active faults from the last read, shown beside the Faults tab.
+function activeFaults() {
+  const report = state.results.faults && state.results.faults.report;
+  if (!report || !Array.isArray(report.modules)) return 0;
+  const active = (module) => module.faults.filter((fault) => fault.kind === "active").length;
+  return report.modules.reduce((sum, module) => sum + active(module), 0);
+}
+
+// Analysis has nothing to show before the first recording, so it is dimmed, not hidden.
+function tabDisabled(view) {
+  return view === "analysis" && !state.recordings.length;
 }
 
 function drawTabs() {
   const t = strings();
+  const count = activeFaults();
   const buttons = VIEWS.map((view) => {
-    const button = el("button", "", t.tabs[view]);
+    const button = el("button", "sd-nav__item");
     button.type = "button";
+    const icon = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
+    icon.append(svg("path", { d: TAB_ICONS[view] }));
+    button.append(icon, t.tabs[view]);
+    if (view === "faults" && count) button.append(el("span", "sd-nav__count", String(count)));
     if (view === state.view) button.setAttribute("aria-current", "page");
-    button.addEventListener("click", () => selectView(view));
+    if (tabDisabled(view)) button.setAttribute("aria-disabled", "true");
+    button.addEventListener("click", () => {
+      if (!tabDisabled(view)) selectView(view);
+    });
     return button;
   });
   byId("tabs").replaceChildren(...buttons);
@@ -267,11 +328,42 @@ function selectView(view) {
   state.view = view;
   state.recordShown = false;
   showResult([]);
-  const waiting = state.rec.active && view !== "record";
+  const waiting = state.rec.active && view !== "record" && view !== "analysis";
   setStatus(waiting ? strings().whileRecording : "", false);
   draw();
   if (view === "record") drawRecording();
   else showStored(view);
+  if (view === "analysis") loadRecordings();
+}
+
+// The file picker of the analysis view. Names come from the core and are set as text.
+function drawRecordings() {
+  const t = strings().analysis;
+  const names = state.recordings;
+  if (!names.includes(state.recording)) state.recording = names[0] || "";
+  byId("pick").hidden = state.view !== "analysis" || !names.length;
+  byId("label-pick").textContent = t.pick;
+  const options = names.map((name) => {
+    const option = el("option", "", name);
+    option.value = name;
+    return option;
+  });
+  const select = byId("set-recording");
+  select.replaceChildren(...options);
+  select.value = state.recording;
+  if (state.view === "analysis" && !names.length && !state.busy) setStatus(t.none, false);
+  drawTabs();
+  drawActions();
+}
+
+async function loadRecordings() {
+  try {
+    const names = await invoke("list_recordings", {});
+    state.recordings = Array.isArray(names) ? names.filter((n) => typeof n === "string") : [];
+  } catch {
+    state.recordings = [];
+  }
+  drawRecordings();
 }
 
 function drawRecording() {
@@ -309,6 +401,7 @@ function onRecordEvent(event) {
     rec.active = false;
     rec.stopping = false;
     rec.last = event.kind;
+    loadRecordings();
   }
   if (event.kind === "connected" || event.kind === "status") rec.offline = false;
   if (event.kind === "no_connection") rec.offline = true;
@@ -329,20 +422,27 @@ function drawIpHint(isError) {
   const t = strings();
   const hint = byId("ip-hint");
   hint.textContent = isError ? t.ipBad : t.ipHint;
-  hint.className = isError ? "error" : "";
+  hint.className = isError ? "sd-field__hint error" : "sd-field__hint";
   byId("set-ip").setAttribute("aria-invalid", String(isError));
 }
 
 function draw() {
   const t = strings();
   document.documentElement.lang = state.settings.lang;
+  for (const [id, key] of SEGMENTS) {
+    for (const button of byId(id).querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.dataset.value === state.settings[key]));
+    }
+  }
   const labels = {
-    tagline: t.tagline, footer: t.footer, "label-settings": t.settings, "label-sim": t.sim,
+    footer: t.footer, "label-settings": t.settings, "label-sim": t.sim,
     "label-hide": t.hide, "label-lang": t.lang, "label-advanced": t.advanced, "label-ip": t.ip,
-    "view-title": t[state.view].title, "view-text": t[state.view].text,
+    "view-title": t[state.view].title, "view-text": t[state.view].text, "label-theme": t.theme,
+    "theme-system": t.themes.system, "theme-light": t.themes.light, "theme-dark": t.themes.dark,
   };
   for (const [id, text] of Object.entries(labels)) byId(id).textContent = text;
   drawConnection();
+  drawRecordings();
   byId("tabs").setAttribute("aria-label", "Sonda");
   drawIpHint(!validIp(String(byId("set-ip").value || "").trim()));
   drawTabs();
@@ -367,7 +467,7 @@ function bindIp() {
     const value = input.value.trim();
     if (!validIp(value)) {
       drawIpHint(true);
-      replay(input, "shake");
+      replay(input, "sd-input shake");
       return;
     }
     input.value = value;
@@ -381,10 +481,25 @@ function bindSettings() {
     input.checked = state.settings[key];
     input.addEventListener("change", () => changeSetting(key, input.checked === true));
   }
-  const lang = byId("set-lang");
-  lang.value = state.settings.lang;
-  lang.addEventListener("change", () => {
-    if (Object.hasOwn(STRINGS, lang.value)) changeSetting("lang", lang.value);
+  for (const button of byId("set-lang").querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const lang = button.dataset.value;
+      if (Object.hasOwn(STRINGS, lang)) changeSetting("lang", lang);
+    });
+  }
+  for (const button of byId("set-theme").querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const theme = button.dataset.value;
+      if (!THEMES.includes(theme)) return;
+      state.settings.theme = theme;
+      saveSettings();
+      if (window.setTheme) window.setTheme(theme);
+      draw();
+    });
+  }
+  byId("set-recording").addEventListener("change", () => {
+    state.recording = byId("set-recording").value;
+    drawActions();
   });
   bindIp();
   byId("settings").addEventListener("submit", (event) => event.preventDefault());
@@ -392,4 +507,5 @@ function bindSettings() {
 
 bindSettings();
 draw();
+loadRecordings();
 listenForRecording();
