@@ -97,8 +97,10 @@ App:
 - Numbers are formatted with `Intl.NumberFormat` for the chosen language.
 - The interface is in English by default with Croatian as an option. The design system
   is written for Croatian only; the owner chose both languages earlier.
-- Icons in `icons/` are generated from `icons/sonda-app-icon.svg` with `sips` and
-  `iconutil`.
+- Icons in `icons/` are generated from `icons/sonda-app-icon.svg` with
+  `cargo tauri icon icons/sonda-app-icon.svg`, run in `crates/sonda-app`. That needs the
+  Tauri CLI (`cargo install tauri-cli --version "^2"`), a tool on the developer's
+  machine and not a dependency of the build.
 - Known gaps against the design system: the connection confirmation has no module
   count (the check does not scan modules), live readouts have no range bar or trend
   line (no ranges are known), the Live values view is a one-off table and not
