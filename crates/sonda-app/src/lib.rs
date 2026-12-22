@@ -1,6 +1,7 @@
 //! Sonda app: a window on top of `sonda-core`. It adds no way to change the car.
 
 pub mod commands;
+mod export;
 mod history;
 pub mod recordings;
 #[cfg(test)]
@@ -113,8 +114,9 @@ fn read_versions(
 }
 
 #[tauri::command(async)]
-fn read_pids(request: Request) -> Result<Value, String> {
-    commands::read_pids(&request)
+fn read_pids(app: AppHandle, request: Request) -> Result<Value, String> {
+    let out = out_dir(&app);
+    commands::read_pids(&request, out.as_deref().map_err(String::as_str))
 }
 
 /// The recordings and the removed ones with their figures, the name of the one

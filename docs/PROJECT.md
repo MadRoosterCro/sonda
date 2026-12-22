@@ -162,6 +162,19 @@ App:
 
 - The app saves reports and recordings to `Documents/Sonda`. Recording runs on its
   own thread and reports to the window through `record` events.
+- Each read of faults, software and live values is also saved there as a table for a
+  spreadsheet: `faults_*.csv` (a row per fault, and one for a module without any),
+  `versions_*.csv` (a row per software unit) and `values_*.csv` (a row per value,
+  then the values the car did not give). `src/export.rs` writes them. Column names
+  are English in every language. The files are UTF-8 with a byte order mark, comma
+  separated, with a decimal point. A cell that a spreadsheet would run as a formula
+  (text starting with `=`, `+`, `-` or `@`, also after blanks, or with a tab or a
+  carriage return) gets a leading `'`. Hex codes are written with `0x` in front, so
+  `08` or `123E45` stays text. A programming date from a software list that was not
+  understood goes into the note, not the date column. When the engine module did not
+  answer, the last row says the read is incomplete. The chassis number follows the
+  "Hide the VIN" setting, as in the other files. Live values were not saved at all
+  before; they are shown also when the table cannot be saved.
 - The Analysis view lists the recordings in a pane beside the open one, as the design
   system's `ScreenAnaliza` sets out: grouped by day, newest first, with search and
   sort from 8 recordings on. A click or Enter opens a recording and analyses it; there

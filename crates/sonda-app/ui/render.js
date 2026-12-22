@@ -418,7 +418,7 @@ function signalRow(t, signal) {
   return [code("0x" + signal.pid), name, example, code(signal.raw, true)];
 }
 
-function renderPids(t, data) {
+function renderPids(t, data, common) {
   if (!data.engine) return [panel(el("h3", "", t.noEngine))];
   const rows = data.signals.map((s) => signalRow(t, s));
   const absent = data.missing.map((p) => `0x${p.pid} ${p.label}`);
@@ -426,7 +426,8 @@ function renderPids(t, data) {
     panel(el("h3", "", t.engine(data.engine))),
     table(["PID", t.value, t.sample, t.raw], rows),
     panel(el("h3", "", t.missing(absent.length)), bullets(absent)),
-  ];
+    savedNote(common, data),
+  ].filter(Boolean);
 }
 
 function recordMessage(t, rec) {

@@ -22,6 +22,7 @@ use sonda_core::versions::{verdict_of, Verdict};
 use sonda_core::wheel::{self, Car};
 use sonda_core::{cars, faults, versions};
 
+use crate::export;
 use crate::history;
 use crate::recordings;
 
@@ -181,6 +182,10 @@ pub fn read_faults(request: &Request, out: &Path, emit: &mut dyn FnMut(Value) ->
             output_path(out, "faults", options.sim, "txt"),
             faults::report(&report),
         ),
+        (
+            output_path(out, "faults", options.sim, "csv"),
+            export::faults(&report),
+        ),
     ];
     let (saved, save_error) = save_all(&files);
     let saved = json!(saved);
@@ -220,10 +225,16 @@ pub fn read_versions(
     })
     .map_err(text)?;
     let before = history::earlier_versions(out, &report);
-    let files = [(
-        output_path(out, "versions", options.sim, "json"),
-        pretty(&report),
-    )];
+    let files = [
+        (
+            output_path(out, "versions", options.sim, "json"),
+            pretty(&report),
+        ),
+        (
+            output_path(out, "versions", options.sim, "csv"),
+            export::versions(&report),
+        ),
+    ];
     let (saved, save_error) = save_all(&files);
     // the file keeps the plain report; only the window is told what changed
     history::mark_changed(&mut report, &before);
@@ -257,15 +268,27 @@ fn pid_json(pid: &&Pid) -> Value {
     json!({ "pid": format!("{:02X}", pid.pid), "label": pid.label() })
 }
 
-pub fn read_pids(request: &Request) -> Reply {
-    let (_, mut session) = connect(request)?;
+/// `out` is where the table of the values is saved, or why there is no such folder.
+/// The values are shown either way.
+pub fn read_pids(request: &Request, out: Result<&Path, &str>) -> Reply {
+    let (options, mut session) = connect(request)?;
     let Some(engine) = find_engine(&mut session.car).map_err(text)? else {
         return Ok(json!({ "engine": null, "signals": [], "missing": [] }));
     };
     let signals = probe(&mut session.car, engine).map_err(text)?;
     let absent: Vec<Value> = missing(&signals).iter().map(pid_json).collect();
     let found: Vec<Value> = signals.iter().map(signal_json).collect();
-    Ok(json!({ "engine": format!("{engine:02X}"), "signals": found, "missing": absent }))
+    let mut reply =
+        json!({ "engine": format!("{engine:02X}"), "signals": found, "missing": absent });
+    let table = export::values(&sonda_core::clock::iso_seconds(), &reply);
+    let files = out.map(|out| [(output_path(out, "values", options.sim, "csv"), table)]);
+    let (saved, save_error) = match &files {
+        Ok(files) => save_all(files),
+        Err(why) => (Vec::new(), Some(why.to_string())),
+    };
+    reply["saved"] = json!(saved);
+    reply["saveError"] = json!(save_error);
+    Ok(reply)
 }
 
 /// The time stamp in a saved file's name, whether the data was simulated or not.
@@ -535,6 +558,10 @@ mod tests {
         let saved = std::fs::read_to_string(reply["saved"][0].as_str().unwrap()).unwrap();
         let on_disk: Value = serde_json::from_str(&saved).unwrap();
         assert_eq!(on_disk, reply["report"]);
+        // the same read as a table: a heading and a row for each software unit
+        let table = std::fs::read_to_string(reply["saved"][1].as_str().unwrap()).unwrap();
+        assert!(table.contains("time,vin,module_address,"), "{table}");
+        assert!(table.contains(",2022-11-05,"), "{table}");
         let mut steps = Vec::new();
         let mut note = |step| {
             steps.push(step);
@@ -577,6 +604,13 @@ mod tests {
         assert_eq!(reads[5]["done"], 3);
         assert_eq!(reads[4]["total"], 6);
         assert_eq!(reply["report"]["total_faults"], 3);
+        let kinds: Vec<&str> = reply["saved"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|path| path.as_str()?.rsplit('.').next())
+            .collect();
+        assert_eq!(kinds, ["json", "txt", "csv"]);
         for path in reply["saved"].as_array().unwrap() {
             let content = std::fs::read_to_string(path.as_str().unwrap()).unwrap();
             assert!(content.contains("SIMULATEDC*******"), "{path}");
@@ -693,8 +727,23 @@ mod tests {
 
     #[test]
     fn pids_come_back_as_found_and_missing_lists() {
-        let pids = read_pids(&sim(false, "en")).unwrap();
+        let out = Out::new("pids");
+        let pids = read_pids(&sim(false, "en"), Ok(&out.0)).unwrap();
         assert_eq!(pids["engine"], "12");
+        // the table is saved beside the reports, one row per value under a heading
+        let saved = pids["saved"][0].as_str().unwrap();
+        assert!(
+            saved.ends_with(".csv") && saved.contains("values_SIM_"),
+            "{saved}"
+        );
+        let table = std::fs::read_to_string(saved).unwrap();
+        assert!(table.contains("time,pid,label,") && table.contains(",rpm,"));
+        assert_eq!(pids["saveError"], Value::Null);
+        // without a folder the values are still read, and the reason is told
+        let shown = read_pids(&sim(false, "en"), Err("no folder")).unwrap();
+        assert_eq!(shown["signals"], pids["signals"]);
+        assert_eq!(shown["saveError"], "no folder");
+        assert_eq!(shown["saved"], json!([]));
         let signals = pids["signals"].as_array().unwrap();
         assert!(signals
             .iter()

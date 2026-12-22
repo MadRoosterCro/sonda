@@ -70,7 +70,8 @@ place to look, not a diagnosis.*
 
 *Recording: live values while the drive is written to a CSV file.*
 
-Reports and recordings are saved to `Documents/Sonda`.
+Reports and recordings are saved to `Documents/Sonda`. Faults, software and live values are
+also saved as CSV tables for a spreadsheet.
 
 ## The command line
 
