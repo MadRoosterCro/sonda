@@ -309,8 +309,40 @@ function showView(view) {
   if (data === undefined) return showResult([]);
   const actions = {
     again: { label: t.faults.again, run: () => run("faults", ACTIONS.faults[0]) },
+    show: (name) => showSaved(view, name),
+    retry: () => saveAgain(view),
   };
   showResult(RENDERERS[view](t[view], data, t, actions));
+}
+
+// Opens the folder with a saved file marked. A failure is said above the result.
+async function showSaved(view, name) {
+  const data = state.results[view];
+  let problem = null;
+  try {
+    await invoke("show_saved", { request: request(), name });
+  } catch (error) {
+    problem = String(error);
+  }
+  if (state.results[view] !== data || data.showError === problem) return;
+  data.showError = problem;
+  if (state.view === view) showView(view);
+}
+
+// Saves again what the last read of this view could not. The car is not read.
+async function saveAgain(view) {
+  const data = state.results[view];
+  let answer = null;
+  try {
+    answer = await invoke("save_again", { request: request(), kind: view });
+  } catch (error) {
+    answer = { saveError: String(error) };
+  }
+  if (state.results[view] !== data) return;
+  // files saved by an earlier try stay named
+  const saved = [...(data.saved || []), ...(answer.saved || [])];
+  Object.assign(data, answer, { saved });
+  if (state.view === view) showView(view);
 }
 
 // Asks the core which adapters could carry the cable, and redraws the steps in place.

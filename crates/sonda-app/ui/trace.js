@@ -4,6 +4,8 @@
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CHART_HEIGHT = 200;
+// A deviation comes from the core in percent; Intl takes a share of one.
+const PERCENT = 100;
 // On the chart that fills the free part of the window.
 const LARGE_CLASS = "is-large";
 const SYNC_KEY = "sonda-traces";
@@ -30,8 +32,8 @@ function chartColors() {
   };
 }
 
-function percentText(percent) {
-  return `${percent < 0 ? "\u2212" : "+"}${Math.abs(percent)} %`;
+function percentText(percent, locale) {
+  return formatPercent(percent / PERCENT, locale, true);
 }
 
 // Two extra series that exist only inside a deviation: the higher and the lower of
@@ -102,7 +104,7 @@ function gapSamples(trace, gap) {
 
 // Marks each deviation and writes how far off it is. The fill between the lines needs
 // two samples; with fewer, a strip over the stretch keeps the deviation visible.
-function drawGaps(plot, trace, colors) {
+function drawGaps(plot, trace, colors, locale) {
   const ratio = window.devicePixelRatio || 1;
   const ctx = plot.ctx;
   ctx.save();
@@ -124,7 +126,7 @@ function drawGaps(plot, trace, colors) {
       y = plot.valToPos((trace.actual[index] + trace.setpoint[index]) / 2, "y", true);
     }
     ctx.fillStyle = colors.danger;
-    ctx.fillText(percentText(gap.percent), plot.valToPos(middle, "x", true), y);
+    ctx.fillText(percentText(gap.percent, locale), plot.valToPos(middle, "x", true), y);
   }
   ctx.restore();
 }
@@ -162,7 +164,7 @@ function chartOptions(t, trace, view, onIndex) {
   const hooks = {
     setCursor: [(plot) => onIndex(Number.isInteger(plot.cursor.idx) ? plot.cursor.idx : null)],
     draw: [(plot) => {
-      if (trace.setpoint) drawGaps(plot, trace, colors);
+      if (trace.setpoint) drawGaps(plot, trace, colors, locale);
       drawLabels(plot, t, trace, colors);
     }],
   };
@@ -235,7 +237,8 @@ function sweepCharts() {
 function gapList(t, trace, locale) {
   const seconds = (v) => formatNumber(Math.round(v * 10) / 10, locale);
   return trace.gaps.map((gap) => {
-    return el("p", "note", t.gap(percentText(gap.percent), seconds(gap.from), seconds(gap.to)));
+    const off = percentText(gap.percent, locale);
+    return el("p", "note", t.gap(off, seconds(gap.from), seconds(gap.to)));
   });
 }
 
@@ -337,11 +340,6 @@ function renderAnalysis(t, data, common) {
   return [summary, power, ...traces.map((trace) => traceFigure(t, trace, common.locale, span))];
 }
 
-// The share of the expected power as plain text, without a sign.
-function shareText(share) {
-  return `${Math.round(share * 100)} %`;
-}
-
 // What the estimate says, or why there is none: a title, the share of the expected
 // power when the engine's figure is known, and a note.
 function powerLines(t, data, locale) {
@@ -352,7 +350,8 @@ function powerLines(t, data, locale) {
     const known = Object.hasOwn(t.powerMissing, power.missing);
     return { note: known ? t.powerMissing[power.missing] : t.powerNone };
   }
-  const against = [shareText(power.share || 0), whole(power.expected_kw), whole(power.rated_kw)];
+  const share = formatPercent(power.share || 0, locale, false);
+  const against = [share, whole(power.expected_kw), whole(power.rated_kw)];
   return {
     title: t.power(whole(power.best_kw)),
     share: power.share === null ? null : t.powerShare(...against),

@@ -43,6 +43,12 @@ function formatNumber(value, locale) {
   return FORMATS.get(locale).format(value);
 }
 
+// A share as a percentage in the language's own way, with its sign when asked.
+function formatPercent(share, locale, signed) {
+  const options = { style: "percent", signDisplay: signed ? "exceptZero" : "auto" };
+  return new Intl.NumberFormat(locale, options).format(share);
+}
+
 // Hours and minutes of a time the core gave, or "" when it cannot be read.
 function clockTime(iso, locale) {
   const time = new Date(iso);
@@ -118,14 +124,55 @@ function incompleteNote(common, reply) {
   return panel(head, el("p", "note", common.engineSilentText));
 }
 
-function savedNote(common, reply) {
-  const paths = reply.saved || [];
-  if (!paths.length && !reply.saveError) return null;
-  const node = el("div", "saved");
-  if (paths.length) node.append(el("p", "note", common.saved), ...paths.map((p) => code(p, true)));
-  if (reply.saveError) {
-    node.append(el("p", "note error", `${common.notSaved}: ${reply.saveError}`));
-  }
+// The name of a file from its whole path, whichever way the system writes paths.
+function fileName(path) {
+  return String(path).split(/[\\/]/).pop();
+}
+
+// What the saved row says: the table is the file a person opens, so it is the one
+// named; without it, the last file saved. Nothing when nothing was saved.
+function savedFile(reply) {
+  const names = (reply.saved || []).map(fileName);
+  return names.find((name) => name.endsWith(".csv")) || names[names.length - 1] || null;
+}
+
+// A quiet row under the result: saved, when, as which file, and what to do with it.
+// `actions.show` opens the folder with the file marked.
+function savedRow(common, reply, actions) {
+  const name = reply.saveError ? null : savedFile(reply);
+  if (!name) return null;
+  const row = el("div", "sd-saved");
+  row.setAttribute("role", "status");
+  const when = el("span");
+  const time = clockTime(reply.savedAt, common.locale);
+  when.append(el("b", "", common.saved), ` ${common.savedAt(time)}`);
+  const file = el("span", "sd-saved__file", name);
+  file.title = name;
+  const show = smallButton("ghost", "", () => actions.show(name), "folder");
+  show.setAttribute("aria-label", common.showInFolder);
+  show.append(el("span", "", common.showInFolder));
+  const acts = el("span", "sd-saved__actions");
+  acts.append(show);
+  row.append(shelfIcon("done"), when, file, acts);
+  const pane = el("section", "sd-pane");
+  pane.append(row);
+  return pane;
+}
+
+// Said above the result when it could not be saved, or the folder did not open. The
+// result stays on the screen. `actions.retry` saves again without reading the car.
+function saveNotice(common, reply, actions) {
+  if (!reply.saveError && !reply.showError) return null;
+  const failed = Boolean(reply.saveError);
+  const node = el("div", "sd-notice sd-notice--danger");
+  node.setAttribute("role", "alert");
+  const text = el("div");
+  const reason = failed ? `${reply.saveError}. ${common.stillShown}` : reply.showError;
+  text.append(el("b", "", failed ? common.notSaved : common.notShown), ` ${reason}`);
+  const acts = el("div", "sd-notice__actions");
+  const again = smallButton("secondary", common.retry, actions.retry, null, "save-again");
+  if (failed) acts.append(again);
+  node.append(shelfIcon("warning"), text, acts);
   return node;
 }
 
@@ -352,8 +399,9 @@ function renderFaults(t, reply, common, actions) {
     const time = clockTime(data.time, common.locale);
     const clean = t.clean(data.modules.length);
     const text = time ? `${clean} ${t.readAt(time)}` : clean;
-    const saved = savedNote(common, reply);
-    return [empty(t.cleanTitle, text, actions.again, true), saved].filter(Boolean);
+    const none = empty(t.cleanTitle, text, actions.again, true);
+    const parts = [saveNotice(common, reply, actions), none, savedRow(common, reply, actions)];
+    return parts.filter(Boolean);
   }
   const summary = panel(
     el("h3", "", t.summary(data.modules.length, data.total_faults)),
@@ -363,10 +411,11 @@ function renderFaults(t, reply, common, actions) {
   );
   const rows = faultRows(t, data.modules, common.locale);
   return [
+    saveNotice(common, reply, actions),
     incompleteNote(common, reply),
     summary,
     table([t.code, t.module, t.details, t.status], rows),
-    savedNote(common, reply),
+    savedRow(common, reply, actions),
   ].filter(Boolean);
 }
 
@@ -399,15 +448,16 @@ function versionModule(t, module) {
   return panel(...parts);
 }
 
-function renderVersions(t, data, common) {
+function renderVersions(t, data, common, actions) {
   const verdict = data.verdict;
   const flagged = verdict.kind === "gearbox_before_engine" || verdict.kind === "unknown";
   const head = panelHead(t.verdict[verdict.kind](verdict), flagged && status("caution", t.check));
   return [
+    saveNotice(common, data, actions),
     incompleteNote(common, data),
     panel(head, el("p", "note", t.cvnNote)),
     ...data.report.modules.map((m) => versionModule(t, m)),
-    savedNote(common, data),
+    savedRow(common, data, actions),
   ].filter(Boolean);
 }
 
@@ -418,15 +468,16 @@ function signalRow(t, signal) {
   return [code("0x" + signal.pid), name, example, code(signal.raw, true)];
 }
 
-function renderPids(t, data, common) {
+function renderPids(t, data, common, actions) {
   if (!data.engine) return [panel(el("h3", "", t.noEngine))];
   const rows = data.signals.map((s) => signalRow(t, s));
   const absent = data.missing.map((p) => `0x${p.pid} ${p.label}`);
   return [
+    saveNotice(common, data, actions),
     panel(el("h3", "", t.engine(data.engine))),
     table(["PID", t.value, t.sample, t.raw], rows),
     panel(el("h3", "", t.missing(absent.length)), bullets(absent)),
-    savedNote(common, data),
+    savedRow(common, data, actions),
   ].filter(Boolean);
 }
 

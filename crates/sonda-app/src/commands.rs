@@ -1,7 +1,7 @@
 //! What the window can ask for. Each function connects, reads, and returns JSON.
 
 use std::net::Ipv4Addr;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
@@ -118,17 +118,67 @@ fn pretty(value: &Value) -> String {
     serde_json::to_string_pretty(value).unwrap_or_default()
 }
 
+// The name a file of this kind gets now, without a folder.
+fn file_named(kind: &str, sim: bool, extension: &str) -> String {
+    recordings::file_name(&output_path(Path::new(""), kind, sim, extension))
+}
+
+fn file_json((name, content): &(String, String)) -> Value {
+    json!({ "name": name, "content": content })
+}
+
 // What was read from the car is shown even when it cannot be saved, so a failed
-// write is reported next to the data instead of replacing it.
-fn save_all(files: &[(PathBuf, String)]) -> (Vec<&PathBuf>, Option<String>) {
+// write is reported next to the data instead of replacing it. The answer names the
+// saved files, when that was, why it stopped, and keeps the files that are not saved
+// so they can be tried again without the car. `out` is the folder, or why there is none.
+fn save_all(out: Result<&Path, &str>, files: &[(String, String)]) -> Value {
     let mut saved = Vec::new();
-    for (path, content) in files {
-        match save(path, content) {
+    let mut failure = out.err().map(str::to_string);
+    for (name, content) in files {
+        let Ok(out) = out else { break };
+        let path = out.join(name);
+        match save(&path, content) {
             Ok(()) => saved.push(path),
-            Err(error) => return (saved, Some(error.to_string())),
+            Err(error) => {
+                failure = Some(error.to_string());
+                break;
+            }
         }
     }
-    (saved, None)
+    let left: Vec<Value> = files[saved.len()..].iter().map(file_json).collect();
+    json!({
+        "saved": saved, "savedAt": sonda_core::clock::iso_seconds(),
+        "saveError": failure, "unsaved": left,
+    })
+}
+
+// Puts what `save_all` answered into the reply the window gets.
+fn with_saved(mut reply: Value, saved: Value) -> Value {
+    if let (Some(reply), Value::Object(saved)) = (reply.as_object_mut(), saved) {
+        reply.extend(saved);
+    }
+    reply
+}
+
+/// Tries once more to save what an earlier read could not. `left` is the `unsaved`
+/// part of that read's answer; a name that is not a plain file name is refused.
+pub fn save_again(lang: &str, out: Result<&Path, &str>, left: &Value) -> Reply {
+    set_lang(detect_lang(Some(lang)));
+    let text = |file: &Value, key: &str| file[key].as_str().map(str::to_string);
+    let files = left.as_array().map(Vec::as_slice).unwrap_or_default();
+    let files: Option<Vec<(String, String)>> = files
+        .iter()
+        .map(|file| text(file, "name").zip(text(file, "content")))
+        .collect();
+    let files = files.filter(|files| files.iter().all(|(name, _)| recordings::is_file_name(name)));
+    let Some(files) = files.filter(|files| !files.is_empty()) else {
+        return Err(tr(
+            "there is nothing left to save",
+            "nema više ničega za spremiti",
+        )
+        .into());
+    };
+    Ok(save_all(out, &files))
 }
 
 // `module` is the one being read or just read, `done` how many are finished.
@@ -174,29 +224,24 @@ pub fn read_faults(request: &Request, out: &Path, emit: &mut dyn FnMut(Value) ->
         faults::collect(&mut session, &options, |step| emit(progress_json(&step))).map_err(text)?;
     let before = history::last_read(out, &report);
     let files = [
+        (file_named("faults", options.sim, "json"), pretty(&report)),
         (
-            output_path(out, "faults", options.sim, "json"),
-            pretty(&report),
-        ),
-        (
-            output_path(out, "faults", options.sim, "txt"),
+            file_named("faults", options.sim, "txt"),
             faults::report(&report),
         ),
         (
-            output_path(out, "faults", options.sim, "csv"),
+            file_named("faults", options.sim, "csv"),
             export::faults(&report),
         ),
     ];
-    let (saved, save_error) = save_all(&files);
-    let saved = json!(saved);
+    let saved = save_all(Ok(out), &files);
     // the files keep the plain report; only the window is told what is new
     if let Some(seen) = before {
         history::mark_new(&mut report, &seen);
     }
     let silent = report["engine_silent"] == true;
-    Ok(json!({
-        "report": report, "saved": saved, "saveError": save_error, "engineSilent": silent,
-    }))
+    let reply = json!({ "report": report, "engineSilent": silent });
+    Ok(with_saved(reply, saved))
 }
 
 fn verdict_json(verdict: &Verdict) -> Value {
@@ -226,25 +271,20 @@ pub fn read_versions(
     .map_err(text)?;
     let before = history::earlier_versions(out, &report);
     let files = [
+        (file_named("versions", options.sim, "json"), pretty(&report)),
         (
-            output_path(out, "versions", options.sim, "json"),
-            pretty(&report),
-        ),
-        (
-            output_path(out, "versions", options.sim, "csv"),
+            file_named("versions", options.sim, "csv"),
             export::versions(&report),
         ),
     ];
-    let (saved, save_error) = save_all(&files);
+    let saved = save_all(Ok(out), &files);
     // the file keeps the plain report; only the window is told what changed
     history::mark_changed(&mut report, &before);
     let modules = report["modules"].as_array().cloned().unwrap_or_default();
     let verdict = verdict_json(&verdict_of(&modules));
     let silent = report["engine_silent"] == true;
-    Ok(json!({
-        "report": report, "verdict": verdict, "saved": saved, "saveError": save_error,
-        "engineSilent": silent,
-    }))
+    let reply = json!({ "report": report, "verdict": verdict, "engineSilent": silent });
+    Ok(with_saved(reply, saved))
 }
 
 fn signal_json(signal: &Signal) -> Value {
@@ -278,17 +318,10 @@ pub fn read_pids(request: &Request, out: Result<&Path, &str>) -> Reply {
     let signals = probe(&mut session.car, engine).map_err(text)?;
     let absent: Vec<Value> = missing(&signals).iter().map(pid_json).collect();
     let found: Vec<Value> = signals.iter().map(signal_json).collect();
-    let mut reply =
-        json!({ "engine": format!("{engine:02X}"), "signals": found, "missing": absent });
+    let reply = json!({ "engine": format!("{engine:02X}"), "signals": found, "missing": absent });
     let table = export::values(&sonda_core::clock::iso_seconds(), &reply);
-    let files = out.map(|out| [(output_path(out, "values", options.sim, "csv"), table)]);
-    let (saved, save_error) = match &files {
-        Ok(files) => save_all(files),
-        Err(why) => (Vec::new(), Some(why.to_string())),
-    };
-    reply["saved"] = json!(saved);
-    reply["saveError"] = json!(save_error);
-    Ok(reply)
+    let files = [(file_named("values", options.sim, "csv"), table)];
+    Ok(with_saved(reply, save_all(out, &files)))
 }
 
 /// The time stamp in a saved file's name, whether the data was simulated or not.
@@ -381,6 +414,7 @@ pub fn record(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
     use std::sync::atomic::Ordering;
 
     use crate::testing::Out;
@@ -753,6 +787,36 @@ mod tests {
             .unwrap()
             .iter()
             .any(|p| p["pid"] == "62"));
+    }
+
+    #[test]
+    fn what_could_not_be_saved_is_kept_and_saved_on_another_try() {
+        let out = Out::new("again");
+        let shown = read_pids(&sim(false, "en"), Err("no folder")).unwrap();
+        // what was not saved is kept, and saved once there is a folder
+        let left = &shown["unsaved"];
+        let table = left[0]["content"].as_str().unwrap();
+        assert!(table.contains("time,pid,label,"));
+        let again = save_again("en", Ok(&out.0), left).unwrap();
+        assert_eq!(again["saveError"], Value::Null);
+        assert_eq!(again["unsaved"], json!([]));
+        let kept = std::fs::read_to_string(again["saved"][0].as_str().unwrap()).unwrap();
+        assert_eq!(kept, table);
+        // a name that could leave the folder is refused, and so is nothing at all
+        let outside = json!([{ "name": "../sonda-test-outside.csv", "content": "x" }]);
+        assert!(save_again("en", Ok(&out.0), &outside).is_err());
+        assert!(save_again("en", Ok(&out.0), &json!([])).is_err());
+        assert!(!out
+            .0
+            .parent()
+            .unwrap()
+            .join("sonda-test-outside.csv")
+            .exists());
+        // the saved file can be found by its name, and nothing outside the folder can
+        let name = recordings::file_name(Path::new(again["saved"][0].as_str().unwrap()));
+        assert!(recordings::saved_file("en", &out.0, &name).is_ok());
+        assert!(recordings::saved_file("en", &out.0, "../sonda-test-outside.csv").is_err());
+        assert!(recordings::saved_file("en", &out.0, "missing.csv").is_err());
     }
 
     // How many rows of a short simulated recording hold engine load, and how many rows.

@@ -7,6 +7,7 @@ pub mod recordings;
 #[cfg(test)]
 mod testing;
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -25,6 +26,8 @@ const SETTINGS_EVENT: &str = "open-settings";
 const SETTINGS_MENU: &str = "settings";
 const MAX_LABEL_CHARS: usize = 40;
 /// The file in the app's own cache folder that holds the figures of recordings.
+/// Where a reply carries the files it could not save.
+const UNSAVED_KEY: &str = "unsaved";
 const FIGURES_FILE: &str = "recordings.json";
 /// Far more recordings than one request of the window can name in earnest.
 const MAX_NAMES: usize = 2000;
@@ -59,6 +62,28 @@ struct Library {
     figures: Mutex<recordings::Cache>,
 }
 
+/// What the last read of each kind could not save, kept for another try. The window
+/// never holds these files: it only asks for them to be saved again.
+#[derive(Default)]
+struct Unsaved {
+    files: Mutex<HashMap<String, Value>>,
+}
+
+// Takes the unsaved files out of a reply and keeps them under the kind of the read.
+fn keep_unsaved(unsaved: &Unsaved, kind: &str, mut reply: Value) -> Value {
+    let left = reply
+        .as_object_mut()
+        .and_then(|reply| reply.remove(UNSAVED_KEY));
+    let some = left.filter(|left| left.as_array().is_some_and(|files| !files.is_empty()));
+    if let Ok(mut files) = unsaved.files.lock() {
+        match some {
+            Some(left) => files.insert(kind.to_string(), left),
+            None => files.remove(kind),
+        };
+    }
+    reply
+}
+
 /// Reports and recordings go to `Documents/Sonda`, or the app's own folder.
 fn out_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let path = app.path();
@@ -91,9 +116,15 @@ fn adapters(request: Request) -> Value {
 }
 
 #[tauri::command(async)]
-fn read_faults(app: AppHandle, state: State<Reading>, request: Request) -> Result<Value, String> {
+fn read_faults(
+    app: AppHandle,
+    state: State<Reading>,
+    unsaved: State<Unsaved>,
+    request: Request,
+) -> Result<Value, String> {
     let mut emit = progress_to(&app, &state.stop);
-    commands::read_faults(&request, &out_dir(&app)?, &mut emit)
+    let reply = commands::read_faults(&request, &out_dir(&app)?, &mut emit)?;
+    Ok(keep_unsaved(&unsaved, "faults", reply))
 }
 
 /// Ends the running module read after the step it is on. It sends nothing to the car.
@@ -106,17 +137,47 @@ fn stop_read(state: State<Reading>) {
 fn read_versions(
     app: AppHandle,
     state: State<Reading>,
+    unsaved: State<Unsaved>,
     request: Request,
     all: bool,
 ) -> Result<Value, String> {
     let mut emit = progress_to(&app, &state.stop);
-    commands::read_versions(&request, all, &out_dir(&app)?, &mut emit)
+    let reply = commands::read_versions(&request, all, &out_dir(&app)?, &mut emit)?;
+    Ok(keep_unsaved(&unsaved, "versions", reply))
 }
 
 #[tauri::command(async)]
-fn read_pids(app: AppHandle, request: Request) -> Result<Value, String> {
+fn read_pids(app: AppHandle, unsaved: State<Unsaved>, request: Request) -> Result<Value, String> {
     let out = out_dir(&app);
-    commands::read_pids(&request, out.as_deref().map_err(String::as_str))
+    let reply = commands::read_pids(&request, out.as_deref().map_err(String::as_str))?;
+    Ok(keep_unsaved(&unsaved, "pids", reply))
+}
+
+/// Shows a file Sonda saved, by its name, in the system's file manager. The program
+/// is fixed and the file is one in Sonda's own folder.
+#[tauri::command(async)]
+fn show_saved(app: AppHandle, request: Request, name: String) -> Result<(), String> {
+    let path = recordings::saved_file(&request.lang, &out_dir(&app)?, &name)?;
+    shown(&path, true)
+}
+
+/// Tries again to save what the last read of `kind` could not. Nothing is read from
+/// the car. Answers which files are saved now and, if it failed again, why.
+#[tauri::command(async)]
+fn save_again(
+    app: AppHandle,
+    unsaved: State<Unsaved>,
+    request: Request,
+    kind: String,
+) -> Result<Value, String> {
+    let left = {
+        let files = unsaved.files.lock().map_err(|e| e.to_string())?;
+        files.get(&kind).cloned().unwrap_or(Value::Null)
+    };
+    let out = out_dir(&app);
+    let out = out.as_deref().map_err(String::as_str);
+    let reply = commands::save_again(&request.lang, out, &left)?;
+    Ok(keep_unsaved(&unsaved, &kind, reply))
 }
 
 /// The recordings and the removed ones with their figures, the name of the one
@@ -186,6 +247,14 @@ fn purge_recording(app: AppHandle, request: Request, kept: String) -> Result<Val
     recordings::purge(&request.lang, &out_dir(&app)?, &kept)
 }
 
+// Opens the file manager at the path, with the file marked when `select` is set.
+fn shown(path: &std::path::Path, select: bool) -> Result<(), String> {
+    let (program, args) = recordings::shown_with(path, select);
+    let shown = std::process::Command::new(program).args(args).status();
+    // a file manager's exit code says nothing reliable; only a failed start counts
+    shown.map(|_| ()).map_err(|e| format!("{program}: {e}"))
+}
+
 /// Shows a recording, the recordings folder or the `Deleted` folder in the system's
 /// file manager. The program is fixed and the path is one Sonda itself made.
 #[tauri::command(async)]
@@ -196,10 +265,7 @@ fn show_recording(
     removed: bool,
 ) -> Result<(), String> {
     let path = recordings::place(&request.lang, &out_dir(&app)?, name.as_deref(), removed)?;
-    let (program, args) = recordings::shown_with(&path, name.is_some());
-    let shown = std::process::Command::new(program).args(args).status();
-    // a file manager's exit code says nothing reliable; only a failed start counts
-    shown.map(|_| ()).map_err(|e| format!("{program}: {e}"))
+    shown(&path, name.is_some())
 }
 
 /// Starts recording in the background. Progress arrives as `record` events. The answer
@@ -331,11 +397,14 @@ pub fn run() {
         })
         .manage(Recording::default())
         .manage(Reading::default())
+        .manage(Unsaved::default())
         .invoke_handler(tauri::generate_handler![
             check,
             read_faults,
             read_versions,
             read_pids,
+            save_again,
+            show_saved,
             adapters,
             list_recordings,
             remove_recordings,

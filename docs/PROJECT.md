@@ -178,6 +178,13 @@ App:
   answer, the last row says the read is incomplete. The chassis number follows the
   "Hide the VIN" setting, as in the other files. Live values were not saved at all
   before; they are shown also when the table cannot be saved.
+- Saved row: under each of these results a quiet row says when the read was saved and
+  names the table, with "Show in folder". There is no export button: saving is
+  automatic. When saving fails, a notice above the result gives the reason and "Try
+  again"; the result stays on the screen. The unsaved files are kept in the app's
+  memory by kind of read, so trying again never reads the car, and the window can only
+  ask for them to be saved, not send content to write. Numbers, percentages and dates
+  in the window go through `Intl` in the language of the interface.
 - The Analysis view lists the recordings in a pane beside the open one, as the design
   system's `ScreenAnaliza` sets out: grouped by day, newest first, with search and
   sort from 8 recordings on. A click or Enter opens a recording and analyses it; there

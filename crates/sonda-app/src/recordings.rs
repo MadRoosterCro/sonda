@@ -31,8 +31,14 @@ type Reply = Result<Value, String>;
 // The name comes from the window, so it must be a plain file name of a recording.
 // Without a path separator it cannot point outside the folder it is joined to.
 pub(crate) fn is_name(name: &str) -> bool {
+    name.starts_with(PREFIX) && name.ends_with(SUFFIX) && is_file_name(name)
+}
+
+// A plain name of a file Sonda writes: it starts with a letter and holds no path
+// separator, so it stays in the folder it is joined to.
+pub(crate) fn is_file_name(name: &str) -> bool {
     let plain = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.';
-    name.starts_with(PREFIX) && name.ends_with(SUFFIX) && name.chars().all(plain)
+    name.starts_with(|c: char| c.is_ascii_alphabetic()) && name.chars().all(plain)
 }
 
 /// What a recording holds, as far as its file tells.
@@ -231,13 +237,26 @@ fn plain_file(folder: &Path, name: &str) -> Result<PathBuf, String> {
     if !is_name(name) {
         return Err(tr("not a recording", "nije snimka").into());
     }
-    let path = folder.join(name);
-    let plain = std::fs::symlink_metadata(&path).is_ok_and(|file| file.file_type().is_file());
     let missing = || tr("no such recording", "nema te snimke").to_string();
-    plain.then_some(path).ok_or_else(missing)
+    existing(folder, name).ok_or_else(missing)
 }
 
-fn file_name(path: &Path) -> String {
+// The file of that name in the folder, when it is there and is a plain file.
+fn existing(folder: &Path, name: &str) -> Option<PathBuf> {
+    let path = folder.join(name);
+    let plain = std::fs::symlink_metadata(&path).is_ok_and(|file| file.file_type().is_file());
+    plain.then_some(path)
+}
+
+/// A file Sonda saved in `out`, by its name, to show it in the file manager.
+pub fn saved_file(lang: &str, out: &Path, name: &str) -> Result<PathBuf, String> {
+    set_lang(detect_lang(Some(lang)));
+    let missing = || tr("no such file", "nema te datoteke").to_string();
+    let found = is_file_name(name).then(|| existing(out, name)).flatten();
+    found.ok_or_else(missing)
+}
+
+pub(crate) fn file_name(path: &Path) -> String {
     let name = path
         .file_name()
         .map(|name| name.to_string_lossy().into_owned());

@@ -56,8 +56,18 @@ test("a deviation counts only the charted samples that have both values", () => 
 });
 
 test("a deviation is written with its direction", () => {
-  assert.equal(ui("percentText")(-34), "\u221234 %");
-  assert.equal(ui("percentText")(12), "+12 %");
+  assert.equal(ui("percentText")(-34, "hr"), "\u221234\u00a0%");
+  assert.equal(ui("percentText")(12, "hr"), "+12\u00a0%");
+  assert.equal(ui("percentText")(-34, "en"), "-34%");
+});
+
+test("numbers follow the language of the interface", () => {
+  const number = ui("formatNumber");
+  assert.equal(number(3620, "hr"), "3.620");
+  assert.equal(number(185.2, "hr"), "185,2");
+  assert.equal(number(3620, "en"), "3,620");
+  assert.equal(number(185.2, "en"), "185.2");
+  assert.equal(ui("formatPercent")(0.62, "en", false), "62%");
 });
 
 test("a recording is called clean only for values that have a commanded figure", () => {
@@ -95,7 +105,7 @@ test("the power panel says the figure, the share, or why there is none", () => {
   };
   const full = lines({ car_known: true, power });
   assert.equal(full.title, "About 90 kW at the wheels.");
-  assert.match(full.share, /about 75 % of the 120 kW .* from a 140 kW engine/);
+  assert.match(full.share, /about 75% of the 120 kW .* from a 140 kW engine/);
   assert.match(full.note, /mass of 1,720 kg/);
   const bare = lines({ car_known: true, power: { ...power, share: null, rated_kw: null } });
   assert.equal(bare.title, full.title);
@@ -162,4 +172,13 @@ test("a fault shows the stored distance only when the core read one", () => {
   }
   assert.equal(text({ freeze_frame: { unavailable: "no response" } }), null);
   assert.equal(text({}), null);
+});
+
+test("the saved row names the table, or the last file when there is none", () => {
+  const file = ui("savedFile");
+  const saved = ["/d/Sonda/faults_1.json", "C:\\d\\Sonda\\faults_1.csv", "/d/faults_1.txt"];
+  assert.equal(file({ saved }), "faults_1.csv");
+  assert.equal(file({ saved: ["/d/Sonda/faults_1.json", "/d/faults_1.txt"] }), "faults_1.txt");
+  assert.equal(file({ saved: [] }), null);
+  assert.equal(file({}), null);
 });
