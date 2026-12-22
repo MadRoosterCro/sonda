@@ -32,9 +32,10 @@ Run from the repository root. A change is done when all of these pass, in this o
 
 GitHub runs these on every push to `main` and on every pull request that touches more
 than documents (`.github/workflows/checks.yml`, read-only access to the repository).
-Four jobs run side by side: the window scripts, the formatter, and the core with the
-command line on Linux, and the app on macOS, which has code for macOS alone. Linting
-stands in for `cargo check`. Built dependencies are kept between runs.
+Four jobs run side by side on Linux: the window scripts, the formatter, the core with
+the command line, and the app. Linting stands in for `cargo check`. Built dependencies
+are kept between runs. The app's code for macOS alone (the Settings menu item, keeping
+the computer awake) is not built there, so it is checked on a Mac before a commit.
 
 Run the app in development with `cargo run -p sonda-app`.
 
