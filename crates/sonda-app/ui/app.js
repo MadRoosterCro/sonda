@@ -25,6 +25,8 @@ const state = {
   results: {},
   recordings: [],
   recording: "",
+  // Network adapters with a link-local address, as the core last saw them.
+  adapters: [],
 };
 let actionsKey = null;
 
@@ -171,6 +173,7 @@ function setConnection(conn) {
 
 // What the top bar says after a connection check.
 function connectionFrom(data) {
+  if (data.failed) return { ...newConnection(), state: "failed" };
   const state_ = data.vinMismatch ? "mismatch" : data.engineAnswers ? "ok" : "noEngine";
   const vin = data.vinEngine || data.vinGateway;
   return { state: state_, link: data.link, address: data.address, vin };
@@ -207,18 +210,50 @@ function startClock(t) {
   }, 1000);
 }
 
-function showStored(view) {
-  const data = state.results[view];
-  if (data === undefined) return;
+// The connection view always shows its steps, also before and during a check.
+function showConnection(still) {
   const t = strings();
-  const steps = {
+  const actions = {
     next: { label: t.faults.run, run: () => selectView("faults") },
     retry: { label: t.check.retry, run: () => run("check", ACTIONS.check[0]) },
   };
-  const nodes = data === null
-    ? renderCheckFailed(t.check, steps)
-    : RENDERERS[view](t[view], data, t, steps);
-  showResult(nodes);
+  const view = {
+    adapters: state.adapters, sim: state.settings.sim, check: state.results.check,
+    busy: state.busy && state.busyAction === ACTIONS.check[0],
+  };
+  showResult(renderConnectionView(t.check, view, t, actions), still);
+}
+
+function showStored(view) {
+  if (view === "check") return showConnection(false);
+  const data = state.results[view];
+  if (data === undefined) return;
+  const t = strings();
+  showResult(RENDERERS[view](t[view], data, t));
+}
+
+// Asks the core which adapters could carry the cable, and redraws the steps in place.
+async function loadAdapters() {
+  const generation = state.generation;
+  let list = [];
+  try {
+    list = await invoke("adapters", { request: request() });
+  } catch {
+    list = [];
+  }
+  if (generation !== state.generation) return;
+  const known = (a) => a && typeof a.name === "string" && typeof a.ip === "string";
+  const adapters = Array.isArray(list) ? list.filter(known) : [];
+  const same = JSON.stringify(adapters) === JSON.stringify(state.adapters);
+  state.adapters = adapters;
+  // an unchanged list is not redrawn, so focus and announcements are left alone
+  if (!same && state.view === "check") showConnection(true);
+}
+
+// While the Connection view waits for the cable, look for the adapter again by itself.
+function watchAdapters() {
+  const waiting = state.view === "check" && !state.settings.sim && !state.adapters.length;
+  if (waiting && !state.busy) loadAdapters();
 }
 
 // Keeps what a read returned, unless the settings changed while it ran.
@@ -233,7 +268,8 @@ function finishRun(view, action, generation, data, error) {
   else if (isCheck) state.results[view] = null;
   drawTabs();
   if (state.view !== view) return;
-  setStatus(error ? `${t.failed}: ${error}` : t.done, Boolean(error));
+  const problem = error || (isCheck && data.failed) || null;
+  setStatus(problem ? `${t.failed}: ${problem}` : t.done, Boolean(problem));
   showStored(view);
 }
 
@@ -246,6 +282,10 @@ async function run(view, action) {
   setBusy(action);
   delete state.results[view];
   showResult([]);
+  if (action.command === "check") {
+    showConnection(true);
+    loadAdapters();
+  }
   if (action.command === "check") setConnection({ ...newConnection(), state: "checking" });
   const clock = startClock(t);
   try {
@@ -256,6 +296,8 @@ async function run(view, action) {
   } finally {
     clearInterval(clock);
     setBusy(null);
+    // also after a reply that was dropped, so the steps never stay on "Checking"
+    if (action.command === "check" && state.view === "check") showConnection(true);
   }
 }
 
@@ -349,6 +391,7 @@ function selectView(view) {
   if (view === "record") drawRecording();
   else showStored(view);
   if (view === "analysis") loadRecordings();
+  if (view === "check") loadAdapters();
 }
 
 // The file picker of the analysis view. Names come from the core and are set as text.
@@ -473,6 +516,7 @@ function changeSetting(key, value) {
   }
   state.settings[key] = value;
   saveSettings();
+  if (key !== "lang") state.adapters = [];
   selectView(state.view);
 }
 
@@ -523,5 +567,8 @@ function bindSettings() {
 
 bindSettings();
 draw();
+showStored(state.view);
 loadRecordings();
+loadAdapters();
+setInterval(watchAdapters, 3000);
 listenForRecording();

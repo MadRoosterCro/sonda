@@ -109,6 +109,49 @@ function renderConnection(t, conn, sim) {
   return nodes;
 }
 
+// One row of the connection steps. `state` is "done", "now", "fail" or "" (waiting).
+function stepRow(t, number, state, title, detail) {
+  const row = el("li");
+  if (state) row.dataset.state = state;
+  const text = el("div");
+  text.append(el("div", "sd-steps__t", title), el("div", "sd-steps__d", detail));
+  const badges = {
+    done: () => status("ok", t.ok),
+    now: () => status("live", t.now),
+    fail: () => status("danger", t.fail),
+  };
+  const mark = el("span", "sd-steps__mark", state === "done" ? "\u2713" : String(number));
+  row.append(mark, text, badges[state] ? badges[state]() : el("span"));
+  return row;
+}
+
+// What Sonda checks before it can read: the adapter, the car, the engine module.
+// `check` is the last check's reply, null when it failed, undefined when none ran.
+function renderSteps(t, view) {
+  const { adapters, sim, check, busy } = view;
+  const found = adapters.map((a) => `${a.name} (${a.ip})`).join(", ");
+  // a car reached at a set address needs no link-local adapter
+  const reached = sim || found || check;
+  const cable = reached ? "done" : check === null ? "fail" : busy ? "now" : "";
+  const cableText = sim
+    ? t.adapterSim
+    : found ? t.adapterDone(found) : check ? t.adapterDirect : t.adapterTodo;
+  const car = check ? "done" : check === null ? "fail" : busy ? "now" : "";
+  const carText = check ? t.carDone(check.link, check.address) : t.carTodo;
+  const engine = !check ? "" : check.engineAnswers ? "done" : "fail";
+  const withVin = check && check.vinEngine && !check.vinMismatch;
+  const engineText = check && check.failed
+    ? check.failed
+    : engine !== "done" ? t.engineTodo : withVin ? t.engineDone : t.engineNoVin;
+  const list = el("ol", "sd-steps");
+  list.append(
+    stepRow(t, 1, cable, t.adapter, cableText),
+    stepRow(t, 2, car, t.car, carText),
+    stepRow(t, 3, engine, t.engine, engineText),
+  );
+  return list;
+}
+
 const CONFIRM_ICONS = { ok: "M5 12.5l4.5 4.5L19 7.5", fail: "M7 7l10 10M17 7L7 17" };
 
 // The outcome of an important step, with the proof and the next thing to do.
@@ -145,6 +188,19 @@ function renderCheck(t, data, common, steps) {
       ? confirmBlock(false, t.mismatchTitle, [t.mismatch], steps.retry)
       : confirmBlock(false, t.noEngineTitle, [t.noEngine], steps.retry);
   return [head, panel(facts(pairs))];
+}
+
+// The connection view: the steps always, then the outcome of the last check.
+function renderConnectionView(t, view, common, actions) {
+  const steps = renderSteps(t.steps, view);
+  if (view.check === undefined) return [steps];
+  if (view.check === null) return [steps, ...renderCheckFailed(t, actions)];
+  if (view.check.failed) {
+    const detail = [view.check.failed];
+    return [confirmBlock(false, t.readFailedTitle, detail, actions.retry), steps];
+  }
+  const [head, facts_] = renderCheck(t, view.check, common, actions);
+  return [head, steps, facts_];
 }
 
 function renderCheckFailed(t, steps) {

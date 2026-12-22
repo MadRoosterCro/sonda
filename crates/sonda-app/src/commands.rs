@@ -12,6 +12,7 @@ use sonda_core::discovery::ProtocolChoice;
 use sonda_core::drive::{self, Event, Plan};
 use sonda_core::files::{output_path, save};
 use sonda_core::i18n::{detect_lang, set_lang, tr};
+use sonda_core::net::local_interfaces;
 use sonda_core::pids::{round2, Pid};
 use sonda_core::progress::{Progress, SCAN_LAST};
 use sonda_core::record::{find_engine, missing, probe, Signal};
@@ -69,7 +70,11 @@ fn connect(request: &Request) -> Result<(Options, Session), String> {
 
 pub fn check(request: &Request) -> Reply {
     let (options, mut session) = connect(request)?;
-    let id = session.identify().map_err(text)?;
+    let id = match session.identify() {
+        Ok(id) => id,
+        // the car was reached, so say where, and that reading from it failed
+        Err(error) => return Ok(reached_json(&session, &error.to_string())),
+    };
     let both = id.vin_gateway.is_some() && id.vin_engine.is_some();
     Ok(json!({
         "link": id.link,
@@ -79,6 +84,25 @@ pub fn check(request: &Request) -> Reply {
         "engineAnswers": id.engine_answers,
         "vinMismatch": both && id.vin_gateway != id.vin_engine,
     }))
+}
+
+/// The network adapters the ENET cable could be on: those with a 169.254.x.x address.
+/// The simulated car needs none, so it gets an empty list.
+pub fn adapters(sim: bool) -> Value {
+    let found = if sim { Vec::new() } else { local_interfaces() };
+    let list: Vec<Value> = found
+        .iter()
+        .map(|adapter| json!({ "name": adapter.name, "ip": adapter.ip.to_string() }))
+        .collect();
+    json!(list)
+}
+
+fn reached_json(session: &Session, failed: &str) -> Value {
+    json!({
+        "link": session.car.link_name(),
+        "address": session.address,
+        "failed": failed,
+    })
 }
 
 fn pretty(value: &Value) -> String {
@@ -426,6 +450,24 @@ mod tests {
             assert!(is_recording_name(name), "{name}");
         }
         assert!(!is_recording_name("drive_a.csv.txt") && !is_recording_name("drive_ a.csv"));
+    }
+
+    #[test]
+    fn a_car_that_was_reached_but_not_read_says_where_it_is() {
+        let (_, session) = connect(&sim(false, "en")).unwrap();
+        let reply = reached_json(&session, "the read broke");
+        assert_eq!(reply["link"], "simulation");
+        assert_eq!(reply["address"], "simulation");
+        assert_eq!(reply["failed"], "the read broke");
+        assert!(reply.get("engineAnswers").is_none());
+    }
+
+    #[test]
+    fn the_simulated_car_needs_no_adapter() {
+        assert_eq!(adapters(true), json!([]));
+        for adapter in adapters(false).as_array().unwrap() {
+            assert!(adapter["ip"].as_str().unwrap().starts_with("169.254."));
+        }
     }
 
     #[test]

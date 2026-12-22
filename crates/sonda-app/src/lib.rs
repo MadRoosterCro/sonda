@@ -43,6 +43,11 @@ fn check(request: Request) -> Result<Value, String> {
 }
 
 #[tauri::command(async)]
+fn adapters(request: Request) -> Value {
+    commands::adapters(request.sim)
+}
+
+#[tauri::command(async)]
 fn read_faults(app: AppHandle, request: Request) -> Result<Value, String> {
     commands::read_faults(&request, &out_dir(&app)?, &mut progress_to(&app))
 }
@@ -111,6 +116,7 @@ pub fn run() {
             read_faults,
             read_versions,
             read_pids,
+            adapters,
             list_recordings,
             analyse_recording,
             start_recording,

@@ -72,7 +72,9 @@ App:
   classes), `ui/fonts` and `ui/assets` are copied from it unchanged; change them there,
   not here. `ui/style.css` holds layout only. `ui/theme.js` sets light or dark from the
   system or from the Theme setting. `ui/trace.js` draws the charts as SVG, with no
-  chart library. Motion is short and on transform and opacity only (entrance, button
+  chart library. The Connection view lists what is checked before a read: an
+  adapter with a 169.254.x.x address, the car found, the engine module answering.
+  Motion is short and on transform and opacity only (entrance, button
   press, shake on an error); the owner asked for it on top of the design system, which
   allows only the live status dot. Values that refresh every second never animate.
 - The interface is in English by default with Croatian as an option. The design system
@@ -135,5 +137,8 @@ when the owner asked for the Tauri app the same day.
   with simulated data, not inside the app itself. Windows, Linux, iOS and Android
   builds were not tried. Mobile builds need the Tauri CLI, Xcode and Android Studio.
 - The window's scripts have no automated test in the repository.
+- The adapter step lists every interface with a 169.254.x.x address. It cannot tell
+  whether the cable is plugged in: the adapter library reports no link state, and a
+  system may keep such an address on an unplugged adapter.
 - The analysis charts were tried on simulated recordings only. On the real car the
   commanded and actual values come from composite PIDs whose layout is not confirmed.
