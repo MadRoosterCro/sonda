@@ -113,3 +113,31 @@ test("a changed programming date is shown with the earlier one", () => {
   assert.match(text({ date: null, changed: true, date_before: "2023-04-24" }), /^cannot interpret/);
   assert.match(text({ date: "2026-02-24", changed: true, date_before: null }), /read: cannot/);
 });
+
+test("a recording says when the car answers slower than asked", () => {
+  const t = ui("STRINGS").en.record;
+  const text = (rec, hz) => ui("slowText")(t, rec, hz, "en-GB");
+  const of = (rate, count = 10) => Array(count).fill(rate);
+  const rec = { active: true, offline: false, rates: of(4.6) };
+  assert.match(text(rec, 10), /about 4\.6 rows per second, fewer than the 10 asked.*further apart/);
+  assert.equal(text(rec, 5), null);
+  assert.notEqual(text({ ...rec, rates: of(3.9) }, 5), null);
+  assert.equal(text({ ...rec, rates: of(4) }, 5), null);
+  // one slow second among good ones says nothing
+  assert.equal(text({ ...rec, rates: [...of(4.2, 9), 3.8] }, 5), null);
+  assert.equal(text({ ...rec, rates: of(4.6, 9) }, 10), null);
+  assert.equal(text({ ...rec, active: false }, 10), null);
+  assert.equal(text({ ...rec, offline: true }, 10), null);
+  assert.equal(text({ active: true, offline: false }, 10), null);
+  // too slow for the power estimate is said, not hidden
+  assert.match(text({ ...rec, rates: of(2.5) }, 10), /too few for the power estimate/);
+  assert.match(text({ ...rec, rates: of(3.5) }, 10), /further apart/);
+});
+
+test("the rates kept are the last ten seconds that had rows", () => {
+  const after = ui("ratesAfter");
+  assert.deepEqual([...after([], 4.6)], [4.6]);
+  for (const none of [0, -1, null, undefined, NaN]) assert.deepEqual([...after([4], none)], [4]);
+  const full = Array.from({ length: 10 }, (_, i) => i + 1);
+  assert.deepEqual([...after(full, 11)], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+});

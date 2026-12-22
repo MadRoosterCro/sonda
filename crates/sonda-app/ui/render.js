@@ -456,6 +456,29 @@ function readout(t, label, value, unit, rec, locale) {
 }
 
 // `analyse`, when given, opens the charts of the recording that has just ended.
+// A recording is slower than asked when, over its last seconds, the car answers
+// clearly fewer rows a second than the setting. One slow second says nothing.
+const SLOW_WINDOWS = 10;
+const SLOW_SHARE = 0.8;
+// Under this many rows a second the analysis cannot estimate power.
+const POWER_NEEDS_HZ = 3.5;
+
+// The rates of the last seconds with a new one added. A second without rows is
+// an outage, not a slow car, so it is left out.
+function ratesAfter(rates, rate) {
+  if (!Number.isFinite(rate) || rate <= 0) return rates;
+  return [...rates, rate].slice(-SLOW_WINDOWS);
+}
+
+function slowText(t, rec, hz, locale) {
+  const rates = rec.rates || [];
+  if (!rec.active || rec.offline || rates.length < SLOW_WINDOWS) return null;
+  const mean = rates.reduce((sum, rate) => sum + rate, 0) / rates.length;
+  if (mean >= hz * SLOW_SHARE) return null;
+  const text = mean < POWER_NEEDS_HZ ? t.slowerNoPower : t.slower;
+  return text(formatNumber(mean, locale), formatNumber(hz, locale));
+}
+
 function renderRecord(t, rec, common, hz, analyse) {
   const head = panelHead(recordMessage(t, rec), recordStatus(t, rec, hz));
   const number = (value) => formatNumber(value, common.locale);
@@ -466,7 +489,10 @@ function renderRecord(t, rec, common, hz, analyse) {
   // in a block of its own, so the button keeps its width
   const next = analyse ? el("div") : null;
   if (next) next.append(button("secondary", analyse.label, analyse.run));
-  const nodes = [panel(head, progress, rec.path ? code(rec.path, true) : null, awake, next)];
+  const slowly = slowText(t, rec, hz, common.locale);
+  const slow = slowly ? el("p", "note", slowly) : null;
+  const file = rec.path ? code(rec.path, true) : null;
+  const nodes = [panel(head, progress, file, slow, awake, next)];
   if (rec.active) {
     const readouts = el("div", "readouts");
     readouts.append(

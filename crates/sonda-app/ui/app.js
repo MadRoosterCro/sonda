@@ -48,7 +48,7 @@ function newRecording() {
   return {
     active: false, stopping: false, offline: false, last: null, message: null, link: null,
     path: null, at: null, awake: null, hz: null,
-    columns: [], rows: 0, rate: null, rpm: null, speedKmh: null, coolantC: null,
+    columns: [], rows: 0, rate: null, rates: [], rpm: null, speedKmh: null, coolantC: null,
   };
 }
 
@@ -654,7 +654,10 @@ function onRecordEvent(event) {
     loadRecordings(recordedName());
   }
   if (event.kind === "connected" || event.kind === "status") rec.offline = false;
-  if (event.kind === "status") rec.at = Date.now();
+  if (event.kind === "status") {
+    rec.at = Date.now();
+    rec.rates = ratesAfter(rec.rates, rec.rate);
+  }
   if (event.kind === "no_connection") rec.offline = true;
   drawRecording();
 }
