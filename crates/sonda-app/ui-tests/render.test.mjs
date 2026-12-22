@@ -63,3 +63,16 @@ test("a recording is called clean only for values that have a commanded figure",
   assert.equal(verdict(t, [both, both], 0), "clean");
   assert.equal(verdict(t, [both, alone], 1), "found 1");
 });
+
+test("faults are listed active first, and within a status engine, gearbox, stability", () => {
+  const module = (address, ...kinds) => ({ address, faults: kinds.map((kind) => ({ kind })) });
+  const modules = [
+    module(0x10, "stored", "active"), module(0x12, "active"), module(0x29, "active"),
+    module(0x18, "historic", "active"), module(0x40, "odd"), module(0x01, "active"),
+  ];
+  const order = ui("sortedFaults")(modules).map((row) => `${row.fault.kind} ${row.module.address}`);
+  assert.deepEqual(plain(order), [
+    "active 18", "active 24", "active 41", "active 1", "active 16",
+    "stored 16", "historic 24", "odd 64",
+  ]);
+});

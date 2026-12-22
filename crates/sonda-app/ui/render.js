@@ -294,13 +294,30 @@ function faultRow(t, module, fault) {
 }
 
 // Active faults first, then stored, then historic. Modules without faults stay listed.
-function faultRows(t, modules) {
-  const rank = (fault) => {
-    const index = KIND_ORDER.indexOf(fault.kind);
-    return index < 0 ? KIND_ORDER.length : index;
-  };
+function kindCount(modules, kind) {
+  return modules.flatMap((m) => m.faults).filter((fault) => fault.kind === kind).length;
+}
+
+// Engine, gearbox and stability come first among modules; the rest go by address.
+const MODULES_FIRST = [0x12, 0x18, 0x29];
+
+// Faults in the order they are listed: active, then stored, then historic, and within
+// each by module.
+function sortedFaults(modules) {
+  const place = (list, item) => (list.indexOf(item) + 1 || list.length + 1);
   const found = modules.flatMap((m) => m.faults.map((f) => ({ module: m, fault: f })));
-  found.sort((a, b) => rank(a.fault) - rank(b.fault));
+  const key = ({ module, fault }) => [
+    place(KIND_ORDER, fault.kind), place(MODULES_FIRST, module.address), module.address,
+  ];
+  const compare = (a, b) => {
+    const [x, y] = [key(a), key(b)];
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  };
+  return found.sort(compare);
+}
+
+function faultRows(t, modules) {
+  const found = sortedFaults(modules);
   const rows = found.map(({ module, fault }) => faultRow(t, module, fault));
   for (const module of modules.filter((m) => m.note)) {
     rows.push([code(DASH, true), moduleCell(module), el("div", "note", module.note), null]);
@@ -328,6 +345,7 @@ function renderFaults(t, reply, common, actions) {
   }
   const summary = panel(
     el("h3", "", t.summary(data.modules.length, data.total_faults)),
+    el("p", "note", t.counts(...KIND_ORDER.map((kind) => kindCount(data.modules, kind)))),
     data.vin ? code("VIN " + data.vin) : null,
     el("p", "note", t.noMeaning),
   );
