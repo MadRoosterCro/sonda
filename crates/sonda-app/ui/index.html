@@ -20,39 +20,10 @@
   <nav class="sd-nav__list" id="tabs"></nav>
 
   <form class="settings" id="settings" novalidate>
-    <h2 class="label" id="label-settings"></h2>
     <label class="sd-switch">
       <span id="label-sim"></span>
       <input type="checkbox" role="switch" id="set-sim">
     </label>
-    <label class="sd-switch">
-      <span id="label-hide"></span>
-      <input type="checkbox" role="switch" id="set-hide">
-    </label>
-    <div class="sd-field">
-      <span class="sd-field__label" id="label-lang"></span>
-      <div class="sd-seg sd-seg--full" id="set-lang" role="group" aria-labelledby="label-lang">
-        <button type="button" data-value="en" lang="en">EN</button>
-        <button type="button" data-value="hr" lang="hr">HR</button>
-      </div>
-    </div>
-    <div class="sd-field">
-      <span class="sd-field__label" id="label-theme"></span>
-      <div class="sd-seg sd-seg--full" id="set-theme" role="group" aria-labelledby="label-theme">
-        <button type="button" data-value="system" id="theme-system"></button>
-        <button type="button" data-value="light" id="theme-light"></button>
-        <button type="button" data-value="dark" id="theme-dark"></button>
-      </div>
-    </div>
-    <details class="advanced">
-      <summary id="label-advanced"></summary>
-      <div class="sd-field">
-        <label class="sd-field__label" id="label-ip" for="set-ip"></label>
-        <input type="text" class="sd-input" id="set-ip" autocomplete="off" autocapitalize="off"
-          spellcheck="false" maxlength="15" aria-describedby="ip-hint">
-        <span class="sd-field__hint" id="ip-hint"></span>
-      </div>
-    </details>
   </form>
 
   <p class="promise caption" id="footer"></p>
@@ -75,6 +46,33 @@
       <span class="sd-field__label" id="progress-label"></span>
       <div class="sd-progress"><div class="sd-progress__bar" id="progress-bar"></div></div>
     </div>
+    <form class="panel prefs" id="prefs" novalidate hidden>
+      <label class="sd-switch">
+        <span id="label-hide"></span>
+        <input type="checkbox" role="switch" id="set-hide">
+      </label>
+      <div class="sd-field">
+        <span class="sd-field__label" id="label-lang"></span>
+        <div class="sd-seg" id="set-lang" role="group" aria-labelledby="label-lang">
+          <button type="button" data-value="en" lang="en">EN</button>
+          <button type="button" data-value="hr" lang="hr">HR</button>
+        </div>
+      </div>
+      <div class="sd-field">
+        <span class="sd-field__label" id="label-theme"></span>
+        <div class="sd-seg" id="set-theme" role="group" aria-labelledby="label-theme">
+          <button type="button" data-value="system" id="theme-system"></button>
+          <button type="button" data-value="light" id="theme-light"></button>
+          <button type="button" data-value="dark" id="theme-dark"></button>
+        </div>
+      </div>
+      <div class="sd-field">
+        <label class="sd-field__label" id="label-ip" for="set-ip"></label>
+        <input type="text" class="sd-input" id="set-ip" autocomplete="off" autocapitalize="off"
+          spellcheck="false" maxlength="15" aria-describedby="ip-hint">
+        <span class="sd-field__hint" id="ip-hint"></span>
+      </div>
+    </form>
     <section class="result" id="result"></section>
   </div>
 </main>

@@ -6,10 +6,9 @@ const STRINGS = {
     ip: "Car IP address",
     ipHint: "Leave empty to find the car automatically.",
     ipBad: "Not an IPv4 address. Example: 169.254.10.20",
-    settings: "Settings",
+    ipAuto: "automatic",
     theme: "Theme",
     themes: { system: "System", light: "Light", dark: "Dark" },
-    advanced: "Advanced",
     seconds: (n) => `${n} s`,
     busy: "Reading…",
     notSaved: "The report could not be saved",
@@ -33,7 +32,11 @@ const STRINGS = {
     saved: "Saved to",
     tabs: {
       check: "Connection", faults: "Faults", versions: "Software", pids: "Live values",
-      record: "Recording", analysis: "Analysis",
+      record: "Recording", analysis: "Analysis", prefs: "Settings",
+    },
+    prefs: {
+      title: "Settings",
+      text: "Kept on this computer only. Changing one clears what was read with the old setting.",
     },
     analysis: {
       title: "Analyse a recording",
@@ -160,10 +163,9 @@ const STRINGS = {
     ip: "IP adresa auta",
     ipHint: "Ostavi prazno da Sonda sama pronađe auto.",
     ipBad: "To nije IPv4 adresa. Primjer: 169.254.10.20",
-    settings: "Postavke",
+    ipAuto: "automatski",
     theme: "Tema",
     themes: { system: "Sustav", light: "Svijetla", dark: "Tamna" },
-    advanced: "Napredno",
     seconds: (n) => `${n} s`,
     busy: "Čitam…",
     notSaved: "Izvještaj nije spremljen",
@@ -187,7 +189,11 @@ const STRINGS = {
     saved: "Spremljeno u",
     tabs: {
       check: "Veza", faults: "Greške", versions: "Softver", pids: "Vrijednosti uživo",
-      record: "Snimanje", analysis: "Analiza",
+      record: "Snimanje", analysis: "Analiza", prefs: "Postavke",
+    },
+    prefs: {
+      title: "Postavke",
+      text: "Čuvaju se samo na ovom računalu. Promjena briše ono što je pročitano sa starom postavkom.",
     },
     analysis: {
       title: "Analiziraj snimku",

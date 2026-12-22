@@ -1,6 +1,6 @@
 // Window logic: settings, navigation, calling the core and showing what it returns.
 
-const VIEWS = ["check", "faults", "versions", "pids", "record", "analysis"];
+const VIEWS = ["check", "faults", "versions", "pids", "record", "analysis", "prefs"];
 const THEMES = ["system", "light", "dark"];
 // Segmented controls: element id and the setting each one shows.
 const SEGMENTS = [["set-lang", "lang"], ["set-theme", "theme"]];
@@ -132,6 +132,8 @@ ACTIONS.analysis = [
     offline: true,
   },
 ];
+
+ACTIONS.prefs = [];
 
 const RENDERERS = {
   analysis: renderAnalysis,
@@ -346,6 +348,7 @@ const TAB_ICONS = {
   pids: "M3 12h4l3-8 4 16 3-8h4",
   record: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6",
   analysis: "M3 3v18h18M7 15l4-5 3 3 5-6",
+  prefs: "M4 7h16M4 12h16M4 17h16M9 5v4M15 10v4M7 15v4",
 };
 
 // Active faults from the last read, shown beside the Faults tab.
@@ -361,18 +364,16 @@ function tabDisabled(view) {
   return view === "analysis" && !state.recordings.length;
 }
 
-function drawTabs() {
-  const t = strings();
-  const count = activeFaults();
+// The tab buttons are built once: each holds an icon, a name and a fault count.
+function buildTabs() {
   const buttons = VIEWS.map((view) => {
     const button = el("button", "sd-nav__item");
     button.type = "button";
     const icon = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
     icon.append(svg("path", { d: TAB_ICONS[view] }));
-    button.append(icon, t.tabs[view]);
-    if (view === "faults" && count) button.append(el("span", "sd-nav__count", String(count)));
-    if (view === state.view) button.setAttribute("aria-current", "page");
-    if (tabDisabled(view)) button.setAttribute("aria-disabled", "true");
+    const count = el("span", "sd-nav__count");
+    count.hidden = true;
+    button.append(icon, el("span"), count);
     button.addEventListener("click", () => {
       if (!tabDisabled(view)) selectView(view);
     });
@@ -381,11 +382,42 @@ function drawTabs() {
   byId("tabs").replaceChildren(...buttons);
 }
 
+// Updates the tabs in place, so a click that is in progress is never lost.
+function drawTabs() {
+  const t = strings();
+  const box = byId("tabs");
+  if (box.children.length !== VIEWS.length) buildTabs();
+  const faults = activeFaults();
+  VIEWS.forEach((view, index) => {
+    const [, name, count] = box.children[index].children;
+    name.textContent = t.tabs[view];
+    count.hidden = view !== "faults" || !faults;
+    count.textContent = String(faults);
+    const flags = { "aria-current": view === state.view ? "page" : null,
+      "aria-disabled": tabDisabled(view) ? "true" : null };
+    for (const [key, value] of Object.entries(flags)) {
+      if (value) box.children[index].setAttribute(key, value);
+      else box.children[index].removeAttribute(key);
+    }
+  });
+}
+
+// A mistyped address is not saved, so leaving Settings with one would hide that.
+function ipBlocksLeaving(view) {
+  const input = byId("set-ip");
+  if (state.view !== "prefs" || view === "prefs" || validIp(input.value.trim())) return false;
+  drawIpHint(true);
+  replay(input, "sd-input shake");
+  return true;
+}
+
 function selectView(view) {
+  if (ipBlocksLeaving(view)) return;
   state.view = view;
   state.recordShown = false;
   showResult([]);
-  const waiting = state.rec.active && view !== "record" && view !== "analysis";
+  const reads = !["record", "analysis", "prefs"].includes(view);
+  const waiting = state.rec.active && reads;
   setStatus(waiting ? strings().whileRecording : "", false);
   draw();
   if (view === "record") drawRecording();
@@ -494,12 +526,14 @@ function draw() {
     }
   }
   const labels = {
-    footer: t.footer, "label-settings": t.settings, "label-sim": t.sim,
-    "label-hide": t.hide, "label-lang": t.lang, "label-advanced": t.advanced, "label-ip": t.ip,
+    footer: t.footer, "label-sim": t.sim,
+    "label-hide": t.hide, "label-lang": t.lang, "label-ip": t.ip,
     "view-title": t[state.view].title, "view-text": t[state.view].text, "label-theme": t.theme,
     "theme-system": t.themes.system, "theme-light": t.themes.light, "theme-dark": t.themes.dark,
   };
   for (const [id, text] of Object.entries(labels)) byId(id).textContent = text;
+  byId("prefs").hidden = state.view !== "prefs";
+  byId("set-ip").placeholder = t.ipAuto;
   drawConnection();
   drawRecordings();
   byId("tabs").setAttribute("aria-label", "Sonda");
@@ -523,6 +557,7 @@ function changeSetting(key, value) {
 function bindIp() {
   const input = byId("set-ip");
   input.value = state.settings.ip;
+  input.addEventListener("input", () => drawIpHint(!validIp(input.value.trim())));
   input.addEventListener("change", () => {
     const value = input.value.trim();
     if (!validIp(value)) {
@@ -562,7 +597,9 @@ function bindSettings() {
     drawActions();
   });
   bindIp();
-  byId("settings").addEventListener("submit", (event) => event.preventDefault());
+  for (const id of ["settings", "prefs"]) {
+    byId(id).addEventListener("submit", (event) => event.preventDefault());
+  }
 }
 
 bindSettings();
