@@ -49,6 +49,16 @@ fn read_pids(request: Request) -> Result<Value, String> {
     commands::read_pids(&request)
 }
 
+#[tauri::command(async)]
+fn list_recordings(app: AppHandle) -> Result<Value, String> {
+    Ok(commands::list_recordings(&out_dir(&app)?))
+}
+
+#[tauri::command(async)]
+fn analyse_recording(app: AppHandle, request: Request, name: String) -> Result<Value, String> {
+    commands::analyse_recording(&request.lang, &out_dir(&app)?, &name)
+}
+
 /// Starts recording in the background. Progress arrives as `record` events.
 #[tauri::command]
 fn start_recording(
@@ -93,6 +103,8 @@ pub fn run() {
             read_faults,
             read_versions,
             read_pids,
+            list_recordings,
+            analyse_recording,
             start_recording,
             stop_recording,
             is_recording

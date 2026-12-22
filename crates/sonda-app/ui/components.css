@@ -66,6 +66,91 @@
 .sd-legend i { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin-right: var(--space-1); border-top: 2px solid var(--trace-actual); }
 .sd-legend i.ref { border-top: 1.5px dashed var(--trace-setpoint); }
 
+
+/* ---------- Segmented (jezik, tema) ---------- */
+.sd-seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.sd-seg button { min-width: 44px; height: 30px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); font: 600 13px/18px var(--font-sans); letter-spacing: .04em; cursor: pointer; }
+.sd-seg button:hover { color: var(--ink); }
+.sd-seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.sd-seg button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.sd-seg--full { display: flex; } .sd-seg--full button { flex: 1; }
+
+/* ---------- Field (unos, prekidač) ---------- */
+.sd-field { display: grid; gap: var(--space-1); }
+.sd-field__label { font: 600 12px/16px var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
+.sd-field__hint { font: 400 13px/18px var(--font-sans); color: var(--ink-muted); }
+.sd-input { height: 36px; padding: 0 var(--space-3); background: var(--surface-raised); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--radius-md); font: 500 13px/20px var(--font-mono); }
+.sd-input::placeholder { color: var(--ink-muted); }
+.sd-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.sd-input[aria-invalid="true"] { border-color: var(--danger); }
+.sd-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 36px; font: 400 15px/22px var(--font-sans); color: var(--ink); cursor: pointer; }
+.sd-switch input { appearance: none; -webkit-appearance: none; flex: none; width: 36px; height: 20px; margin: 0; border-radius: var(--radius-pill); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--line-strong); position: relative; cursor: pointer; }
+.sd-switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: var(--radius-pill); background: var(--ink-muted); transition: transform .12s; }
+.sd-switch input:checked { background: var(--signal); box-shadow: none; }
+.sd-switch input:checked::after { transform: translateX(16px); background: var(--on-signal); }
+.sd-switch input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- Nav (bočna traka) ---------- */
+.sd-nav { display: flex; flex-direction: column; gap: var(--space-5); width: 240px; padding: var(--space-5) var(--space-3); background: var(--surface); border-right: 1px solid var(--line); }
+.sd-nav__brand { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); }
+.sd-nav__brand img { height: 28px; }
+.sd-nav__list { display: grid; gap: 2px; list-style: none; margin: 0; padding: 0; }
+.sd-nav__item { display: flex; align-items: center; gap: var(--space-3); height: 36px; padding: 0 var(--space-3); border-radius: var(--radius-md); color: var(--ink-muted); font: 500 15px/22px var(--font-sans); text-decoration: none; cursor: pointer; }
+.sd-nav__item svg { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.sd-nav__item:hover { background: var(--surface-raised); color: var(--ink); }
+.sd-nav__item[aria-current="page"] { background: var(--signal-tint); color: var(--ink); font-weight: 600; }
+.sd-nav__item[aria-current="page"] svg { stroke: var(--signal-strong); }
+.sd-nav__item[aria-disabled="true"] { opacity: .5; cursor: default; }
+.sd-nav__item[aria-disabled="true"]:hover { background: transparent; color: var(--ink-muted); }
+.sd-nav__count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--danger-tint); color: var(--danger); font: 600 12px/20px var(--font-sans); text-align: center; }
+.sd-nav__section { display: grid; gap: var(--space-3); padding: 0 var(--space-2); }
+.sd-nav__foot { margin-top: auto; padding: var(--space-3) var(--space-2) 0; border-top: 1px solid var(--line); font: 400 13px/18px var(--font-sans); color: var(--ink-muted); }
+
+/* ---------- Steps (provjera prije spajanja) ---------- */
+.sd-steps { display: grid; gap: 0; list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.sd-steps li { display: grid; grid-template-columns: 24px 1fr auto; gap: var(--space-3); align-items: start; padding: var(--space-3) var(--space-4); }
+.sd-steps li + li { border-top: 1px solid var(--line); }
+.sd-steps__mark { width: 24px; height: 24px; border-radius: var(--radius-pill); display: grid; place-items: center; font: 600 12px/1 var(--font-sans); background: var(--surface-raised); color: var(--ink-muted); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.sd-steps__t { font: 600 15px/22px var(--font-sans); color: var(--ink); }
+.sd-steps__d { font: 400 13px/18px var(--font-sans); color: var(--ink-muted); }
+.sd-steps li[data-state="done"] .sd-steps__mark { background: var(--ok); color: var(--surface); box-shadow: none; }
+.sd-steps li[data-state="now"] .sd-steps__mark { background: var(--signal); color: var(--on-signal); box-shadow: none; }
+.sd-steps li[data-state="fail"] .sd-steps__mark { background: var(--danger); color: var(--surface); box-shadow: none; }
+
+/* ---------- Loader ---------- */
+.sd-spinner { display: inline-block; width: 18px; height: 18px; flex: none; border-radius: var(--radius-pill); border: 2px solid var(--line-strong); border-top-color: var(--signal); animation: sd-spin .8s linear infinite; vertical-align: middle; }
+.sd-spinner--lg { width: 32px; height: 32px; border-width: 3px; }
+.sd-btn .sd-spinner { width: 14px; height: 14px; border-color: currentColor; border-top-color: transparent; }
+@keyframes sd-spin { to { transform: rotate(360deg); } }
+.sd-progress { height: 4px; border-radius: var(--radius-pill); background: var(--surface-raised); overflow: hidden; }
+.sd-progress__bar { height: 100%; width: var(--p, 0%); background: var(--signal); border-radius: inherit; transition: width .2s ease-out; }
+.sd-progress--indeterminate .sd-progress__bar { width: 35%; animation: sd-slide 1.1s ease-in-out infinite; }
+@keyframes sd-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.sd-skeleton { display: block; height: 14px; border-radius: var(--radius-sm); background: var(--surface-raised); animation: sd-fade 1.4s ease-in-out infinite; }
+@keyframes sd-fade { 50% { opacity: .45; } }
+.sd-steps li[data-state="now"] .sd-steps__mark { position: relative; }
+.sd-steps li[data-state="now"] .sd-steps__mark::after { content: ""; position: absolute; inset: -4px; border-radius: var(--radius-pill); border: 2px solid var(--signal); border-right-color: transparent; border-bottom-color: transparent; animation: sd-spin .9s linear infinite; }
+
+/* ---------- Confirm (veza potvrđena) ---------- */
+.sd-confirm { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-4); align-items: center; padding: var(--space-4) var(--space-5); background: var(--ok-tint); border: 1px solid var(--ok); border-radius: var(--radius-lg); animation: sd-rise .24s ease-out both; }
+.sd-confirm__icon { position: relative; width: 44px; height: 44px; border-radius: var(--radius-pill); background: var(--ok); display: grid; place-items: center; }
+.sd-confirm__icon::before { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--ok); animation: sd-ring .9s ease-out .25s both; }
+.sd-confirm__icon svg { width: 24px; height: 24px; fill: none; stroke: var(--surface); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.sd-confirm__icon path { stroke-dasharray: 24; stroke-dashoffset: 0; animation: sd-draw .36s ease-out .12s both; }
+.sd-confirm__t { font: 600 18px/24px var(--font-sans); color: var(--ink); }
+.sd-confirm__d { font: 400 15px/22px var(--font-sans); color: var(--ink); }
+.sd-confirm__d .sd-code { font-weight: 500; }
+.sd-confirm--fail { background: var(--danger-tint); border-color: var(--danger); }
+.sd-confirm--fail .sd-confirm__icon { background: var(--danger); }
+.sd-confirm--fail .sd-confirm__icon::before { border-color: var(--danger); }
+@keyframes sd-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes sd-draw { from { stroke-dashoffset: 24; } }
+@keyframes sd-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
-  .sd-status--live::before { animation: none; }
+  .sd-status--live::before, .sd-skeleton, .sd-confirm, .sd-confirm__icon path { animation: none; }
+  .sd-confirm__icon::before { animation: none; opacity: 0; }
+  .sd-spinner, .sd-steps li[data-state="now"] .sd-steps__mark::after { animation-duration: 2.4s; }
+  .sd-progress--indeterminate .sd-progress__bar { animation: none; width: 100%; opacity: .5; }
+  .sd-switch input::after, .sd-progress__bar { transition: none; }
 }

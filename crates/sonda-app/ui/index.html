@@ -12,43 +12,46 @@
 <body class="sd-root">
 <aside class="side">
   <div class="brand">
-    <picture>
-      <source srcset="assets/sonda-mark-inverse.svg" media="(prefers-color-scheme: dark)">
-      <img src="assets/sonda-mark-color.svg" width="32" height="32" alt="">
-    </picture>
-    <div>
-      <h1>Sonda</h1>
-      <p class="caption" id="tagline"></p>
-    </div>
+    <img class="logo-light" src="assets/sonda-mark-color.svg" width="32" height="32" alt="">
+    <img class="logo-dark" src="assets/sonda-mark-inverse.svg" width="32" height="32" alt="">
+    <h1>Sonda</h1>
   </div>
 
-  <nav class="nav" id="tabs"></nav>
+  <nav class="sd-nav__list" id="tabs"></nav>
 
   <form class="settings" id="settings" novalidate>
     <h2 class="label" id="label-settings"></h2>
-    <label class="toggle">
+    <label class="sd-switch">
       <span id="label-sim"></span>
       <input type="checkbox" role="switch" id="set-sim">
     </label>
-    <label class="toggle">
+    <label class="sd-switch">
       <span id="label-hide"></span>
       <input type="checkbox" role="switch" id="set-hide">
     </label>
-    <label class="field">
-      <span id="label-lang"></span>
-      <select id="set-lang">
-        <option value="en">English</option>
-        <option value="hr">Hrvatski</option>
-      </select>
-    </label>
+    <div class="sd-field">
+      <span class="sd-field__label" id="label-lang"></span>
+      <div class="sd-seg sd-seg--full" id="set-lang" role="group" aria-labelledby="label-lang">
+        <button type="button" data-value="en" lang="en">EN</button>
+        <button type="button" data-value="hr" lang="hr">HR</button>
+      </div>
+    </div>
+    <div class="sd-field">
+      <span class="sd-field__label" id="label-theme"></span>
+      <div class="sd-seg sd-seg--full" id="set-theme" role="group" aria-labelledby="label-theme">
+        <button type="button" data-value="system" id="theme-system"></button>
+        <button type="button" data-value="light" id="theme-light"></button>
+        <button type="button" data-value="dark" id="theme-dark"></button>
+      </div>
+    </div>
     <details class="advanced">
       <summary id="label-advanced"></summary>
-      <label class="field">
-        <span id="label-ip"></span>
-        <input type="text" id="set-ip" autocomplete="off" autocapitalize="off"
+      <div class="sd-field">
+        <label class="sd-field__label" id="label-ip" for="set-ip"></label>
+        <input type="text" class="sd-input" id="set-ip" autocomplete="off" autocapitalize="off"
           spellcheck="false" maxlength="15" aria-describedby="ip-hint">
-        <small id="ip-hint"></small>
-      </label>
+        <span class="sd-field__hint" id="ip-hint"></span>
+      </div>
     </details>
   </form>
 
@@ -61,6 +64,10 @@
     <header class="intro">
       <h2 class="title" id="view-title"></h2>
       <p id="view-text"></p>
+      <div class="sd-field pick" id="pick" hidden>
+        <label class="sd-field__label" id="label-pick" for="set-recording"></label>
+        <select class="sd-input" id="set-recording"></select>
+      </div>
       <div class="actions" id="actions"></div>
     </header>
     <p class="status caption" id="status" role="status" aria-live="polite"></p>
@@ -69,6 +76,7 @@
 </main>
 <script src="strings.js"></script>
 <script src="render.js"></script>
+<script src="trace.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

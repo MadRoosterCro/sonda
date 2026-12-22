@@ -109,13 +109,46 @@ function renderConnection(t, conn, sim) {
   return nodes;
 }
 
-function renderCheck(t, data) {
-  const message = data.vinMismatch ? t.mismatch : data.engineAnswers ? t.ok : t.noEngine;
+const CONFIRM_ICONS = { ok: "M5 12.5l4.5 4.5L19 7.5", fail: "M7 7l10 10M17 7L7 17" };
+
+// The outcome of an important step, with the proof and the next thing to do.
+function confirmBlock(ok, title, detail, next) {
+  const node = el("div", ok ? "sd-confirm" : "sd-confirm sd-confirm--fail");
+  node.setAttribute("role", ok ? "status" : "alert");
+  const icon = el("span", "sd-confirm__icon");
+  const drawing = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
+  drawing.append(svg("path", { d: ok ? CONFIRM_ICONS.ok : CONFIRM_ICONS.fail }));
+  icon.append(drawing);
+  const text = el("div");
+  const sentence = el("div", "sd-confirm__d");
+  sentence.append(...detail);
+  text.append(el("div", "sd-confirm__t", title), sentence);
+  const button = el("button", `sd-btn sd-btn--${ok ? "primary" : "secondary"}`, next.label);
+  button.type = "button";
+  button.addEventListener("click", next.run);
+  node.append(icon, text, button);
+  return node;
+}
+
+// `next` is the read to offer after a good check, `retry` the one after a bad check.
+function renderCheck(t, data, common, steps) {
   const pairs = [
     [t.vinGateway, data.vinGateway || t.missing],
     [t.vinEngine, data.vinEngine || t.missing],
   ];
-  return [panel(el("h3", "", message), facts(pairs))];
+  const good = data.engineAnswers && !data.vinMismatch;
+  const vin = data.vinEngine || data.vinGateway || t.missing;
+  const proof = [`${t.car} `, code(vin, true), ` ${t.answers(data.link)}`];
+  const head = good
+    ? confirmBlock(true, t.okTitle, proof, steps.next)
+    : data.vinMismatch
+      ? confirmBlock(false, t.mismatchTitle, [t.mismatch], steps.retry)
+      : confirmBlock(false, t.noEngineTitle, [t.noEngine], steps.retry);
+  return [head, panel(facts(pairs))];
+}
+
+function renderCheckFailed(t, steps) {
+  return [confirmBlock(false, t.failTitle, [t.failText], steps.retry), renderAdvice(t)];
 }
 
 function renderAdvice(t) {
