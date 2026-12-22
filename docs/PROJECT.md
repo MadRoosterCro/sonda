@@ -51,6 +51,8 @@ Run the app in development with `cargo run -p sonda-app`.
   second and by more than a fixed amount per value (10 kPa boost, 50 bar rail, 5
   points for percentages). These limits are assumptions of this project, not BMW
   figures.
+- `progress`: the steps of a slow read (module scan, then one step per module),
+  as text for the terminal and as data for the window.
 - `drive`: the recording loop with automatic reconnect. `files`: names and writes
   reports. Both are shared by the command line and the app.
 - `sim`: a simulated car used by `--sim` and by tests.
@@ -133,7 +135,5 @@ when the owner asked for the Tauri app the same day.
   with simulated data, not inside the app itself. Windows, Linux, iOS and Android
   builds were not tried. Mobile builds need the Tauri CLI, Xcode and Android Studio.
 - The window's scripts have no automated test in the repository.
-- Stopping a recording is noticed between steps. During the first module scan, with
-  the engine off, that can take about a minute; the window shows "Stopping" meanwhile.
 - The analysis charts were tried on simulated recordings only. On the real car the
   commanded and actual values come from composite PIDs whose layout is not confirmed.

@@ -10,7 +10,7 @@ use crate::clock;
 use crate::error::{Error, Result};
 use crate::pids::{round2, Pid, PIDS};
 use crate::transport::{Car, ENGINE, FUNCTIONAL};
-use crate::uds::{hex, read_pid, scan_modules, PidMethod};
+use crate::uds::{hex, read_pid, scan_modules_while, PidMethod};
 
 /// Slow values (temperatures...) are read every this many cycles.
 const SLOW_EVERY: u64 = 10;
@@ -54,16 +54,27 @@ fn answers_as_engine(car: &mut Car, address: u8) -> Result<bool> {
 
 /// Finds the engine control module. Does not assume 0x12: it checks.
 pub fn find_engine(car: &mut Car) -> Result<Option<u8>> {
+    find_engine_while(car, &|| true)
+}
+
+/// Like `find_engine`, but gives up the slow search once `keep_going` returns `false`.
+pub fn find_engine_while(car: &mut Car, keep_going: &dyn Fn() -> bool) -> Result<Option<u8>> {
     if answers_as_engine(car, ENGINE)? {
         return Ok(Some(ENGINE));
     }
     if let Some(reply) = soft(car.request(FUNCTIONAL, &[0x01, 0x0C], Duration::from_secs(1)))? {
         return Ok(Some(reply.source));
     }
-    for address in scan_modules(car, |_, _| {})? {
+    for address in scan_modules_while(car, |_, _| keep_going())? {
+        if !keep_going() {
+            return Ok(None);
+        }
         if address != ENGINE && answers_as_engine(car, address)? {
             return Ok(Some(address));
         }
+    }
+    if !keep_going() {
+        return Ok(None);
     }
     // last option: 0x12 exists but gives no OBD PIDs
     Ok(crate::uds::engine_answers(car)?.then_some(ENGINE))

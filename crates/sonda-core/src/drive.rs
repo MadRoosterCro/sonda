@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use crate::error::{Error, Result};
 use crate::i18n::tr;
-use crate::record::{find_engine, probe, Latest, Recorder};
+use crate::record::{find_engine_while, probe, Latest, Recorder};
 use crate::session::Options;
 use crate::transport::Car;
 
@@ -95,7 +95,13 @@ impl Run<'_> {
             "the engine module does not answer (is the engine running?)",
             "računalo motora ne odgovara (radi li motor?)",
         );
-        let engine = find_engine(car)?.ok_or_else(|| Error::Link(no_engine.into()))?;
+        let stop = self.stop;
+        let found = find_engine_while(car, &|| !stop.load(Ordering::Relaxed))?;
+        if stop.load(Ordering::Relaxed) {
+            // stopped during the search: no probe, no file, no events
+            return Err(Error::Link("stopped".into()));
+        }
+        let engine = found.ok_or_else(|| Error::Link(no_engine.into()))?;
         let signals = probe(car, engine)?;
         if signals.is_empty() {
             return Err(Error::Link("the engine module gives no OBD values".into()));
@@ -181,6 +187,8 @@ pub fn run(
         match run.attempt() {
             Ok(()) => waiting = false,
             Err(e @ Error::Io(_)) => return Err(e),
+            // a search cut short by the stop is not a lost connection
+            Err(_) if run.stopped() => {}
             Err(e) if !waiting => {
                 (run.on_event)(Event::NoConnection(&e));
                 waiting = true;

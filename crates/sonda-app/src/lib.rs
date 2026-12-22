@@ -11,6 +11,7 @@ use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const RECORD_EVENT: &str = "record";
+const PROGRESS_EVENT: &str = "progress";
 
 #[derive(Default)]
 struct Recording {
@@ -28,6 +29,13 @@ fn out_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(base.join("Sonda"))
 }
 
+/// Sends the steps of a slow read to the window.
+fn progress_to(app: &AppHandle) -> impl FnMut(Value) + '_ {
+    move |step| {
+        let _ = app.emit(PROGRESS_EVENT, step);
+    }
+}
+
 // `async` keeps a read, which can take a minute, off the window's thread.
 #[tauri::command(async)]
 fn check(request: Request) -> Result<Value, String> {
@@ -36,12 +44,12 @@ fn check(request: Request) -> Result<Value, String> {
 
 #[tauri::command(async)]
 fn read_faults(app: AppHandle, request: Request) -> Result<Value, String> {
-    commands::read_faults(&request, &out_dir(&app)?)
+    commands::read_faults(&request, &out_dir(&app)?, &mut progress_to(&app))
 }
 
 #[tauri::command(async)]
 fn read_versions(app: AppHandle, request: Request, all: bool) -> Result<Value, String> {
-    commands::read_versions(&request, all, &out_dir(&app)?)
+    commands::read_versions(&request, all, &out_dir(&app)?, &mut progress_to(&app))
 }
 
 #[tauri::command(async)]

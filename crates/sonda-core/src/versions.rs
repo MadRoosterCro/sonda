@@ -13,6 +13,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
+use crate::progress::Progress;
 use crate::session::{Options, Session};
 use crate::transport::{Car, ENGINE, GEARBOX};
 use crate::uds::{hex, module_name, read_did, scan_modules};
@@ -170,15 +171,31 @@ pub fn verdict_of(modules: &[Value]) -> Verdict {
 }
 
 /// Reads engine and gearbox, or every module with `all`, and builds the report value.
-pub fn collect(session: &mut Session, options: &Options, all: bool) -> Result<Value> {
+pub fn collect(
+    session: &mut Session,
+    options: &Options,
+    all: bool,
+    mut progress: impl FnMut(Progress),
+) -> Result<Value> {
     let addresses = if all {
-        scan_modules(&mut session.car, |_, _| {})?
+        let found = scan_modules(&mut session.car, |address, found| {
+            progress(Progress::Scan { address, found });
+        })?;
+        progress(Progress::ScanDone);
+        found
     } else {
         vec![ENGINE, GEARBOX]
     };
+    let total = addresses.len();
     let mut modules = Vec::new();
-    for address in addresses {
+    for (index, address) in addresses.into_iter().enumerate() {
         modules.push(read_module(&mut session.car, address)?);
+        progress(Progress::Read {
+            address,
+            done: index + 1,
+            total,
+            summary: String::new(),
+        });
     }
     Ok(json!({
         "time": crate::clock::iso_seconds(),

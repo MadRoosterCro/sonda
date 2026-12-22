@@ -13,6 +13,7 @@ use sonda_core::drive::{self, Event, Plan};
 use sonda_core::files::{output_path, save};
 use sonda_core::i18n::{detect_lang, set_lang, tr};
 use sonda_core::pids::{round2, Pid};
+use sonda_core::progress::{Progress, SCAN_LAST};
 use sonda_core::record::{find_engine, missing, probe, Signal};
 use sonda_core::session::{Options, Session};
 use sonda_core::uds::hex;
@@ -97,10 +98,24 @@ fn save_all(files: &[(PathBuf, String)]) -> (Vec<&PathBuf>, Option<String>) {
     (saved, None)
 }
 
+/// A step of a slow read, as the window gets it.
+fn progress_json(step: &Progress) -> Value {
+    match step {
+        Progress::Scan { address, found } => {
+            json!({ "phase": "scan", "done": address, "total": SCAN_LAST, "found": found })
+        }
+        Progress::ScanDone => json!({ "phase": "scan_done" }),
+        Progress::Read { done, total, .. } => {
+            json!({ "phase": "read", "done": done, "total": total })
+        }
+    }
+}
+
 /// Reads all faults and saves the report as JSON and as text in `out`.
-pub fn read_faults(request: &Request, out: &Path) -> Reply {
+pub fn read_faults(request: &Request, out: &Path, emit: &mut dyn FnMut(Value)) -> Reply {
     let (options, mut session) = connect(request)?;
-    let report = faults::collect(&mut session, &options, |_| {}).map_err(text)?;
+    let report =
+        faults::collect(&mut session, &options, |step| emit(progress_json(&step))).map_err(text)?;
     let files = [
         (
             output_path(out, "faults", options.sim, "json"),
@@ -129,9 +144,17 @@ fn verdict_json(verdict: &Verdict) -> Value {
 }
 
 /// Reads versions and programming dates and saves the report as JSON in `out`.
-pub fn read_versions(request: &Request, all: bool, out: &Path) -> Reply {
+pub fn read_versions(
+    request: &Request,
+    all: bool,
+    out: &Path,
+    emit: &mut dyn FnMut(Value),
+) -> Reply {
     let (options, mut session) = connect(request)?;
-    let report = versions::collect(&mut session, &options, all).map_err(text)?;
+    let report = versions::collect(&mut session, &options, all, |step| {
+        emit(progress_json(&step));
+    })
+    .map_err(text)?;
     let files = [(
         output_path(out, "versions", options.sim, "json"),
         pretty(&report),
@@ -318,21 +341,35 @@ mod tests {
     #[test]
     fn versions_carry_a_verdict_and_are_saved() {
         let out = Out::new("versions");
-        let reply = read_versions(&sim(false, "en"), false, &out.0).unwrap();
+        let reply = read_versions(&sim(false, "en"), false, &out.0, &mut |_| {}).unwrap();
         assert_eq!(reply["verdict"]["kind"], "gearbox_before_engine");
         assert_eq!(reply["verdict"]["gearbox"], "2022-11-05");
         assert_eq!(reply["report"]["modules"].as_array().unwrap().len(), 2);
         let saved = std::fs::read_to_string(reply["saved"][0].as_str().unwrap()).unwrap();
         let on_disk: Value = serde_json::from_str(&saved).unwrap();
         assert_eq!(on_disk, reply["report"]);
-        let all = read_versions(&sim(false, "en"), true, &out.0).unwrap();
+        let mut steps = Vec::new();
+        let all = read_versions(&sim(false, "en"), true, &out.0, &mut |s| steps.push(s)).unwrap();
+        assert_eq!(
+            steps[0],
+            json!({ "phase": "scan", "done": 1, "total": 239, "found": 0 })
+        );
+        assert_eq!(
+            steps.last().unwrap(),
+            &json!({ "phase": "read", "done": 6, "total": 6 })
+        );
+        assert!(steps.contains(&json!({ "phase": "scan_done" })));
         assert_eq!(all["report"]["modules"].as_array().unwrap().len(), 6);
     }
 
     #[test]
     fn faults_are_saved_with_the_vin_hidden_when_asked() {
         let out = Out::new("faults");
-        let reply = read_faults(&sim(true, "en"), &out.0).unwrap();
+        let mut steps = Vec::new();
+        let reply = read_faults(&sim(true, "en"), &out.0, &mut |s| steps.push(s)).unwrap();
+        let reads: Vec<&Value> = steps.iter().filter(|s| s["phase"] == "read").collect();
+        assert_eq!(reads.len(), 6);
+        assert_eq!(reads[2], &json!({ "phase": "read", "done": 3, "total": 6 }));
         assert_eq!(reply["report"]["total_faults"], 3);
         for path in reply["saved"].as_array().unwrap() {
             let content = std::fs::read_to_string(path.as_str().unwrap()).unwrap();
@@ -397,11 +434,11 @@ mod tests {
         std::fs::create_dir_all(&out.0).unwrap();
         let not_a_folder = out.0.join("file");
         std::fs::write(&not_a_folder, "x").unwrap();
-        let reply = read_faults(&sim(false, "en"), &not_a_folder).unwrap();
+        let reply = read_faults(&sim(false, "en"), &not_a_folder, &mut |_| {}).unwrap();
         assert_eq!(reply["report"]["total_faults"], 3);
         assert_eq!(reply["saved"].as_array().unwrap().len(), 0);
         assert!(reply["saveError"].as_str().unwrap().contains("file"));
-        let ok = read_versions(&sim(false, "en"), false, &out.0).unwrap();
+        let ok = read_versions(&sim(false, "en"), false, &out.0, &mut |_| {}).unwrap();
         assert!(ok["saveError"].is_null());
     }
 

@@ -93,6 +93,18 @@ pub fn read_vin(car: &mut Car, target: u8) -> Result<Option<String>> {
 
 /// Addresses of all modules that answer TesterPresent, positively or with a refusal.
 pub fn scan_modules(car: &mut Car, mut progress: impl FnMut(u8, usize)) -> Result<Vec<u8>> {
+    scan_modules_while(car, |address, found| {
+        progress(address, found);
+        true
+    })
+}
+
+/// Like `scan_modules`, but ends early, with what it has found, once `progress`
+/// returns `false`. A full scan of a silent car takes about a minute.
+pub fn scan_modules_while(
+    car: &mut Car,
+    mut progress: impl FnMut(u8, usize) -> bool,
+) -> Result<Vec<u8>> {
     let mut found = Vec::new();
     for address in 0x01..0xF0u8 {
         if address == TESTER || address == FUNCTIONAL {
@@ -103,7 +115,9 @@ pub fn scan_modules(car: &mut Car, mut progress: impl FnMut(u8, usize)) -> Resul
             Err(Error::NoResponse(_)) => {}
             Err(e) => return Err(e),
         }
-        progress(address, found.len());
+        if !progress(address, found.len()) {
+            break;
+        }
     }
     Ok(found)
 }

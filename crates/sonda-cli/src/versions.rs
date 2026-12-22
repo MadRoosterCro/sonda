@@ -109,7 +109,7 @@ fn print_verdict(verdict: &Verdict) {
 
 pub fn run(ctx: &Ctx, all: bool) -> Result<ExitCode> {
     let mut session = ctx.connect_or_hint()?;
-    let result = collect(&mut session, &ctx.options, all)?;
+    let result = collect(&mut session, &ctx.options, all, |_| {})?;
     let modules = result["modules"].as_array().cloned().unwrap_or_default();
     modules.iter().for_each(print_module);
     println!();

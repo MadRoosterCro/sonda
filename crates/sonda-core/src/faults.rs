@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
 use crate::i18n::tr;
+use crate::progress::Progress;
 use crate::session::{Options, Session};
 use crate::transport::Car;
 use crate::uds::{hex, module_name, scan_modules};
@@ -150,16 +151,14 @@ pub fn read_module(car: &mut Car, address: u8) -> Result<Value> {
 }
 
 /// Scans for modules and reads the fault memory of each one.
-pub fn read_all(car: &mut Car, mut progress: impl FnMut(&str)) -> Result<Vec<Value>> {
+pub fn read_all(car: &mut Car, mut progress: impl FnMut(Progress)) -> Result<Vec<Value>> {
     let addresses = scan_modules(car, |address, found| {
-        progress(&format!(
-            "\r  0x{address:02X}   {}: {found}",
-            tr("modules found", "pronađeno modula")
-        ));
+        progress(Progress::Scan { address, found });
     })?;
-    progress("\n");
+    progress(Progress::ScanDone);
+    let total = addresses.len();
     let mut modules = Vec::new();
-    for address in addresses {
+    for (index, address) in addresses.into_iter().enumerate() {
         let module = read_module(car, address)?;
         let summary = match module.get("note").and_then(Value::as_str) {
             Some(note) => note.to_string(),
@@ -169,10 +168,12 @@ pub fn read_all(car: &mut Car, mut progress: impl FnMut(&str)) -> Result<Vec<Val
                 module["faults"].as_array().map_or(0, Vec::len)
             ),
         };
-        progress(&format!(
-            "  0x{address:02X} {:<30} {summary}\n",
-            module_name(address)
-        ));
+        progress(Progress::Read {
+            address,
+            done: index + 1,
+            total,
+            summary,
+        });
         modules.push(module);
     }
     Ok(modules)
@@ -189,7 +190,7 @@ pub fn count(modules: &[Value]) -> usize {
 pub fn collect(
     session: &mut Session,
     options: &Options,
-    progress: impl FnMut(&str),
+    progress: impl FnMut(Progress),
 ) -> Result<Value> {
     let modules = read_all(&mut session.car, progress)?;
     let vin = session.best_vin()?;

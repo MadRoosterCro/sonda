@@ -238,6 +238,19 @@ mod tests {
     }
 
     #[test]
+    fn a_scan_ends_early_when_told_to() {
+        let mut car = car();
+        let mut last = 0;
+        let found = uds::scan_modules_while(&mut car, |address, _| {
+            last = address;
+            address < 0x20
+        })
+        .unwrap();
+        assert_eq!(found, vec![0x10, 0x12, 0x18]);
+        assert_eq!(last, 0x20);
+    }
+
+    #[test]
     fn reads_faults_without_clearing_anything() {
         let mut car = car();
         let modules = faults::read_all(&mut car, |_| {}).unwrap();

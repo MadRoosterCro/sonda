@@ -179,7 +179,22 @@ function connectionFrom(data) {
 function setBusy(action) {
   state.busy = action !== null;
   state.busyAction = action;
+  byId("progress").hidden = true;
   drawActions();
+}
+
+// A step of a slow read: the module scan first, then one step per module read.
+function onProgress(step) {
+  const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
+  if (!state.busy || !step || (step.phase !== "scan" && step.phase !== "read")) return;
+  const t = strings();
+  const [done, total] = [count(step.done), count(step.total)];
+  const scanning = step.phase === "scan";
+  const label = scanning ? t.scanStep(count(step.found)) : t.readStep(done, total);
+  byId("progress-label").textContent = label;
+  const share = total ? Math.min(done / total, 1) : 0;
+  byId("progress-bar").style.setProperty("--p", `${Math.round(share * 100)}%`);
+  byId("progress").hidden = false;
 }
 
 // Shows how long a read has been running, so a slow car never looks like a hang.
@@ -412,6 +427,7 @@ function listenForRecording() {
   const events = window.__TAURI__ && window.__TAURI__.event;
   if (!events) return;
   events.listen("record", (message) => onRecordEvent(message.payload));
+  events.listen("progress", (message) => onProgress(message.payload));
   invoke("is_recording", {}).then((active) => {
     state.rec.active = active === true;
     drawRecording();

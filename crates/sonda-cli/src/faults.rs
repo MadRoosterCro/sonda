@@ -21,8 +21,8 @@ pub fn run(ctx: &Ctx) -> Result<ExitCode> {
             "Tražim module (do oko minute)..."
         )
     );
-    let result = collect(&mut session, &ctx.options, |text| {
-        print!("{text}");
+    let result = collect(&mut session, &ctx.options, |step| {
+        print!("{}", step.text());
         let _ = std::io::stdout().flush();
     })?;
     let text = report(&result);

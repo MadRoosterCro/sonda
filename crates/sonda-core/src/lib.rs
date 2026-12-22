@@ -15,6 +15,7 @@ pub mod hsfz;
 pub mod i18n;
 pub mod net;
 pub mod pids;
+pub mod progress;
 pub mod record;
 pub mod safety;
 pub mod session;
