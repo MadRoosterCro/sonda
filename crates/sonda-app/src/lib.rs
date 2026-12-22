@@ -15,7 +15,9 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 const RECORD_EVENT: &str = "record";
 const PROGRESS_EVENT: &str = "progress";
+#[cfg(target_os = "macos")]
 const SETTINGS_EVENT: &str = "open-settings";
+#[cfg(target_os = "macos")]
 const SETTINGS_MENU: &str = "settings";
 const MAX_LABEL_CHARS: usize = 40;
 
