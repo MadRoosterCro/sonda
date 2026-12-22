@@ -233,8 +233,11 @@ function shelfHead(t, model, on) {
     const label = model.selecting ? t.done : t.select;
     const flip = () => on.selecting(!model.selecting);
     const toggle = smallButton("ghost", label, flip, null, "shelf-select");
-    toggle.classList.add("shelf-end");
-    row.append(toggle);
+    const all = smallButton("ghost", t.selectAll, on.selectAll, null, "shelf-all");
+    // while choosing, the head carries both, so the bar below stays one line
+    const ends = model.selecting ? [all, toggle] : [toggle];
+    ends[0].classList.add("shelf-end");
+    row.append(...ends);
   }
   const head = [row];
   // a search or an order that is in force keeps its controls, however short the list
@@ -250,7 +253,8 @@ function shelfHead(t, model, on) {
 function emptyShelf(t, on) {
   const box = el("div", "shelf-pad");
   const node = el("div", "sd-empty");
-  const open = button("secondary", t.open, on.openRecord);
+  // the only thing to do on the screen, so it is the main button
+  const open = button("primary", t.open, on.openRecord);
   open.id = "shelf-empty-open";
   node.append(el("div", "sd-empty__t", t.noneTitle), el("div", "sd-empty__d", t.none), open);
   box.append(node);
@@ -278,12 +282,13 @@ function shelfBody(t, model, on) {
 function bulkBar(t, model, on) {
   const bar = el("div", "sd-bulk");
   const chosen = model.shown.filter((recording) => model.selected.has(recording.name));
-  const count = t.chosen(chosen.length, model.locale);
-  const text = `${count} \u00b7 ${sizeText(totalSize(chosen), model.locale)}`;
+  const text = el("span", "sd-bulk__n", t.chosen(chosen.length, model.locale));
+  // the size is the first thing to go when the window is too narrow for one line
+  const size = ` \u00b7 ${sizeText(totalSize(chosen), model.locale)}`;
+  text.append(el("span", "bulk-size", size));
   const move = smallButton("danger", t.move, on.moveSelected, "trash", "shelf-move");
   move.disabled = !chosen.length;
-  const all = smallButton("ghost", t.selectAll, on.selectAll, null, "shelf-all");
-  bar.append(el("span", "sd-bulk__n", text), all, move);
+  bar.append(text, move);
   return bar;
 }
 

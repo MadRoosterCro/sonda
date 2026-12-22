@@ -185,6 +185,18 @@ App:
   memory by kind of read, so trying again never reads the car, and the window can only
   ask for them to be saved, not send content to write. Numbers, percentages and dates
   in the window go through `Intl` in the language of the interface.
+- Faults are listed by module, as the design system's `ScreenGreske` sets out: a row
+  per module that opens and closes, modules with active faults first, then stored,
+  then historic; modules without faults share one closed row, and a module that did
+  not answer has a row of its own. A filter shows all faults or only the active ones;
+  the choice is a setting. The saved files always hold everything. Under 760 px the
+  table stacks.
+- Analysis additions: a summary above the charts gives the number of marked
+  deviations and what was compared; a recording has no count of pulls, so none is
+  shown. While choosing recordings, "Select all" and "Done" sit in the head of the
+  list. In the Deleted tab Enter restores and Delete asks before erasing. A restored
+  recording gets its own name back; only when that is taken it gets `-restored`, then
+  `-restored-2`.
 - The Analysis view lists the recordings in a pane beside the open one, as the design
   system's `ScreenAnaliza` sets out: grouped by day, newest first, with search and
   sort from 8 recordings on. A click or Enter opens a recording and analyses it; there
@@ -200,9 +212,7 @@ App:
   others can, also while a recording runs.
 - The Deleted tab shows that folder while it holds any recording. Restore moves a
   file back; when its name is taken it becomes `<name>-restored.csv`, then
-  `-restored-2` and so on, and nothing is replaced. The design system asks for
-  " (vraćeno)" there, which the rule for recording names (ASCII letters, digits, `_`,
-  `-`, `.`) does not allow. "Delete permanently" is the only place where the app
+  `-restored-2` and so on, and nothing is replaced. "Delete permanently" is the only place where the app
   erases a recording: one named file in `Deleted`, after a dialog. The app never
   empties that folder by itself.
 - Every one of these commands takes only a plain recording name, never a path, and

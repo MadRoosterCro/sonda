@@ -111,7 +111,11 @@ const ACTIONS = {
     hidden: () => !state.busy && state.results.check !== undefined && !checkGood(),
     keys: `${MOD}R`,
   }],
-  faults: [{ label: (t) => t.run, command: "read_faults", args: () => ({}) }],
+  faults: [{
+    label: (t) => (state.results.faults ? t.again : t.run),
+    command: "read_faults",
+    args: () => ({}),
+  }],
   versions: [
     { label: (t) => t.run, command: "read_versions", args: () => ({ all: false }) },
     {
@@ -310,9 +314,24 @@ function showView(view) {
   const actions = {
     again: { label: t.faults.again, run: () => run("faults", ACTIONS.faults[0]) },
     show: (name) => showSaved(view, name),
+    view: faultView(data),
+    filter: (filter) => {
+      state.settings.faultFilter = filter;
+      saveSettings();
+      showView(view);
+    },
+    redraw: () => showView(view),
     retry: () => saveAgain(view),
   };
   showResult(RENDERERS[view](t[view], data, t, actions));
+}
+
+// What is open and closed in the fault list, kept with the read it belongs to, and
+// the filter, which is a setting.
+function faultView(data) {
+  if (!data.listView) data.listView = { closed: new Set(), cleanOpen: false };
+  data.listView.filter = state.settings.faultFilter;
+  return data.listView;
 }
 
 // Opens the folder with a saved file marked. A failure is said above the result.

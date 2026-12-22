@@ -79,6 +79,7 @@ function cleanSettings(raw) {
   settings.massKg = null;
   settings.ratedKw = null;
   settings.car = null;
+  settings.faultFilter = "all";
   if (!raw || typeof raw !== "object") return settings;
   if (typeof raw.sim === "boolean") settings.sim = raw.sim;
   if (typeof raw.hideVin === "boolean") settings.hideVin = raw.hideVin;
@@ -93,5 +94,6 @@ function cleanSettings(raw) {
     }
   }
   settings.car = cleanCar(raw.car);
+  if (raw.faultFilter === "active") settings.faultFilter = raw.faultFilter;
   return settings;
 }

@@ -83,6 +83,13 @@ main { overflow-y: auto; min-width: 0; }
 .sd-faults .sd-code.wrap { overflow-wrap: anywhere; white-space: normal; }
 .sd-faults td:first-child { white-space: nowrap; }
 button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
+/* The fault list sits in a pane, so the table has no frame of its own. */
+.sd-faults--plain { border: 0; border-radius: 0; box-shadow: none; }
+.group-role, .group-aside { font-weight: 400; color: var(--ink-muted); }
+.group-aside { float: right; font: 400 13px/22px var(--font-sans); }
+/* stacked, the description goes under the code and the state */
+.sd-faults--stack td.desc { order: 1; }
+.sd-faults__group:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 @media (max-width: 759px) {
   /* in a narrow window the saved row keeps only the icons of its actions */
   .sd-saved__actions .sd-btn > span { display: none; }
@@ -138,8 +145,11 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-2); m
 .page:has(.shelf) { max-width: 1280px; }
 .shelf { margin-top: var(--space-4); }
 .shelf > .sd-pane { align-self: start; min-height: 320px; max-height: 100%; }
-.shelf .sd-bulk { flex-wrap: wrap; }
-.shelf .sd-bulk__n { white-space: nowrap; }
+.shelf .sd-bulk__n { min-width: 0; }
+@media (max-width: 400px) {
+  /* the selection bar stays one line: the size goes first */
+  .bulk-size { display: none; }
+}
 /* From 760 px the list and the open recording each scroll by themselves, so the
    notice at the foot of the list is always on screen. */
 @media (min-width: 760px) {

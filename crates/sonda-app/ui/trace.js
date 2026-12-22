@@ -324,20 +324,31 @@ function verdict(t, traces, flagged) {
 function renderAnalysis(t, data, common) {
   const seconds = formatNumber(Math.round(data.duration_s), common.locale);
   const flagged = data.traces.filter((trace) => trace.gaps.length).length;
-  const summary = panel(
-    el("h3", "", verdict(t, data.traces, flagged)),
-    el("p", "note", t.summary(formatNumber(data.rows, common.locale), seconds)),
-    code(data.name, true),
-    el("p", "note", t.rule),
-  );
+  // the figure is what the analysis counted: marked deviations, never a diagnosis
+  const marked = data.traces.reduce((sum, trace) => sum + trace.gaps.length, 0);
+  const said = verdict(t, data.traces, flagged);
+  const read = t.summary(formatNumber(data.rows, common.locale), seconds);
+  const compared = data.traces.some((trace) => Array.isArray(trace.setpoint));
+  // a count of deviations means something only where there was something to compare
+  let summary = panel(el("h3", "", said), el("p", "note", read));
+  if (compared) {
+    summary = el("div", "sd-summary");
+    summary.append(
+      el("span", "sd-summary__n", formatNumber(marked, common.locale)),
+      el("span", "sd-summary__t", said),
+      el("span", "sd-summary__d", read),
+    );
+  }
+  const rule = el("p", "note", t.rule);
   const power = powerPanel(t, data, common.locale);
-  if (!data.traces.length) return [summary, power, panel(el("h3", "", t.noTraces))];
+  if (!data.traces.length) return [summary, rule, power, panel(el("h3", "", t.noTraces))];
   const drawn = data.power && data.power.trace;
   const traces = drawn ? [data.power.trace, ...data.traces] : data.traces;
   // one time span for every panel, so the same moment sits at the same place in all
   const times = traces.flatMap((trace) => [trace.t[0], trace.t[trace.t.length - 1]]);
   const span = [Math.min(...times), Math.max(...times)];
-  return [summary, power, ...traces.map((trace) => traceFigure(t, trace, common.locale, span))];
+  const figures = traces.map((trace) => traceFigure(t, trace, common.locale, span));
+  return [summary, rule, power, ...figures];
 }
 
 // What the estimate says, or why there is none: a title, the share of the expected

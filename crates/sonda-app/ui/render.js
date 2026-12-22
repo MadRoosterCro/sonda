@@ -53,7 +53,8 @@ function formatPercent(share, locale, signed) {
 function clockTime(iso, locale) {
   const time = new Date(iso);
   if (Number.isNaN(time.getTime())) return "";
-  return new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(time);
+  const clock = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+  return new Intl.DateTimeFormat(locale, clock).format(time);
 }
 
 function button(kind, label, run) {
@@ -154,6 +155,13 @@ function savedRow(common, reply, actions) {
   const acts = el("span", "sd-saved__actions");
   acts.append(show);
   row.append(shelfIcon("done"), when, file, acts);
+  return row;
+}
+
+// The saved row as a pane of its own, under a result that is not one pane.
+function savedPane(common, reply, actions) {
+  const row = savedRow(common, reply, actions);
+  if (!row) return null;
   const pane = el("section", "sd-pane");
   pane.append(row);
   return pane;
@@ -304,11 +312,6 @@ function renderAdvice(t) {
 const KIND_ORDER = ["active", "stored", "historic"];
 const KIND_STATUS = { active: "danger", stored: "caution", historic: "hollow" };
 
-function moduleCell(module) {
-  const address = "0x" + module.address.toString(16).toUpperCase().padStart(2, "0");
-  return [module.name + " ", code(address, true)];
-}
-
 const COPIED_MS = 1500;
 
 // A fault code that copies itself when clicked, and shows a check mark while it says so.
@@ -340,54 +343,11 @@ function storedText(t, fault, locale) {
   return t.storedAt(formatNumber(km, locale));
 }
 
-function faultRow(t, module, fault, locale) {
-  const stored = storedText(t, fault, locale);
-  const details = [
-    el("div", "muted", t.unknown),
-    el("div", "note", fault.status_text.join("; ")),
-    stored ? el("div", "note", stored) : null,
-  ];
-  const kind = status(KIND_STATUS[fault.kind] || "", t.kinds[fault.kind] || fault.kind);
-  const fresh = fault.new === true ? el("span", "sd-new", t.isNew) : null;
-  return [[copyCode(t, fault.code), fresh], moduleCell(module), details, kind];
-}
-
-// Active faults first, then stored, then historic. Modules without faults stay listed.
-function kindCount(modules, kind) {
-  return modules.flatMap((m) => m.faults).filter((fault) => fault.kind === kind).length;
-}
-
 // Engine, gearbox and stability come first among modules; the rest go by address.
 const MODULES_FIRST = [0x12, 0x18, 0x29];
 
-// Faults in the order they are listed: active, then stored, then historic, and within
-// each by module.
-function sortedFaults(modules) {
-  const place = (list, item) => (list.indexOf(item) + 1 || list.length + 1);
-  const found = modules.flatMap((m) => m.faults.map((f) => ({ module: m, fault: f })));
-  const key = ({ module, fault }) => [
-    place(KIND_ORDER, fault.kind), place(MODULES_FIRST, module.address), module.address,
-  ];
-  const compare = (a, b) => {
-    const [x, y] = [key(a), key(b)];
-    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
-  };
-  return found.sort(compare);
-}
-
-function faultRows(t, modules, locale) {
-  const found = sortedFaults(modules);
-  const rows = found.map(({ module, fault }) => faultRow(t, module, fault, locale));
-  for (const module of modules.filter((m) => m.note)) {
-    rows.push([code(DASH, true), moduleCell(module), el("div", "note", module.note), null]);
-  }
-  for (const module of modules.filter((m) => !m.note && !m.faults.length)) {
-    rows.push([code(DASH, true), moduleCell(module), null, status("ok", t.none)]);
-  }
-  return rows;
-}
-
-// `actions.again` reads once more.
+// `actions.again` reads once more; `actions.view` holds what is open in the list and
+// the filter, `actions.filter` chooses a filter and `actions.redraw` draws again.
 function renderFaults(t, reply, common, actions) {
   const data = reply.report;
   if (!data.modules.length) {
@@ -400,22 +360,14 @@ function renderFaults(t, reply, common, actions) {
     const clean = t.clean(data.modules.length);
     const text = time ? `${clean} ${t.readAt(time)}` : clean;
     const none = empty(t.cleanTitle, text, actions.again, true);
-    const parts = [saveNotice(common, reply, actions), none, savedRow(common, reply, actions)];
+    const parts = [saveNotice(common, reply, actions), none, savedPane(common, reply, actions)];
     return parts.filter(Boolean);
   }
-  const summary = panel(
-    el("h3", "", t.summary(data.modules.length, data.total_faults)),
-    el("p", "note", t.counts(...KIND_ORDER.map((kind) => kindCount(data.modules, kind)))),
-    data.vin ? code("VIN " + data.vin) : null,
-    el("p", "note", t.noMeaning),
-  );
-  const rows = faultRows(t, data.modules, common.locale);
   return [
     saveNotice(common, reply, actions),
     incompleteNote(common, reply),
-    summary,
-    table([t.code, t.module, t.details, t.status], rows),
-    savedRow(common, reply, actions),
+    ...faultList(t, reply, common, actions.view, actions),
+    el("p", "note", t.noMeaning),
   ].filter(Boolean);
 }
 
@@ -457,7 +409,7 @@ function renderVersions(t, data, common, actions) {
     incompleteNote(common, data),
     panel(head, el("p", "note", t.cvnNote)),
     ...data.report.modules.map((m) => versionModule(t, m)),
-    savedRow(common, data, actions),
+    savedPane(common, data, actions),
   ].filter(Boolean);
 }
 
@@ -477,7 +429,7 @@ function renderPids(t, data, common, actions) {
     panel(el("h3", "", t.engine(data.engine))),
     table(["PID", t.value, t.sample, t.raw], rows),
     panel(el("h3", "", t.missing(absent.length)), bullets(absent)),
-    savedRow(common, data, actions),
+    savedPane(common, data, actions),
   ].filter(Boolean);
 }
 

@@ -3,7 +3,8 @@ import { test } from "node:test";
 
 import { loadUi } from "./load.mjs";
 
-const ui = loadUi(["strings.js", "settings.js", "render.js", "trace.js"]);
+const FILES = ["strings.js", "settings.js", "render.js", "trace.js", "library.js", "faults.js"];
+const ui = loadUi(FILES);
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test("numbers follow the chosen language and keep one decimal", () => {
@@ -81,19 +82,6 @@ test("a recording is called clean only for values that have a commanded figure",
   assert.equal(verdict(t, [both, alone, alone], 0), "clean 1 of 3");
   assert.equal(verdict(t, [both, both], 0), "clean");
   assert.equal(verdict(t, [both, alone], 1), "found 1");
-});
-
-test("faults are listed active first, and within a status engine, gearbox, stability", () => {
-  const module = (address, ...kinds) => ({ address, faults: kinds.map((kind) => ({ kind })) });
-  const modules = [
-    module(0x10, "stored", "active"), module(0x12, "active"), module(0x29, "active"),
-    module(0x18, "historic", "active"), module(0x40, "odd"), module(0x01, "active"),
-  ];
-  const order = ui("sortedFaults")(modules).map((row) => `${row.fault.kind} ${row.module.address}`);
-  assert.deepEqual(plain(order), [
-    "active 18", "active 24", "active 41", "active 1", "active 16",
-    "stored 16", "historic 24", "odd 64",
-  ]);
 });
 
 test("the power panel says the figure, the share, or why there is none", () => {
@@ -181,4 +169,43 @@ test("the saved row names the table, or the last file when there is none", () =>
   assert.equal(file({ saved: ["/d/Sonda/faults_1.json", "/d/faults_1.txt"] }), "faults_1.txt");
   assert.equal(file({ saved: [] }), null);
   assert.equal(file({}), null);
+});
+
+test("faults are grouped by module, the worst module first, and a filter keeps the active", () => {
+  const module = (address, ...kinds) => ({ address, faults: kinds.map((kind) => ({ kind })) });
+  const modules = [
+    module(0x10, "stored", "active"), module(0x12, "stored"), module(0x29, "historic"),
+    module(0x18, "historic", "active"), module(0x40), module(0x01, "active"),
+    { ...module(0x60), note: "refused" },
+  ];
+  const groups = ui("faultGroups");
+  const all = groups(modules, "all");
+  const names = (list) => plain(list.map((entry) => (entry.module || entry).address));
+  assert.deepEqual(names(all.groups), [0x18, 0x01, 0x10, 0x12, 0x29]);
+  assert.deepEqual(plain(all.groups[0].faults.map((fault) => fault.kind)), ["active", "historic"]);
+  assert.deepEqual(plain(all.groups[0].counts), [1, 0, 1]);
+  assert.deepEqual(names(all.clean), [0x40]);
+  assert.deepEqual(names(all.silent), [0x60]);
+  const active = groups(modules, "active");
+  assert.deepEqual(names(active.groups), [0x18, 0x01, 0x10]);
+  assert.deepEqual(plain(active.groups[2].faults.map((fault) => fault.kind)), ["active"]);
+  // the counts of a group stay whole under the filter
+  assert.deepEqual(plain(active.groups[2].counts), [1, 1, 0]);
+  // a module that did not answer is said under both filters, a clean one is not
+  assert.deepEqual([active.clean.length, names(active.silent)], [0, [0x60]]);
+  const totals = ui("faultTotals")(modules);
+  assert.deepEqual({ ...totals }, { all: 7, active: 3, stored: 2, historic: 2 });
+});
+
+test("a group says its kinds with the right word for the count", () => {
+  const text = ui("countsText");
+  const strings = ui("STRINGS");
+  const croatian = "2 aktivne \u00b7 1 spremljena \u00b7 5 povijesnih";
+  assert.equal(text(strings.hr.faults, [2, 1, 5], "hr"), croatian);
+  assert.equal(text(strings.en.faults, [2, 0, 1], "en"), "2 active \u00b7 1 historical");
+  const parts = { ...ui("moduleParts")("DME/DDE (engine)") };
+  assert.deepEqual(parts, { short: "DME/DDE", role: "engine" });
+  assert.deepEqual({ ...ui("moduleParts")("unknown") }, { short: "unknown", role: "" });
+  assert.equal(ui("faultFilterOf")("active"), "active");
+  assert.equal(ui("faultFilterOf")("odd"), "all");
 });

@@ -29,14 +29,16 @@ test("stored settings keep only known keys of the right kind", () => {
   const stored = { sim: "yes", hideVin: true, lang: "hr", ip: "10.0.0.1", theme: "dark", x: 1 };
   assert.deepEqual(plain(cleanSettings(stored)), {
     sim: false, hideVin: true, lang: "hr", ip: "10.0.0.1", theme: "dark", hz: 5, dense: false,
-    ...NO_CAR,
+    ...NO_CAR, faultFilter: "all",
   });
+  assert.equal(cleanSettings({ faultFilter: "active" }).faultFilter, "active");
+  assert.equal(cleanSettings({ faultFilter: "odd" }).faultFilter, "all");
 });
 
 test("stored settings that make no sense fall back to the defaults", () => {
   const base = { sim: false, hideVin: false, lang: "en", ip: "", theme: "system", hz: 5 };
   base.dense = false;
-  const defaults = { ...base, ...NO_CAR };
+  const defaults = { ...base, ...NO_CAR, faultFilter: "all" };
   assert.deepEqual(plain(cleanSettings(null)), defaults);
   assert.deepEqual(plain(cleanSettings("text")), defaults);
   const odd = { lang: "toString", ip: "999.1.1.1", theme: "pink" };

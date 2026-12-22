@@ -303,6 +303,12 @@ function onRowClick(name, event) {
   openRecording(name);
 }
 
+// Enter on a deleted recording brings it back: the action that can be undone.
+function restoreFocused() {
+  const kept = state.library.removed.find((recording) => recording.name === state.shelf.focus);
+  if (kept) restoreRecording(kept);
+}
+
 function removeFocused() {
   const shelf = state.shelf;
   if (shelf.tab === "removed") {
@@ -331,8 +337,11 @@ function onListKey(event) {
   const held = IS_MAC ? event.metaKey : event.ctrlKey;
   const moves = ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key);
   const removes = event.key === "Delete" || (held && event.key === "Backspace");
+  // a held key moves through the list, but acts on a recording only once
+  if (event.repeat && !moves) return event.preventDefault();
   if (moves) stepFocus(event);
   else if (event.key === "Enter" && shelf.tab === "kept") openRecording(shelf.focus);
+  else if (event.key === "Enter") restoreFocused();
   else if (event.key === " " && shelf.selecting) toggleSelected(shelf.focus);
   else if (removes) removeFocused();
   else return;
@@ -464,6 +473,9 @@ async function restoreRecording(recording) {
   const shelf = state.shelf;
   const kept = recording.name;
   const next = focusAfter(shownNames(), [kept]);
+  // one at a time: a second key press would ask for a file that is already back
+  if (shelf.restoring) return;
+  shelf.restoring = true;
   try {
     const reply = await invoke("restore_recording", { request: request(), kept, name: kept });
     const name = String(reply.name);
@@ -474,6 +486,7 @@ async function restoreRecording(recording) {
     const retry = { label: s.retry, run: () => restoreRecording(recording) };
     setNotice(dangerNotice(s.notRestored, String(error), retry));
   }
+  shelf.restoring = false;
   await loadRecordings();
   focusRow();
 }

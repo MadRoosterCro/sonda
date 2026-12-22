@@ -198,7 +198,9 @@ fn free_name(name: &str, tag: &str, attempt: u32) -> String {
     match attempt {
         0 | 1 => name.to_string(),
         2 if !tag.is_empty() => format!("{stem}{tag}{SUFFIX}"),
-        n => format!("{stem}{tag}-{n}{SUFFIX}"),
+        n if tag.is_empty() => format!("{stem}-{n}{SUFFIX}"),
+        // the tag alone is the first of its kind, so the next one is the second
+        n => format!("{stem}{tag}-{}{SUFFIX}", n - 1),
     }
 }
 
@@ -511,7 +513,7 @@ mod tests {
         assert_eq!(third["name"], "drive_20200101_000000-restored-restored.csv");
         assert_eq!(
             free_name(A, RESTORED_TAG, 3),
-            "drive_20200101_000000-restored-3.csv"
+            "drive_20200101_000000-restored-2.csv"
         );
         assert_eq!(free_name(A, "", 2), "drive_20200101_000000-2.csv");
         // nothing comes back from outside the Deleted folder or under an odd name
