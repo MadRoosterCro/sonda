@@ -1,0 +1,264 @@
+// Turns the JSON a command returns into DOM. Text is always set as text, never as HTML.
+// Class names starting with sd- are the design system's components (components.css).
+
+const DASH = "\u2014";
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+function panel(...children) {
+  const node = el("div", "panel");
+  node.append(...children.filter(Boolean));
+  return node;
+}
+
+// A state is always a dot plus a word, never colour alone.
+function status(kind, text) {
+  return el("span", kind ? `sd-status sd-status--${kind}` : "sd-status", text);
+}
+
+function panelHead(title, aside) {
+  const head = el("div", "panel-head");
+  head.append(el("h3", "", title));
+  if (aside) head.append(aside);
+  return head;
+}
+
+function code(text, muted) {
+  return el("span", muted ? "sd-code sd-code--muted" : "sd-code", text);
+}
+
+// Thin space between thousands, and the language's decimal mark.
+function formatNumber(value, decimal) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return DASH;
+  const fixed = Number.isInteger(value) ? String(value) : value.toFixed(1);
+  const [whole, fraction] = fixed.split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
+  return fraction ? grouped + decimal + fraction : grouped;
+}
+
+function facts(pairs) {
+  const list = el("dl", "facts");
+  for (const [name, value] of pairs) {
+    const cell = el("dd");
+    cell.append(code(value));
+    list.append(el("dt", "", name), cell);
+  }
+  return list;
+}
+
+function table(headers, rows) {
+  const wrap = el("div", "scroll");
+  const node = el("table", "sd-faults");
+  const head = el("tr");
+  headers.forEach((h) => head.append(el("th", "", h)));
+  node.appendChild(el("thead")).append(head);
+  const body = node.appendChild(el("tbody"));
+  for (const row of rows) {
+    const tr = body.appendChild(el("tr"));
+    for (const cell of row) {
+      const td = tr.appendChild(el("td"));
+      td.append(...(Array.isArray(cell) ? cell : [cell]).filter(Boolean));
+    }
+  }
+  wrap.append(node);
+  return wrap;
+}
+
+function bullets(items) {
+  const list = el("ul", "plain");
+  items.forEach((item) => list.append(el("li", "", item)));
+  return list;
+}
+
+function savedNote(common, reply) {
+  const paths = reply.saved || [];
+  if (!paths.length && !reply.saveError) return null;
+  const node = el("div", "saved");
+  if (paths.length) node.append(el("p", "note", common.saved), ...paths.map((p) => code(p, true)));
+  if (reply.saveError) {
+    node.append(el("p", "note error", `${common.notSaved}: ${reply.saveError}`));
+  }
+  return node;
+}
+
+const CONN_STATUS = {
+  idle: "", checking: "live", ok: "ok", failed: "danger", noEngine: "danger", mismatch: "danger",
+};
+
+// The bar at the top: the one place that says whether the car is connected.
+function renderConnection(t, conn, sim) {
+  const field = (name, value) => {
+    const node = el("div", "sd-conn__field");
+    node.append(el("span", "sd-conn__k", name), el("span", "sd-conn__v", value || DASH));
+    return node;
+  };
+  const nodes = [status(CONN_STATUS[conn.state], t.conn[conn.state])];
+  if (sim) nodes.push(status("caution", t.conn.sim));
+  nodes.push(
+    field(t.conn.protocol, conn.link),
+    field(t.conn.address, conn.address),
+    field(t.conn.vin, conn.vin),
+    el("span", "sd-conn__spacer"),
+  );
+  if (conn.state !== "ok") nodes.push(el("span", "caption hint", t.conn.hint));
+  return nodes;
+}
+
+function renderCheck(t, data) {
+  const message = data.vinMismatch ? t.mismatch : data.engineAnswers ? t.ok : t.noEngine;
+  const pairs = [
+    [t.vinGateway, data.vinGateway || t.missing],
+    [t.vinEngine, data.vinEngine || t.missing],
+  ];
+  return [panel(el("h3", "", message), facts(pairs))];
+}
+
+function renderAdvice(t) {
+  return panel(el("h3", "", t.adviceTitle), bullets(t.advice));
+}
+
+const KIND_ORDER = ["active", "stored", "historic"];
+const KIND_STATUS = { active: "danger", stored: "caution", historic: "hollow" };
+
+function moduleCell(module) {
+  const address = "0x" + module.address.toString(16).toUpperCase().padStart(2, "0");
+  return [module.name + " ", code(address, true)];
+}
+
+function faultRow(t, module, fault) {
+  const details = [el("div", "muted", t.unknown), el("div", "note", fault.status_text.join("; "))];
+  const kind = status(KIND_STATUS[fault.kind] || "", t.kinds[fault.kind] || fault.kind);
+  return [code(fault.code), moduleCell(module), details, kind];
+}
+
+// Active faults first, then stored, then historic. Modules without faults stay listed.
+function faultRows(t, modules) {
+  const rank = (fault) => {
+    const index = KIND_ORDER.indexOf(fault.kind);
+    return index < 0 ? KIND_ORDER.length : index;
+  };
+  const found = modules.flatMap((m) => m.faults.map((f) => ({ module: m, fault: f })));
+  found.sort((a, b) => rank(a.fault) - rank(b.fault));
+  const rows = found.map(({ module, fault }) => faultRow(t, module, fault));
+  for (const module of modules.filter((m) => m.note)) {
+    rows.push([code(DASH, true), moduleCell(module), el("div", "note", module.note), null]);
+  }
+  for (const module of modules.filter((m) => !m.note && !m.faults.length)) {
+    rows.push([code(DASH, true), moduleCell(module), null, status("ok", t.none)]);
+  }
+  return rows;
+}
+
+function renderFaults(t, reply, common) {
+  const data = reply.report;
+  if (!data.modules.length) return [panel(el("h3", "", t.empty))];
+  const summary = panel(
+    el("h3", "", t.summary(data.modules.length, data.total_faults)),
+    data.vin ? code("VIN " + data.vin) : null,
+    el("p", "note", t.noMeaning),
+  );
+  const rows = faultRows(t, data.modules);
+  return [
+    summary,
+    table([t.code, t.module, t.details, t.status], rows),
+    savedNote(common, reply),
+  ].filter(Boolean);
+}
+
+function versionModule(t, module) {
+  const head = panelHead(module.name);
+  if (module.note) return panel(head, el("p", "note", module.note));
+  const list = (items) => (items && items.length ? items.join(", ") : DASH);
+  const parts = [
+    head,
+    facts([
+      [t.programmed, module.date || t.unknownDate],
+      [t.calid, list(module.calid)],
+      [t.cvn, list(module.cvn)],
+    ]),
+  ];
+  if (!module.layout_confirmed) {
+    parts.push(el("p", "note", t.unreliable), code(module.raw, true));
+  }
+  const rows = (module.units || []).map((u) => [u.class, code(u.id), code(u.version)]);
+  if (rows.length) parts.push(table([t.unit, t.id, t.version], rows));
+  return panel(...parts);
+}
+
+function renderVersions(t, data, common) {
+  const verdict = data.verdict;
+  const flagged = verdict.kind === "gearbox_before_engine" || verdict.kind === "unknown";
+  const head = panelHead(t.verdict[verdict.kind](verdict), flagged && status("caution", t.check));
+  return [
+    panel(head, el("p", "note", t.cvnNote)),
+    ...data.report.modules.map((m) => versionModule(t, m)),
+    savedNote(common, data),
+  ].filter(Boolean);
+}
+
+function signalRow(t, signal) {
+  const sample = signal.values.map((v) => `${v.column} = ${v.value}`).join(", ");
+  const name = [signal.label + " ", signal.verified ? null : status("caution", t.unverified)];
+  return [code("0x" + signal.pid), name, code(sample), code(signal.raw, true)];
+}
+
+function renderPids(t, data) {
+  if (!data.engine) return [panel(el("h3", "", t.noEngine))];
+  const rows = data.signals.map((s) => signalRow(t, s));
+  const absent = data.missing.map((p) => `0x${p.pid} ${p.label}`);
+  return [
+    panel(el("h3", "", t.engine(data.engine))),
+    table(["PID", t.value, t.sample, t.raw], rows),
+    panel(el("h3", "", t.missing(absent.length)), bullets(absent)),
+  ];
+}
+
+function recordMessage(t, rec) {
+  if (rec.last === "finished") return t.finished(rec.rows);
+  if (rec.last === "nothing") return t.nothing;
+  if (rec.last === "failed") return rec.message;
+  if (!rec.active) return t.idle;
+  if (rec.offline) return t.noConnection;
+  return rec.link ? t.connected(rec.link) : t.starting;
+}
+
+function recordStatus(t, rec, hz) {
+  if (rec.last === "finished") return status("ok", t.stDone);
+  if (rec.last === "failed") return status("danger", t.stFailed);
+  if (rec.last === "nothing") return status("", t.stNothing);
+  if (!rec.active) return status("", t.stIdle);
+  if (rec.stopping) return status("live", t.stStopping);
+  if (rec.offline || !rec.link) return status("live", t.stConnecting);
+  return status("live", t.stLive(hz));
+}
+
+function readout(label, value, unit, decimal) {
+  const shown = formatNumber(value, decimal);
+  const node = el("div", shown === DASH ? "sd-readout sd-readout--stale" : "sd-readout");
+  const line = el("span");
+  line.append(el("span", "sd-readout__value", shown), el("span", "sd-readout__unit", unit));
+  node.append(el("span", "sd-readout__label", label), line);
+  return node;
+}
+
+function renderRecord(t, rec, common, hz) {
+  const head = panelHead(recordMessage(t, rec), recordStatus(t, rec, hz));
+  const readouts = el("div", "readouts");
+  const number = (value) => formatNumber(value, common.decimal);
+  const progress = el("p", "caption progress", t.progress(number(rec.rows), number(rec.rate)));
+  readouts.append(
+    readout(t.rpm, rec.rpm, "min\u207b\u00b9", common.decimal),
+    readout(t.speed, rec.speedKmh, "km/h", common.decimal),
+    readout(t.coolant, rec.coolantC, "\u00b0C", common.decimal),
+  );
+  const nodes = [panel(head, progress, rec.path ? code(rec.path, true) : null), readouts];
+  if (rec.columns.length) {
+    nodes.push(panel(el("h3", "", t.values), code(rec.columns.join(", "), true)));
+  }
+  return nodes;
+}

@@ -2,11 +2,9 @@
 
 use std::process::ExitCode;
 
-use serde_json::{json, Value};
+use serde_json::Value;
 use sonda_core::i18n::tr;
-use sonda_core::transport::{ENGINE, GEARBOX};
-use sonda_core::uds::scan_modules;
-use sonda_core::versions::{compare, read_module, Verdict};
+use sonda_core::versions::{collect, verdict_of, Verdict};
 use sonda_core::Result;
 
 use crate::context::{pretty, Ctx};
@@ -109,27 +107,13 @@ fn print_verdict(verdict: &Verdict) {
     }
 }
 
-fn date_of(modules: &[Value], address: u8) -> Option<&str> {
-    modules.iter().find(|m| m["address"] == address)?["date"].as_str()
-}
-
 pub fn run(ctx: &Ctx, all: bool) -> Result<ExitCode> {
     let mut session = ctx.connect_or_hint()?;
-    let addresses = if all {
-        scan_modules(&mut session.car, |_, _| {})?
-    } else {
-        vec![ENGINE, GEARBOX]
-    };
-    let mut modules = Vec::new();
-    for address in addresses {
-        modules.push(read_module(&mut session.car, address)?);
-    }
+    let result = collect(&mut session, &ctx.options, all)?;
+    let modules = result["modules"].as_array().cloned().unwrap_or_default();
     modules.iter().for_each(print_module);
     println!();
-    print_verdict(&compare(
-        date_of(&modules, ENGINE),
-        date_of(&modules, GEARBOX),
-    ));
+    print_verdict(&verdict_of(&modules));
     println!(
         "{}",
         tr(
@@ -142,12 +126,6 @@ pub fn run(ctx: &Ctx, all: bool) -> Result<ExitCode> {
          tvornički za tu CALID, softver je mijenjan. Isti CVN nije potpun dokaz da nije.",
         )
     );
-    let result = json!({
-        "time": sonda_core::clock::iso_seconds(),
-        "vin": ctx.vin(session.vin.as_deref()),
-        "simulation": ctx.sim,
-        "modules": modules,
-    });
     let path = ctx.file_path("versions", "json");
     ctx.save(&path, &pretty(&result))?;
     println!("{}: {}", tr("Saved", "Spremljeno"), path.display());

@@ -3,11 +3,8 @@
 use std::io::Write;
 use std::process::ExitCode;
 
-use serde_json::json;
-use sonda_core::faults::{count, read_all, report};
+use sonda_core::faults::{collect, report};
 use sonda_core::i18n::tr;
-use sonda_core::transport::ENGINE;
-use sonda_core::uds::read_vin;
 use sonda_core::Result;
 
 use crate::context::{pretty, Ctx};
@@ -24,22 +21,10 @@ pub fn run(ctx: &Ctx) -> Result<ExitCode> {
             "Tražim module (do oko minute)..."
         )
     );
-    let modules = read_all(&mut session.car, |text| {
+    let result = collect(&mut session, &ctx.options, |text| {
         print!("{text}");
         let _ = std::io::stdout().flush();
     })?;
-    let vin = match session.vin.clone() {
-        Some(v) => Some(v),
-        None => read_vin(&mut session.car, ENGINE)?,
-    };
-    let result = json!({
-        "time": sonda_core::clock::iso_seconds(),
-        "vin": ctx.vin(vin.as_deref()),
-        "link": session.car.link_name(),
-        "simulation": ctx.sim,
-        "total_faults": count(&modules),
-        "modules": modules,
-    });
     let text = report(&result);
     let (json_path, text_path) = (
         ctx.file_path("faults", "json"),

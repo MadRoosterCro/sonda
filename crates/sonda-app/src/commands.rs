@@ -1,0 +1,355 @@
+//! What the window can ask for. Each function connects, reads, and returns JSON.
+
+use std::net::Ipv4Addr;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
+
+use serde::Deserialize;
+use serde_json::{json, Value};
+use sonda_core::discovery::ProtocolChoice;
+use sonda_core::drive::{self, Event, Plan};
+use sonda_core::files::{output_path, save};
+use sonda_core::i18n::{detect_lang, set_lang};
+use sonda_core::pids::{round2, Pid};
+use sonda_core::record::{find_engine, missing, probe, Signal};
+use sonda_core::session::{Options, Session};
+use sonda_core::uds::hex;
+use sonda_core::versions::{verdict_of, Verdict};
+use sonda_core::{faults, versions};
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Settings the window sends with every request.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Request {
+    pub sim: bool,
+    pub hide_vin: bool,
+    pub lang: String,
+    pub ip: Option<String>,
+}
+
+type Reply = Result<Value, String>;
+
+fn text(e: sonda_core::Error) -> String {
+    e.to_string()
+}
+
+fn options(request: &Request) -> Result<Options, String> {
+    let ip = match request
+        .ip
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(s) => Some(
+            s.parse::<Ipv4Addr>()
+                .map_err(|_| format!("not an IPv4 address: {s}"))?,
+        ),
+        None => None,
+    };
+    let (sim, hide_vin) = (request.sim, request.hide_vin);
+    Ok(Options {
+        sim,
+        ip,
+        protocol: ProtocolChoice::Auto,
+        hide_vin,
+    })
+}
+
+fn connect(request: &Request) -> Result<(Options, Session), String> {
+    set_lang(detect_lang(Some(&request.lang)));
+    let options = options(request)?;
+    let session = options.connect(CONNECT_TIMEOUT).map_err(text)?;
+    Ok((options, session))
+}
+
+pub fn check(request: &Request) -> Reply {
+    let (options, mut session) = connect(request)?;
+    let id = session.identify().map_err(text)?;
+    let both = id.vin_gateway.is_some() && id.vin_engine.is_some();
+    Ok(json!({
+        "link": id.link,
+        "address": id.address,
+        "vinGateway": options.vin(id.vin_gateway.as_deref()),
+        "vinEngine": options.vin(id.vin_engine.as_deref()),
+        "engineAnswers": id.engine_answers,
+        "vinMismatch": both && id.vin_gateway != id.vin_engine,
+    }))
+}
+
+fn pretty(value: &Value) -> String {
+    serde_json::to_string_pretty(value).unwrap_or_default()
+}
+
+// What was read from the car is shown even when it cannot be saved, so a failed
+// write is reported next to the data instead of replacing it.
+fn save_all(files: &[(PathBuf, String)]) -> (Vec<&PathBuf>, Option<String>) {
+    let mut saved = Vec::new();
+    for (path, content) in files {
+        match save(path, content) {
+            Ok(()) => saved.push(path),
+            Err(error) => return (saved, Some(error.to_string())),
+        }
+    }
+    (saved, None)
+}
+
+/// Reads all faults and saves the report as JSON and as text in `out`.
+pub fn read_faults(request: &Request, out: &Path) -> Reply {
+    let (options, mut session) = connect(request)?;
+    let report = faults::collect(&mut session, &options, |_| {}).map_err(text)?;
+    let files = [
+        (
+            output_path(out, "faults", options.sim, "json"),
+            pretty(&report),
+        ),
+        (
+            output_path(out, "faults", options.sim, "txt"),
+            faults::report(&report),
+        ),
+    ];
+    let (saved, save_error) = save_all(&files);
+    Ok(json!({ "report": report, "saved": saved, "saveError": save_error }))
+}
+
+fn verdict_json(verdict: &Verdict) -> Value {
+    match verdict {
+        Verdict::GearboxBeforeEngine { engine, gearbox } => {
+            json!({ "kind": "gearbox_before_engine", "engine": engine, "gearbox": gearbox })
+        }
+        Verdict::SameDay(date) => json!({ "kind": "same_day", "engine": date, "gearbox": date }),
+        Verdict::GearboxAfterEngine { engine, gearbox } => {
+            json!({ "kind": "gearbox_after_engine", "engine": engine, "gearbox": gearbox })
+        }
+        Verdict::Unknown => json!({ "kind": "unknown" }),
+    }
+}
+
+/// Reads versions and programming dates and saves the report as JSON in `out`.
+pub fn read_versions(request: &Request, all: bool, out: &Path) -> Reply {
+    let (options, mut session) = connect(request)?;
+    let report = versions::collect(&mut session, &options, all).map_err(text)?;
+    let files = [(
+        output_path(out, "versions", options.sim, "json"),
+        pretty(&report),
+    )];
+    let (saved, save_error) = save_all(&files);
+    let modules = report["modules"].as_array().cloned().unwrap_or_default();
+    let verdict = verdict_json(&verdict_of(&modules));
+    Ok(json!({ "report": report, "verdict": verdict, "saved": saved, "saveError": save_error }))
+}
+
+fn signal_json(signal: &Signal) -> Value {
+    let values: Vec<Value> = signal
+        .pid
+        .decode(&signal.sample)
+        .into_iter()
+        .map(|(column, value)| json!({ "column": column, "value": round2(value) }))
+        .collect();
+    json!({
+        "pid": format!("{:02X}", signal.pid.pid),
+        "label": signal.pid.label(),
+        "method": signal.method.name(),
+        "values": values,
+        "raw": hex(&signal.sample),
+        "verified": signal.pid.verified,
+    })
+}
+
+fn pid_json(pid: &&Pid) -> Value {
+    json!({ "pid": format!("{:02X}", pid.pid), "label": pid.label() })
+}
+
+pub fn read_pids(request: &Request) -> Reply {
+    let (_, mut session) = connect(request)?;
+    let Some(engine) = find_engine(&mut session.car).map_err(text)? else {
+        return Ok(json!({ "engine": null, "signals": [], "missing": [] }));
+    };
+    let signals = probe(&mut session.car, engine).map_err(text)?;
+    let absent: Vec<Value> = missing(&signals).iter().map(pid_json).collect();
+    let found: Vec<Value> = signals.iter().map(signal_json).collect();
+    Ok(json!({ "engine": format!("{engine:02X}"), "signals": found, "missing": absent }))
+}
+
+fn event_json(event: Event) -> Value {
+    match event {
+        Event::Recording { columns, path } => {
+            json!({ "kind": "recording", "columns": columns, "path": path })
+        }
+        Event::Connected { link } => json!({ "kind": "connected", "link": link }),
+        Event::Status { rows, rate, latest } => json!({
+            "kind": "status",
+            "rows": rows,
+            "rate": round2(rate),
+            "rpm": latest.rpm,
+            "speedKmh": latest.speed_kmh,
+            "coolantC": latest.coolant_c,
+        }),
+        Event::NoConnection(error) => {
+            json!({ "kind": "no_connection", "message": error.to_string() })
+        }
+    }
+}
+
+/// Records to a CSV in `out` until `stop` is set. Progress goes to `emit`; the
+/// returned value is the last event: `finished`, `nothing` or `failed`.
+pub fn record(
+    request: &Request,
+    out: &Path,
+    hz: f64,
+    stop: &AtomicBool,
+    emit: &mut dyn FnMut(Value),
+) -> Value {
+    set_lang(detect_lang(Some(&request.lang)));
+    let options = match options(request) {
+        Ok(options) => options,
+        Err(message) => return json!({ "kind": "failed", "message": message }),
+    };
+    let mut plan = Plan::new(output_path(out, "drive", options.sim, "csv"), hz, None);
+    plan.status_every = Duration::from_secs(1);
+    match drive::run(&options, &plan, stop, &mut |event| emit(event_json(event))) {
+        Ok(Some(done)) => json!({
+            "kind": "finished",
+            "rows": done.rows,
+            "connections": done.connections,
+            "path": done.path,
+        }),
+        Ok(None) => json!({ "kind": "nothing" }),
+        Err(error) => json!({ "kind": "failed", "message": error.to_string() }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::Ordering;
+
+    /// A fresh folder per test, removed when the guard drops.
+    struct Out(PathBuf);
+
+    impl Out {
+        fn new(name: &str) -> Out {
+            let id = std::process::id();
+            Out(std::env::temp_dir().join(format!("sonda-app-test-{id}-{name}")))
+        }
+    }
+
+    impl Drop for Out {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn sim(hide_vin: bool, lang: &str) -> Request {
+        Request {
+            sim: true,
+            hide_vin,
+            lang: lang.into(),
+            ip: None,
+        }
+    }
+
+    #[test]
+    fn check_reports_the_simulated_car_and_honours_hide_vin() {
+        let open = check(&sim(false, "en")).unwrap();
+        assert_eq!(open["vinEngine"], "SIMULATEDCAR00001");
+        assert_eq!(open["engineAnswers"], true);
+        assert_eq!(open["vinMismatch"], false);
+        let hidden = check(&sim(true, "en")).unwrap();
+        assert_eq!(hidden["vinGateway"], "SIMULATEDC*******");
+        assert_eq!(hidden["vinEngine"], "SIMULATEDC*******");
+    }
+
+    #[test]
+    fn versions_carry_a_verdict_and_are_saved() {
+        let out = Out::new("versions");
+        let reply = read_versions(&sim(false, "en"), false, &out.0).unwrap();
+        assert_eq!(reply["verdict"]["kind"], "gearbox_before_engine");
+        assert_eq!(reply["verdict"]["gearbox"], "2022-11-05");
+        assert_eq!(reply["report"]["modules"].as_array().unwrap().len(), 2);
+        let saved = std::fs::read_to_string(reply["saved"][0].as_str().unwrap()).unwrap();
+        let on_disk: Value = serde_json::from_str(&saved).unwrap();
+        assert_eq!(on_disk, reply["report"]);
+        let all = read_versions(&sim(false, "en"), true, &out.0).unwrap();
+        assert_eq!(all["report"]["modules"].as_array().unwrap().len(), 6);
+    }
+
+    #[test]
+    fn faults_are_saved_with_the_vin_hidden_when_asked() {
+        let out = Out::new("faults");
+        let reply = read_faults(&sim(true, "en"), &out.0).unwrap();
+        assert_eq!(reply["report"]["total_faults"], 3);
+        for path in reply["saved"].as_array().unwrap() {
+            let content = std::fs::read_to_string(path.as_str().unwrap()).unwrap();
+            assert!(content.contains("SIMULATEDC*******"), "{path}");
+            assert!(!content.contains("SIMULATEDCAR00001"), "{path}");
+        }
+    }
+
+    #[test]
+    fn a_failed_save_still_returns_what_was_read() {
+        let out = Out::new("blocked");
+        std::fs::create_dir_all(&out.0).unwrap();
+        let not_a_folder = out.0.join("file");
+        std::fs::write(&not_a_folder, "x").unwrap();
+        let reply = read_faults(&sim(false, "en"), &not_a_folder).unwrap();
+        assert_eq!(reply["report"]["total_faults"], 3);
+        assert_eq!(reply["saved"].as_array().unwrap().len(), 0);
+        assert!(reply["saveError"].as_str().unwrap().contains("file"));
+        let ok = read_versions(&sim(false, "en"), false, &out.0).unwrap();
+        assert!(ok["saveError"].is_null());
+    }
+
+    #[test]
+    fn pids_come_back_as_found_and_missing_lists() {
+        let pids = read_pids(&sim(false, "en")).unwrap();
+        assert_eq!(pids["engine"], "12");
+        let signals = pids["signals"].as_array().unwrap();
+        assert!(signals
+            .iter()
+            .any(|s| s["pid"] == "0C" && s["values"][0]["column"] == "rpm"));
+        assert!(pids["missing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["pid"] == "62"));
+    }
+
+    #[test]
+    fn recording_reports_progress_and_stops_on_request() {
+        let out = Out::new("record");
+        let stop = AtomicBool::new(false);
+        let mut kinds = Vec::new();
+        let mut emit = |event: Value| {
+            kinds.push(event["kind"].as_str().unwrap().to_string());
+            if event["kind"] == "connected" {
+                stop.store(true, Ordering::Relaxed);
+            }
+        };
+        let last = record(&sim(false, "en"), &out.0, 20.0, &stop, &mut emit);
+        assert_eq!(kinds, ["recording", "connected"]);
+        assert_eq!(last["kind"], "finished");
+        assert!(std::path::Path::new(last["path"].as_str().unwrap()).exists());
+
+        let stopped = AtomicBool::new(true);
+        let nothing = record(&sim(false, "en"), &out.0, 20.0, &stopped, &mut |_| {});
+        assert_eq!(nothing["kind"], "nothing");
+    }
+
+    #[test]
+    fn a_bad_ip_address_is_refused_before_connecting() {
+        let request = Request {
+            ip: Some("not-an-ip".into()),
+            ..Request::default()
+        };
+        assert!(check(&request).unwrap_err().contains("not an IPv4 address"));
+        let blank = Request {
+            sim: true,
+            ip: Some("  ".into()),
+            ..Request::default()
+        };
+        assert!(check(&blank).is_ok());
+    }
+}

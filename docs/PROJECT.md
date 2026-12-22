@@ -10,20 +10,28 @@ Read-only diagnostics for BMW F/G-series cars over an ENET cable. Fully local.
 ## Stack
 
 - Rust, edition 2021, stable toolchain.
-- Cargo workspace with two crates:
+- Cargo workspace with three crates:
   - `crates/sonda-core`: library. Protocols, allowlist, readers, recorder, simulated
     car. No user interface and no process spawning.
   - `crates/sonda-cli`: the `sonda` binary. Arguments, printing, files, Ctrl+C.
-- Planned: a Tauri desktop and mobile app on top of `sonda-core`. Not started.
+  - `crates/sonda-app`: the Tauri 2 app. Rust commands in `src`, the window in `ui`.
+    The window is plain HTML, CSS and JavaScript: no Node, no bundler, no web fonts.
+- Plain `cargo build` and `cargo run` skip the app (`default-members`), because it
+  pulls in the whole GUI stack. Use `-p sonda-app` or `--workspace` to include it.
 
 ## Commands
 
 Run from the repository root. A change is done when all of these pass, in this order:
 
-    cargo check --all-targets
-    cargo clippy --all-targets -- -D warnings
-    cargo test
+    cargo check --workspace --all-targets
+    cargo clippy --workspace --all-targets -- -D warnings
+    cargo test --workspace
+    node --check crates/sonda-app/ui/app.js
+    node --check crates/sonda-app/ui/render.js
+    node --check crates/sonda-app/ui/strings.js
     cargo fmt --check
+
+Run the app in development with `cargo run -p sonda-app`.
 
 `cargo fmt` runs last. If it rewrites files, repeat the three checks before it.
 
@@ -36,9 +44,36 @@ Run from the repository root. A change is done when all of these pass, in this o
 - `discovery`: finds the car by UDP and opens a link.
 - `uds`, `pids`: reading identifiers and OBD values, and decoding them.
 - `faults`, `versions`, `record`: the three readers. They return data, they do not print.
+- `session`: connect to a real or simulated car and identify it. Shared by the
+  command line and the app, together with `faults::collect` and `versions::collect`.
+- `drive`: the recording loop with automatic reconnect. `files`: names and writes
+  reports. Both are shared by the command line and the app.
 - `sim`: a simulated car used by `--sim` and by tests.
 - `i18n`: English and Croatian interface strings, written next to the code that uses
   them as `tr("English", "Hrvatski")`.
+
+App:
+
+- `sonda-app/src/commands.rs`: one function per thing the window can ask for. Each
+  connects, reads and returns JSON. `src/lib.rs` only exposes them to the window.
+- `sonda-app/ui`: `strings.js` (interface text), `render.js` (JSON to DOM), `app.js`
+  (settings, tabs, calls). Text is always inserted as text, never as HTML.
+- The content security policy allows only the app's own files and the bridge to Rust.
+  Object prototypes are frozen (`freezePrototype`). Settings read from storage are
+  untrusted: only known keys of the right type are kept.
+- Look: the Sonda design system. `ui/tokens.css`, `ui/components.css` (the `sd-`
+  classes), `ui/fonts` and `ui/assets` are copied from it unchanged; change them there,
+  not here. `ui/style.css` holds layout only. `ui/theme.js` sets light or dark from the
+  system. Motion is short and on transform and opacity only (entrance, button
+  press, shake on an error); the owner asked for it on top of the design system, which
+  allows only the live status dot. Values that refresh every second never animate.
+- The interface is in English by default with Croatian as an option. The design system
+  is written for Croatian only; the owner chose both languages earlier.
+- Icons in `icons/` are generated from `icons/sonda-app-icon.svg` with `sips` and
+  `iconutil`.
+
+- The app saves reports and recordings to `Documents/Sonda`. Recording runs on its
+  own thread and reports to the window through `record` events.
 
 ## Invariants
 
@@ -52,7 +87,10 @@ Run from the repository root. A change is done when all of these pass, in this o
 
 - Everything committed is in English: code, comments, documents, commit messages.
   Croatian appears only as interface strings.
-- Line length up to 100 characters (`rustfmt.toml`).
+- Line length up to 100 characters (`rustfmt.toml`). Exceptions: `ui/strings.js`, where
+  one interface sentence stays on one line, the security policy string in
+  `tauri.conf.json`, which JSON cannot wrap, and `ui/tokens.css` and
+  `ui/components.css`, which are copied from the design system.
 - Function length up to 60 lines, cognitive complexity up to 15 (`clippy.toml`).
 - Nesting up to 3 levels of control flow inside a function. Clippy counts the `impl`
   and `fn` blocks too, so its threshold is 5.
@@ -72,12 +110,23 @@ Each one needs explicit approval before it is added.
 | if-addrs | core | list local network interfaces |
 | clap | cli | command line arguments |
 | ctrlc | cli | stop a recording cleanly |
+| tauri, tauri-build | app | the window and the bridge between it and Rust |
+| serde | app | read the settings the window sends |
 
-Status: approved by the owner on 2026-12-22.
+Status: the first six approved by the owner on 2026-12-22. The app's three were added
+when the owner asked for the Tauri app the same day.
 
 ## Known gaps
 
 - DoIP is not confirmed on a real car.
 - The programming date layout was not compared against ISTA.
 - No duplication checker is set up yet. It would be a new dev dependency.
-- No analysis of recordings and no graphical interface yet.
+- The app records at a fixed 5 rows per second and does not keep the computer awake
+  while recording. The command line does both.
+- The app was built and started on macOS only. Its window was checked in a browser
+  with simulated data, not inside the app itself. Windows, Linux, iOS and Android
+  builds were not tried. Mobile builds need the Tauri CLI, Xcode and Android Studio.
+- The window's scripts have no automated test in the repository.
+- Stopping a recording is noticed between steps. During the first module scan, with
+  the engine off, that can take about a minute; the window shows "Stopping" meanwhile.
+- No analysis of recordings yet.

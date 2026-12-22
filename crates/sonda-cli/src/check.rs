@@ -6,8 +6,7 @@ use std::time::Duration;
 use sonda_core::discovery::discover;
 use sonda_core::i18n::tr;
 use sonda_core::net::local_interfaces;
-use sonda_core::transport::ENGINE;
-use sonda_core::uds::{engine_answers, read_vin};
+use sonda_core::session::Identity;
 use sonda_core::Result;
 
 use crate::context::Ctx;
@@ -69,7 +68,7 @@ fn look_for_car(ctx: &Ctx) -> bool {
             "Tražim auto (DoIP i BMW HSFZ)..."
         )
     );
-    let vehicles = discover(Duration::from_secs(4), ctx.ip);
+    let vehicles = discover(Duration::from_secs(4), ctx.options.ip);
     for v in &vehicles {
         let protocols: Vec<&str> = v.protocols.iter().map(|p| p.name()).collect();
         println!(
@@ -80,68 +79,55 @@ fn look_for_car(ctx: &Ctx) -> bool {
             protocols.join(", ")
         );
     }
-    !vehicles.is_empty() || ctx.ip.is_some()
+    !vehicles.is_empty() || ctx.options.ip.is_some()
+}
+
+fn say(en: &'static str, hr: &'static str) {
+    println!("\n{}", tr(en, hr));
+}
+
+fn print_identity(ctx: &Ctx, id: &Identity) {
+    let open = tr("Diagnostic connection open", "Dijagnostička veza otvorena");
+    println!("\n{open}: {}, {}", id.link, id.address);
+    let gateway = tr("VIN from the gateway:      ", "VIN prema gatewayu:        ");
+    let engine = tr("VIN from the engine module:", "VIN iz računala motora:    ");
+    println!("{gateway}  {}", ctx.vin_text(id.vin_gateway.as_deref()));
+    println!("{engine}  {}", ctx.vin_text(id.vin_engine.as_deref()));
 }
 
 pub fn run(ctx: &Ctx) -> Result<ExitCode> {
-    if !ctx.sim && !look_for_car(ctx) {
-        println!("\n{}", tr("CAR NOT FOUND.", "AUTO NIJE PRONAĐEN."));
+    if !ctx.options.sim && !look_for_car(ctx) {
+        say("CAR NOT FOUND.", "AUTO NIJE PRONAĐEN.");
         println!("{}", advice());
         return Ok(ExitCode::FAILURE);
     }
-    let mut session = match ctx.connect(Duration::from_secs(2)) {
+    let mut session = match ctx.options.connect(Duration::from_secs(2)) {
         Ok(s) => s,
         Err(e) => {
-            println!(
-                "\n{}\n  {e}",
-                tr(
-                    "The car answers on the network, but the diagnostic connection failed:",
-                    "Auto se javlja na mreži, ali dijagnostička veza nije uspjela:",
-                )
+            say(
+                "The car answers on the network, but the diagnostic connection failed:",
+                "Auto se javlja na mreži, ali dijagnostička veza nije uspjela:",
             );
-            println!("{}", advice());
+            println!("  {e}\n{}", advice());
             return Ok(ExitCode::FAILURE);
         }
     };
-    println!(
-        "\n{}: {}, {}",
-        tr("Diagnostic connection open", "Dijagnostička veza otvorena"),
-        session.car.link_name(),
-        session.address
-    );
-    let engine_vin = read_vin(&mut session.car, ENGINE)?;
-    println!(
-        "{}  {}",
-        tr("VIN from the gateway:      ", "VIN prema gatewayu:        "),
-        ctx.vin_text(session.vin.as_deref())
-    );
-    println!(
-        "{}  {}",
-        tr("VIN from the engine module:", "VIN iz računala motora:    "),
-        ctx.vin_text(engine_vin.as_deref())
-    );
-    if !engine_answers(&mut session.car)? {
-        println!(
-            "\n{}",
-            tr(
-                "The engine module does not answer. Start the engine and try again.",
-                "Računalo motora ne odgovara. Upali motor i pokušaj ponovno.",
-            )
+    let id = session.identify()?;
+    print_identity(ctx, &id);
+    if !id.engine_answers {
+        say(
+            "The engine module does not answer. Start the engine and try again.",
+            "Računalo motora ne odgovara. Upali motor i pokušaj ponovno.",
         );
         return Ok(ExitCode::from(2));
     }
-    if let (Some(a), Some(b)) = (&session.vin, &engine_vin) {
-        if a != b {
-            println!(
-                "\n{}",
-                tr(
-                    "WARNING: the gateway and the engine module report different VINs.",
-                    "PAŽNJA: gateway i računalo motora javljaju različit VIN.",
-                )
-            );
-            return Ok(ExitCode::from(3));
-        }
+    if id.vin_gateway.is_some() && id.vin_engine.is_some() && id.vin_gateway != id.vin_engine {
+        say(
+            "WARNING: the gateway and the engine module report different VINs.",
+            "PAŽNJA: gateway i računalo motora javljaju različit VIN.",
+        );
+        return Ok(ExitCode::from(3));
     }
-    println!("\n{}", tr("OK - the connection works.", "OK - veza radi."));
+    say("OK - the connection works.", "OK - veza radi.");
     Ok(ExitCode::SUCCESS)
 }

@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
-members = ["crates/sonda-core", "crates/sonda-cli"]
+members = ["crates/sonda-core", "crates/sonda-cli", "crates/sonda-app"]
+# plain `cargo build` skips the app, which pulls in the whole GUI stack
+default-members = ["crates/sonda-core", "crates/sonda-cli"]
 
 [workspace.package]
 version = "0.1.0"

@@ -3,8 +3,8 @@
 use std::process::ExitCode;
 
 use sonda_core::i18n::tr;
-use sonda_core::pids::{round2, PIDS};
-use sonda_core::record::{find_engine, probe, Signal};
+use sonda_core::pids::{round2, Pid};
+use sonda_core::record::{find_engine, missing, probe, Signal};
 use sonda_core::uds::hex;
 use sonda_core::Result;
 
@@ -53,11 +53,8 @@ pub fn run(ctx: &Ctx) -> Result<ExitCode> {
         tr("sample values   [raw]", "primjer vrijednosti   [sirovo]")
     );
     signals.iter().for_each(print_signal);
-    let missing: Vec<String> = PIDS
-        .iter()
-        .filter(|p| signals.iter().all(|s| s.pid.pid != p.pid))
-        .map(|p| format!("0x{:02X} {}", p.pid, p.label()))
-        .collect();
+    let label = |p: &&Pid| format!("0x{:02X} {}", p.pid, p.label());
+    let missing: Vec<String> = missing(&signals).iter().map(label).collect();
     println!(
         "\n{} ({}):",
         tr("Not provided by this car", "Ovaj auto ne daje"),
