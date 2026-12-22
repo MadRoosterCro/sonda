@@ -251,16 +251,40 @@ mod tests {
     }
 
     #[test]
+    fn a_fault_read_can_be_stopped_during_the_scan_and_between_modules() {
+        use crate::progress::Progress;
+        let mut car = car();
+        let during_scan = faults::read_all(&mut car, |step| {
+            !matches!(step, Progress::Scan { address: 0x30, .. })
+        });
+        assert_eq!(during_scan.unwrap_err(), crate::Error::Stopped);
+        let mut read = 0;
+        let between = faults::read_all(&mut car, |step| {
+            if matches!(step, Progress::Read { .. }) {
+                read += 1;
+            }
+            read < 2
+        });
+        assert_eq!(between.unwrap_err(), crate::Error::Stopped);
+        assert_eq!(read, 2);
+        // saying no after the last module changes nothing: the read is complete
+        let done = faults::read_all(&mut car, |step| {
+            !matches!(step, Progress::Read { done: 6, .. })
+        });
+        assert_eq!(done.unwrap().len(), 6);
+    }
+
+    #[test]
     fn reads_faults_without_clearing_anything() {
         let mut car = car();
-        let modules = faults::read_all(&mut car, |_| {}).unwrap();
+        let modules = faults::read_all(&mut car, |_| true).unwrap();
         assert_eq!(faults::count(&modules), 3);
         let engine = modules.iter().find(|m| m["address"] == 0x12).unwrap();
         assert_eq!(engine["faults"][0]["code"], "255C00");
         assert_eq!(engine["faults"][0]["kind"], "active");
         // reading twice gives the same result: the read did not change the memory
         assert_eq!(
-            faults::count(&faults::read_all(&mut car, |_| {}).unwrap()),
+            faults::count(&faults::read_all(&mut car, |_| true).unwrap()),
             3
         );
     }

@@ -17,9 +17,11 @@ use sonda_core::pids::{round2, Pid};
 use sonda_core::progress::{Progress, SCAN_LAST};
 use sonda_core::record::{find_engine, missing, probe, Signal};
 use sonda_core::session::{Options, Session};
-use sonda_core::uds::hex;
+use sonda_core::uds::{hex, module_name};
 use sonda_core::versions::{verdict_of, Verdict};
 use sonda_core::{faults, versions};
+
+use crate::history;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -122,6 +124,18 @@ fn save_all(files: &[(PathBuf, String)]) -> (Vec<&PathBuf>, Option<String>) {
     (saved, None)
 }
 
+// `module` is the one being read or just read, `done` how many are finished.
+fn read_json(address: u8, module: usize, done: usize, total: usize) -> Value {
+    json!({
+        "phase": "read",
+        "module": module,
+        "done": done,
+        "total": total,
+        "name": module_name(address),
+        "address": address,
+    })
+}
+
 /// A step of a slow read, as the window gets it.
 fn progress_json(step: &Progress) -> Value {
     match step {
@@ -129,17 +143,29 @@ fn progress_json(step: &Progress) -> Value {
             json!({ "phase": "scan", "done": address, "total": SCAN_LAST, "found": found })
         }
         Progress::ScanDone => json!({ "phase": "scan_done" }),
-        Progress::Read { done, total, .. } => {
-            json!({ "phase": "read", "done": done, "total": total })
-        }
+        Progress::Reading {
+            address,
+            index,
+            total,
+        } => read_json(*address, index + 1, *index, *total),
+        Progress::Read {
+            address,
+            done,
+            total,
+            ..
+        } => read_json(*address, *done, *done, *total),
     }
 }
 
 /// Reads all faults and saves the report as JSON and as text in `out`.
-pub fn read_faults(request: &Request, out: &Path, emit: &mut dyn FnMut(Value)) -> Reply {
+///
+/// `emit` gets each step and returns whether to go on; a stopped read saves nothing.
+/// When an earlier report of the same car is in `out`, each fault says if it is new.
+pub fn read_faults(request: &Request, out: &Path, emit: &mut dyn FnMut(Value) -> bool) -> Reply {
     let (options, mut session) = connect(request)?;
-    let report =
+    let mut report =
         faults::collect(&mut session, &options, |step| emit(progress_json(&step))).map_err(text)?;
+    let before = history::last_read(out, &report);
     let files = [
         (
             output_path(out, "faults", options.sim, "json"),
@@ -151,6 +177,11 @@ pub fn read_faults(request: &Request, out: &Path, emit: &mut dyn FnMut(Value)) -
         ),
     ];
     let (saved, save_error) = save_all(&files);
+    let saved = json!(saved);
+    // the files keep the plain report; only the window is told what is new
+    if let Some(seen) = before {
+        history::mark_new(&mut report, &seen);
+    }
     Ok(json!({ "report": report, "saved": saved, "saveError": save_error }))
 }
 
@@ -172,11 +203,11 @@ pub fn read_versions(
     request: &Request,
     all: bool,
     out: &Path,
-    emit: &mut dyn FnMut(Value),
+    emit: &mut dyn FnMut(Value) -> bool,
 ) -> Reply {
     let (options, mut session) = connect(request)?;
     let report = versions::collect(&mut session, &options, all, |step| {
-        emit(progress_json(&step));
+        emit(progress_json(&step))
     })
     .map_err(text)?;
     let files = [(
@@ -245,13 +276,13 @@ pub fn list_recordings(out: &Path) -> Value {
         .filter(|name| is_recording_name(name))
         .collect();
     // the time stamp is the last part of the name, so this sorts by time
-    names.sort_by(|a, b| stamp(b).cmp(stamp(a)));
+    names.sort_by(|a, b| stamp(b, RECORDING_PREFIX).cmp(stamp(a, RECORDING_PREFIX)));
     json!(names)
 }
 
-fn stamp(name: &str) -> &str {
-    name.trim_start_matches(RECORDING_PREFIX)
-        .trim_start_matches("SIM_")
+/// The time stamp in a saved file's name, whether the data was simulated or not.
+pub(crate) fn stamp<'a>(name: &'a str, prefix: &str) -> &'a str {
+    name.trim_start_matches(prefix).trim_start_matches("SIM_")
 }
 
 /// Charts for one recording in `out`: actual against commanded, with deviations.
@@ -336,6 +367,78 @@ mod tests {
         }
     }
 
+    fn all_faults(report: &Value) -> Vec<Value> {
+        let modules = report["modules"].as_array().unwrap();
+        let faults = modules.iter().flat_map(|m| m["faults"].as_array().unwrap());
+        faults.cloned().collect()
+    }
+
+    fn unmarked(reply: &Value) -> bool {
+        let faults = all_faults(&reply["report"]);
+        faults.iter().all(|fault| fault.get("new").is_none())
+    }
+
+    fn put(path: impl AsRef<Path>, report: &Value) {
+        std::fs::write(path, report.to_string()).unwrap();
+    }
+
+    #[test]
+    fn a_fault_is_new_only_against_an_earlier_report_of_the_same_car() {
+        let out = Out::new("history");
+        let first = read_faults(&sim(false, "en"), &out.0, &mut |_| true).unwrap();
+        assert_eq!(all_faults(&first["report"]).len(), 3);
+        assert!(unmarked(&first));
+        // pretend the earlier read lacked one fault, and that another car was read later
+        let path = PathBuf::from(first["saved"][0].as_str().unwrap());
+        let text = std::fs::read_to_string(&path).unwrap();
+        let mut old: Value = serde_json::from_str(&text).unwrap();
+        let modules = old["modules"].as_array_mut().unwrap();
+        let with_fault = modules.iter_mut().find(|m| m["faults"][0].is_object());
+        let gone = with_fault.unwrap()["faults"]
+            .as_array_mut()
+            .unwrap()
+            .remove(0);
+        put(&path, &old);
+        let mut other = old.clone();
+        other["vin"] = json!("ANOTHERCAR");
+        other["modules"] = json!([]);
+        put(out.0.join("faults_SIM_99991231_235959.json"), &other);
+        // the same chassis number from a real car is not this simulated one
+        let mut real = other.clone();
+        real["vin"] = old["vin"].clone();
+        real["simulation"] = json!(false);
+        put(out.0.join("faults_99991231_235958.json"), &real);
+        let second = read_faults(&sim(false, "en"), &out.0, &mut |_| true).unwrap();
+        // with the chassis number hidden the car cannot be told apart, so nothing is marked
+        let mut earlier = old.clone();
+        let shown: String = old["vin"].as_str().unwrap().chars().take(10).collect();
+        earlier["vin"] = json!(format!("{shown}*******"));
+        put(out.0.join("faults_SIM_20000101_000000.json"), &earlier);
+        let masked = read_faults(&sim(true, "en"), &out.0, &mut |_| true).unwrap();
+        assert_eq!(masked["report"]["vin"], earlier["vin"]);
+        assert!(unmarked(&masked));
+        let marked = all_faults(&second["report"]);
+        let new: Vec<&Value> = marked.iter().filter(|f| f["new"] == true).collect();
+        assert_eq!(new.len(), 1);
+        assert_eq!(new[0]["code"], gone["code"]);
+        assert_eq!(marked.iter().filter(|f| f["new"] == false).count(), 2);
+        // a module the earlier read could not read says nothing about its faults
+        let mut unread = old.clone();
+        for module in unread["modules"].as_array_mut().unwrap() {
+            module["note"] = json!("no response");
+        }
+        put(&path, &unread);
+        let third = read_faults(&sim(false, "en"), &out.0, &mut |_| true).unwrap();
+        assert!(unmarked(&third));
+        // a newer report that hides the number could be this car, so nothing is marked
+        let mut hidden = old.clone();
+        hidden["vin"] = masked["report"]["vin"].clone();
+        put(out.0.join("faults_SIM_99991231_235957.json"), &hidden);
+        put(&path, &old);
+        let fourth = read_faults(&sim(false, "en"), &out.0, &mut |_| true).unwrap();
+        assert!(unmarked(&fourth));
+    }
+
     impl Drop for Out {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
@@ -365,7 +468,7 @@ mod tests {
     #[test]
     fn versions_carry_a_verdict_and_are_saved() {
         let out = Out::new("versions");
-        let reply = read_versions(&sim(false, "en"), false, &out.0, &mut |_| {}).unwrap();
+        let reply = read_versions(&sim(false, "en"), false, &out.0, &mut |_| true).unwrap();
         assert_eq!(reply["verdict"]["kind"], "gearbox_before_engine");
         assert_eq!(reply["verdict"]["gearbox"], "2022-11-05");
         assert_eq!(reply["report"]["modules"].as_array().unwrap().len(), 2);
@@ -373,14 +476,25 @@ mod tests {
         let on_disk: Value = serde_json::from_str(&saved).unwrap();
         assert_eq!(on_disk, reply["report"]);
         let mut steps = Vec::new();
-        let all = read_versions(&sim(false, "en"), true, &out.0, &mut |s| steps.push(s)).unwrap();
+        let mut note = |step| {
+            steps.push(step);
+            true
+        };
+        let all = read_versions(&sim(false, "en"), true, &out.0, &mut note).unwrap();
         assert_eq!(
             steps[0],
             json!({ "phase": "scan", "done": 1, "total": 239, "found": 0 })
         );
         assert_eq!(
             steps.last().unwrap(),
-            &json!({ "phase": "read", "done": 6, "total": 6 })
+            &json!({
+                "phase": "read",
+                "module": 6,
+                "done": 6,
+                "total": 6,
+                "name": "KOMBI (instrument cluster)",
+                "address": 0x60,
+            })
         );
         assert!(steps.contains(&json!({ "phase": "scan_done" })));
         assert_eq!(all["report"]["modules"].as_array().unwrap().len(), 6);
@@ -390,10 +504,18 @@ mod tests {
     fn faults_are_saved_with_the_vin_hidden_when_asked() {
         let out = Out::new("faults");
         let mut steps = Vec::new();
-        let reply = read_faults(&sim(true, "en"), &out.0, &mut |s| steps.push(s)).unwrap();
+        let mut note = |step| {
+            steps.push(step);
+            true
+        };
+        let reply = read_faults(&sim(true, "en"), &out.0, &mut note).unwrap();
         let reads: Vec<&Value> = steps.iter().filter(|s| s["phase"] == "read").collect();
-        assert_eq!(reads.len(), 6);
-        assert_eq!(reads[2], &json!({ "phase": "read", "done": 3, "total": 6 }));
+        // one step before each module and one after it
+        assert_eq!(reads.len(), 12);
+        assert_eq!(reads[4]["module"], 3);
+        assert_eq!(reads[4]["done"], 2);
+        assert_eq!(reads[5]["done"], 3);
+        assert_eq!(reads[4]["total"], 6);
         assert_eq!(reply["report"]["total_faults"], 3);
         for path in reply["saved"].as_array().unwrap() {
             let content = std::fs::read_to_string(path.as_str().unwrap()).unwrap();
@@ -476,11 +598,11 @@ mod tests {
         std::fs::create_dir_all(&out.0).unwrap();
         let not_a_folder = out.0.join("file");
         std::fs::write(&not_a_folder, "x").unwrap();
-        let reply = read_faults(&sim(false, "en"), &not_a_folder, &mut |_| {}).unwrap();
+        let reply = read_faults(&sim(false, "en"), &not_a_folder, &mut |_| true).unwrap();
         assert_eq!(reply["report"]["total_faults"], 3);
         assert_eq!(reply["saved"].as_array().unwrap().len(), 0);
         assert!(reply["saveError"].as_str().unwrap().contains("file"));
-        let ok = read_versions(&sim(false, "en"), false, &out.0, &mut |_| {}).unwrap();
+        let ok = read_versions(&sim(false, "en"), false, &out.0, &mut |_| true).unwrap();
         assert!(ok["saveError"].is_null());
     }
 

@@ -24,6 +24,7 @@ pub fn run(ctx: &Ctx) -> Result<ExitCode> {
     let result = collect(&mut session, &ctx.options, |step| {
         print!("{}", step.text());
         let _ = std::io::stdout().flush();
+        true
     })?;
     let text = report(&result);
     let (json_path, text_path) = (

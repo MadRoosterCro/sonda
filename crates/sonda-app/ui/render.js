@@ -32,13 +32,49 @@ function code(text, muted) {
   return el("span", muted ? "sd-code sd-code--muted" : "sd-code", text);
 }
 
-// Thin space between thousands, and the language's decimal mark.
-function formatNumber(value, decimal) {
+const FORMATS = new Map();
+
+// Numbers follow the chosen language, with at most one decimal.
+function formatNumber(value, locale) {
   if (typeof value !== "number" || !Number.isFinite(value)) return DASH;
-  const fixed = Number.isInteger(value) ? String(value) : value.toFixed(1);
-  const [whole, fraction] = fixed.split(".");
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
-  return fraction ? grouped + decimal + fraction : grouped;
+  if (!FORMATS.has(locale)) {
+    FORMATS.set(locale, new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }));
+  }
+  return FORMATS.get(locale).format(value);
+}
+
+// Hours and minutes of a time the core gave, or "" when it cannot be read.
+function clockTime(iso, locale) {
+  const time = new Date(iso);
+  if (Number.isNaN(time.getTime())) return "";
+  return new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(time);
+}
+
+function button(kind, label, run) {
+  const node = el("button", `sd-btn sd-btn--${kind}`, label);
+  node.type = "button";
+  node.addEventListener("click", run);
+  return node;
+}
+
+// An empty view: what this is, why it is empty and the one thing to do. A dashed
+// edge means the car is not connected, a solid one that the empty result is real.
+function empty(title, text, action, solid) {
+  const node = el("div", "sd-empty");
+  if (solid) node.style.borderStyle = "solid";
+  node.append(el("div", "sd-empty__t", title), el("div", "sd-empty__d", text));
+  if (action) node.append(button(solid ? "secondary" : "primary", action.label, action.run));
+  return node;
+}
+
+// Stands in for a result while a read runs.
+function skeleton() {
+  const node = el("div", "panel skeletons");
+  node.setAttribute("aria-hidden", "true");
+  for (const width of ["40%", "85%", "70%"]) {
+    node.appendChild(el("span", "sd-skeleton")).style.width = width;
+  }
+  return node;
 }
 
 function facts(pairs) {
@@ -154,8 +190,9 @@ function renderSteps(t, view) {
 
 const CONFIRM_ICONS = { ok: "M5 12.5l4.5 4.5L19 7.5", fail: "M7 7l10 10M17 7L7 17" };
 
-// The outcome of an important step, with the proof and the next thing to do.
-function confirmBlock(ok, title, detail, next) {
+// The outcome of an important step: what happened, the proof, and what to do next.
+// `proof` is a list of [label, value] shown as chips.
+function confirmBlock(ok, title, detail, next, proof) {
   const node = el("div", ok ? "sd-confirm" : "sd-confirm sd-confirm--fail");
   node.setAttribute("role", ok ? "status" : "alert");
   const icon = el("span", "sd-confirm__icon");
@@ -163,48 +200,47 @@ function confirmBlock(ok, title, detail, next) {
   drawing.append(svg("path", { d: ok ? CONFIRM_ICONS.ok : CONFIRM_ICONS.fail }));
   icon.append(drawing);
   const text = el("div");
-  const sentence = el("div", "sd-confirm__d");
-  sentence.append(...detail);
-  text.append(el("div", "sd-confirm__t", title), sentence);
-  const button = el("button", `sd-btn sd-btn--${ok ? "primary" : "secondary"}`, next.label);
-  button.type = "button";
-  button.addEventListener("click", next.run);
-  node.append(icon, text, button);
+  text.append(el("div", "sd-confirm__t", title), el("div", "sd-confirm__d", detail));
+  if (proof && proof.length) {
+    const chips = el("div", "sd-confirm__proof");
+    for (const [label, value] of proof) {
+      const chip = el("span", "sd-chip");
+      chip.append(el("b", "", label), value);
+      chips.append(chip);
+    }
+    text.append(chips);
+  }
+  node.append(icon, text, button(ok ? "primary" : "secondary", next.label, next.run));
   return node;
 }
 
 // `next` is the read to offer after a good check, `retry` the one after a bad check.
-function renderCheck(t, data, common, steps) {
+function renderCheck(t, data, steps) {
+  if (data.engineAnswers && !data.vinMismatch) {
+    const proof = [[t.proofVin, data.vinEngine || data.vinGateway || t.missing]];
+    proof.push([t.proofLink, data.link]);
+    return [confirmBlock(true, t.okTitle, t.okText, steps.next, proof)];
+  }
+  if (!data.vinMismatch) return [confirmBlock(false, t.noEngineTitle, t.noEngine, steps.retry)];
   const pairs = [
     [t.vinGateway, data.vinGateway || t.missing],
     [t.vinEngine, data.vinEngine || t.missing],
   ];
-  const good = data.engineAnswers && !data.vinMismatch;
-  const vin = data.vinEngine || data.vinGateway || t.missing;
-  const proof = [`${t.car} `, code(vin, true), ` ${t.answers(data.link)}`];
-  const head = good
-    ? confirmBlock(true, t.okTitle, proof, steps.next)
-    : data.vinMismatch
-      ? confirmBlock(false, t.mismatchTitle, [t.mismatch], steps.retry)
-      : confirmBlock(false, t.noEngineTitle, [t.noEngine], steps.retry);
-  return [head, panel(facts(pairs))];
+  return [confirmBlock(false, t.mismatchTitle, t.mismatch, steps.retry), panel(facts(pairs))];
 }
 
-// The connection view: the steps always, then the outcome of the last check.
-function renderConnectionView(t, view, common, actions) {
+// The connection view: the outcome of the last check, then the steps it took.
+function renderConnectionView(t, view, actions) {
   const steps = renderSteps(t.steps, view);
   if (view.check === undefined) return [steps];
-  if (view.check === null) return [steps, ...renderCheckFailed(t, actions)];
-  if (view.check.failed) {
-    const detail = [view.check.failed];
-    return [confirmBlock(false, t.readFailedTitle, detail, actions.retry), steps];
+  if (view.check === null) {
+    return [confirmBlock(false, t.failTitle, t.failText, actions.retry), steps, renderAdvice(t)];
   }
-  const [head, facts_] = renderCheck(t, view.check, common, actions);
-  return [head, steps, facts_];
-}
-
-function renderCheckFailed(t, steps) {
-  return [confirmBlock(false, t.failTitle, [t.failText], steps.retry), renderAdvice(t)];
+  if (view.check.failed) {
+    return [confirmBlock(false, t.readFailedTitle, view.check.failed, actions.retry), steps];
+  }
+  const [head, ...rest] = renderCheck(t, view.check, actions);
+  return [head, steps, ...rest];
 }
 
 function renderAdvice(t) {
@@ -219,10 +255,35 @@ function moduleCell(module) {
   return [module.name + " ", code(address, true)];
 }
 
+const COPIED_MS = 1500;
+
+// A fault code that copies itself when clicked, and shows a check mark while it says so.
+function copyCode(t, text) {
+  const node = el("button", "sd-code", text);
+  node.type = "button";
+  node.title = t.copy;
+  node.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      return;
+    }
+    node.style.minWidth = `${node.offsetWidth}px`;
+    node.textContent = "\u2713";
+    node.setAttribute("aria-label", t.copied);
+    setTimeout(() => {
+      node.textContent = text;
+      node.removeAttribute("aria-label");
+    }, COPIED_MS);
+  });
+  return node;
+}
+
 function faultRow(t, module, fault) {
   const details = [el("div", "muted", t.unknown), el("div", "note", fault.status_text.join("; "))];
   const kind = status(KIND_STATUS[fault.kind] || "", t.kinds[fault.kind] || fault.kind);
-  return [code(fault.code), moduleCell(module), details, kind];
+  const fresh = fault.new === true ? el("span", "sd-new", t.isNew) : null;
+  return [[copyCode(t, fault.code), fresh], moduleCell(module), details, kind];
 }
 
 // Active faults first, then stored, then historic. Modules without faults stay listed.
@@ -243,9 +304,18 @@ function faultRows(t, modules) {
   return rows;
 }
 
-function renderFaults(t, reply, common) {
+// `actions.again` reads once more.
+function renderFaults(t, reply, common, actions) {
   const data = reply.report;
-  if (!data.modules.length) return [panel(el("h3", "", t.empty))];
+  if (!data.modules.length) return [empty(t.emptyTitle, t.empty, actions.again, false)];
+  const silent = data.modules.some((module) => module.note);
+  if (!data.total_faults && !silent) {
+    const time = clockTime(data.time, common.locale);
+    const clean = t.clean(data.modules.length);
+    const text = time ? `${clean} ${t.readAt(time)}` : clean;
+    const saved = savedNote(common, reply);
+    return [empty(t.cleanTitle, text, actions.again, true), saved].filter(Boolean);
+  }
   const summary = panel(
     el("h3", "", t.summary(data.modules.length, data.total_faults)),
     data.vin ? code("VIN " + data.vin) : null,
@@ -326,26 +396,39 @@ function recordStatus(t, rec, hz) {
   return status("live", t.stLive(hz));
 }
 
-function readout(label, value, unit, decimal) {
-  const shown = formatNumber(value, decimal);
-  const node = el("div", shown === DASH ? "sd-readout sd-readout--stale" : "sd-readout");
+const STALE_MS = 2500;
+
+// One live value with where it comes from and how old it is. Three blanks differ:
+// a dash alone is "not here yet", a dimmed dash "it stopped coming".
+function readout(t, label, value, unit, rec, locale) {
+  const age = rec.at === null ? null : (Date.now() - rec.at) / 1000;
+  const stale = age !== null && age * 1000 > STALE_MS;
+  const shown = stale ? DASH : formatNumber(value, locale);
+  const node = el("div", stale ? "sd-readout sd-readout--stale" : "sd-readout");
   const line = el("span");
   line.append(el("span", "sd-readout__value", shown), el("span", "sd-readout__unit", unit));
-  node.append(el("span", "sd-readout__label", label), line);
+  const seconds = age === null ? "" : formatNumber(Math.round(age * 10) / 10, locale);
+  const origin = age === null
+    ? t.source
+    : stale ? t.stale(seconds) : `${t.source} \u00b7 ${t.age(seconds)}`;
+  node.append(el("span", "sd-readout__label", label), line, el("span", "sd-readout__ref", origin));
   return node;
 }
 
 function renderRecord(t, rec, common, hz) {
   const head = panelHead(recordMessage(t, rec), recordStatus(t, rec, hz));
-  const readouts = el("div", "readouts");
-  const number = (value) => formatNumber(value, common.decimal);
-  const progress = el("p", "caption progress", t.progress(number(rec.rows), number(rec.rate)));
-  readouts.append(
-    readout(t.rpm, rec.rpm, "min\u207b\u00b9", common.decimal),
-    readout(t.speed, rec.speedKmh, "km/h", common.decimal),
-    readout(t.coolant, rec.coolantC, "\u00b0C", common.decimal),
-  );
-  const nodes = [panel(head, progress, rec.path ? code(rec.path, true) : null), readouts];
+  const number = (value) => formatNumber(value, common.locale);
+  const progress = el("p", "caption muted", t.progress(number(rec.rows), number(rec.rate)));
+  const nodes = [panel(head, progress, rec.path ? code(rec.path, true) : null)];
+  if (rec.active) {
+    const readouts = el("div", "readouts");
+    readouts.append(
+      readout(t, t.rpm, rec.rpm, "min\u207b\u00b9", rec, common.locale),
+      readout(t, t.speed, rec.speedKmh, "km/h", rec, common.locale),
+      readout(t, t.coolant, rec.coolantC, "\u00b0C", rec, common.locale),
+    );
+    nodes.push(readouts);
+  }
   if (rec.columns.length) {
     nodes.push(panel(el("h3", "", t.values), code(rec.columns.join(", "), true)));
   }

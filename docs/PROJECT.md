@@ -51,8 +51,10 @@ Run the app in development with `cargo run -p sonda-app`.
   second and by more than a fixed amount per value (10 kPa boost, 50 bar rail, 5
   points for percentages). These limits are assumptions of this project, not BMW
   figures.
-- `progress`: the steps of a slow read (module scan, then one step per module),
-  as text for the terminal and as data for the window.
+- `progress`: the steps of a slow read (module scan, then one step before and one
+  after each module), as text for the terminal and as data for the window. The caller
+  answers each step with whether to go on; a read told to stop ends before the next
+  module with the `Stopped` error and sends nothing more to the car.
 - `drive`: the recording loop with automatic reconnect. `files`: names and writes
   reports. Both are shared by the command line and the app.
 - `sim`: a simulated car used by `--sim` and by tests.
@@ -62,25 +64,45 @@ Run the app in development with `cargo run -p sonda-app`.
 App:
 
 - `sonda-app/src/commands.rs`: one function per thing the window can ask for. Each
-  connects, reads and returns JSON. `src/lib.rs` only exposes them to the window.
+  connects, reads and returns JSON. `src/lib.rs` exposes them to the window, holds the
+  stop flags for a recording and for a module read, and on macOS adds Settings to the
+  app menu.
+- `sonda-app/src/history.rs`: marks the faults that the newest saved report of the same
+  car did not have. It reads Sonda's own `faults_*.json` files in the output folder,
+  compares chassis number and simulated or real, and stores nothing new. A hidden
+  VIN is the same for every car of one model, so nothing is marked when the VIN is
+  hidden in this report or in the newest one that could be the same car. Faults of a
+  module the earlier read could not read are not marked either.
 - `sonda-app/ui`: `strings.js` (interface text), `render.js` (JSON to DOM), `app.js`
   (settings, tabs, calls). Text is always inserted as text, never as HTML.
 - The content security policy allows only the app's own files and the bridge to Rust.
   Object prototypes are frozen (`freezePrototype`). Settings read from storage are
   untrusted: only known keys of the right type are kept.
-- Look: the Sonda design system. `ui/tokens.css`, `ui/components.css` (the `sd-`
-  classes), `ui/fonts` and `ui/assets` are copied from it unchanged; change them there,
-  not here. `ui/style.css` holds layout only. `ui/theme.js` sets light or dark from the
-  system or from the Theme setting. `ui/trace.js` draws the charts as SVG, with no
-  chart library. The Connection view lists what is checked before a read: an
-  adapter with a 169.254.x.x address, the car found, the engine module answering.
-  Motion is short and on transform and opacity only (entrance, button
-  press, shake on an error); the owner asked for it on top of the design system, which
-  allows only the live status dot. Values that refresh every second never animate.
+- Look: the Sonda design system is the only source for it. `ui/tokens.css`,
+  `ui/components.css` (the `sd-` classes) and `ui/fonts` are copied from it unchanged;
+  change them there, not here. `ui/style.css` holds layout only: no colour, radius,
+  shadow or motion of its own. `ui/theme.js` sets light or dark from the system or from
+  the Theme setting and runs the design system's theme transition. `ui/trace.js` draws
+  the charts as SVG, with no chart library.
+- Shell: navigation on the left with Settings at the bottom, the connection bar on
+  top. All settings are on the Settings view (Cmd+, or Ctrl+,). The window uses an
+  overlay title bar on macOS and gets the theme's background colour before the page
+  draws; that colour follows the system, not a theme chosen in Settings.
+- The Connection view lists what is checked before a read: an adapter with a
+  169.254.x.x address, the car found, the engine module answering. Its outcome is a
+  confirmation with the VIN and protocol as proof.
+- Views that read the car show one of three states: not connected, reading, or a
+  result. They offer no read until a connection check has reached the car. A loader
+  appears only after 200 ms and then stays at least 400 ms.
+- Numbers are formatted with `Intl.NumberFormat` for the chosen language.
 - The interface is in English by default with Croatian as an option. The design system
   is written for Croatian only; the owner chose both languages earlier.
 - Icons in `icons/` are generated from `icons/sonda-app-icon.svg` with `sips` and
   `iconutil`.
+- Known gaps against the design system: the connection confirmation has no module
+  count (the check does not scan modules), live readouts have no range bar or trend
+  line (no ranges are known), the Live values view is a one-off table and not
+  readouts, and fault rows do not expand (freeze frames are not read).
 
 - The app saves reports and recordings to `Documents/Sonda`. Recording runs on its
   own thread and reports to the window through `record` events.

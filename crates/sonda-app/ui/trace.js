@@ -59,18 +59,18 @@ function tracePath(times, values, scale) {
   return path;
 }
 
-function traceGrid(scale, decimal) {
+function traceGrid(scale, locale) {
   const nodes = [];
   for (const value of scale.ticks) {
     const y = scale.y(value).toFixed(1);
     const line = { class: "grid", x1: PLOT.left, x2: PLOT.width - PLOT.right, y1: y, y2: y };
     nodes.push(svg("line", line));
     const label = { class: "axis", x: PLOT.left - 8, y, "text-anchor": "end", dy: "0.32em" };
-    nodes.push(svg("text", label, formatNumber(Math.round(value * 100) / 100, decimal)));
+    nodes.push(svg("text", label, formatNumber(Math.round(value * 100) / 100, locale)));
   }
   for (const [time, anchor] of [[scale.start, "start"], [scale.end, "end"]]) {
     const label = { class: "axis", x: scale.x(time), y: PLOT.height - 6, "text-anchor": anchor };
-    nodes.push(svg("text", label, `${formatNumber(Math.round(time * 10) / 10, decimal)} s`));
+    nodes.push(svg("text", label, `${formatNumber(Math.round(time * 10) / 10, locale)} s`));
   }
   return nodes;
 }
@@ -101,9 +101,9 @@ function nearestIndex(times, time) {
 }
 
 // What the pointer is over, in words: time, actual and commanded.
-function readingText(t, trace, index, decimal) {
-  const value = (v) => `${formatNumber(v, decimal)} ${trace.unit}`;
-  const time = `${formatNumber(trace.t[index], decimal)} s`;
+function readingText(t, trace, index, locale) {
+  const value = (v) => `${formatNumber(v, locale)} ${trace.unit}`;
+  const time = `${formatNumber(trace.t[index], locale)} s`;
   const parts = [time, `${t.actual} ${value(trace.actual[index])}`];
   const commanded = trace.setpoint ? trace.setpoint[index] : null;
   if (commanded !== null) parts.push(`${t.setpoint} ${value(commanded)}`);
@@ -143,42 +143,42 @@ function traceLegend(t, trace) {
 }
 
 // The deviations again as text, so the finding does not depend on seeing the chart.
-function gapList(t, trace, decimal) {
-  const seconds = (v) => formatNumber(Math.round(v * 10) / 10, decimal);
+function gapList(t, trace, locale) {
+  const seconds = (v) => formatNumber(Math.round(v * 10) / 10, locale);
   return trace.gaps.map((gap) => {
     return el("p", "note", t.gap(percentText(gap.percent), seconds(gap.from), seconds(gap.to)));
   });
 }
 
-function traceFigure(t, trace, decimal) {
+function traceFigure(t, trace, locale) {
   const scale = traceScale(trace);
   const figure = el("figure", "sd-trace");
   const title = `${trace.label} (${trace.unit})`;
   const chart = svg("svg", { viewBox: `0 0 ${PLOT.width} ${PLOT.height}`, role: "img" });
   chart.setAttribute("aria-label", t.chartLabel(trace.label, trace.gaps.length));
-  chart.append(...traceGaps(trace, scale), ...traceGrid(scale, decimal));
+  chart.append(...traceGaps(trace, scale), ...traceGrid(scale, locale));
   if (trace.setpoint) {
     chart.append(svg("path", { class: "setpoint", d: tracePath(trace.t, trace.setpoint, scale) }));
   }
   chart.append(svg("path", { class: "actual", d: tracePath(trace.t, trace.actual, scale) }));
   const reading = el("p", "caption reading", t.hover);
   bindHover(chart, trace, scale, (index) => {
-    reading.textContent = index === null ? t.hover : readingText(t, trace, index, decimal);
+    reading.textContent = index === null ? t.hover : readingText(t, trace, index, locale);
   });
   const head = panelHead(title, trace.gaps.length ? status("danger", t.deviates) : null);
-  figure.append(head, chart, traceLegend(t, trace), reading, ...gapList(t, trace, decimal));
+  figure.append(head, chart, traceLegend(t, trace), reading, ...gapList(t, trace, locale));
   return figure;
 }
 
 function renderAnalysis(t, data, common) {
-  const seconds = formatNumber(Math.round(data.duration_s), common.decimal);
+  const seconds = formatNumber(Math.round(data.duration_s), common.locale);
   const flagged = data.traces.filter((trace) => trace.gaps.length).length;
   const summary = panel(
     el("h3", "", flagged ? t.found(flagged) : t.clean),
-    el("p", "note", t.summary(formatNumber(data.rows, common.decimal), seconds)),
+    el("p", "note", t.summary(formatNumber(data.rows, common.locale), seconds)),
     code(data.name, true),
     el("p", "note", t.rule),
   );
   if (!data.traces.length) return [summary, panel(el("h3", "", t.noTraces))];
-  return [summary, ...data.traces.map((trace) => traceFigure(t, trace, common.decimal))];
+  return [summary, ...data.traces.map((trace) => traceFigure(t, trace, common.locale))];
 }

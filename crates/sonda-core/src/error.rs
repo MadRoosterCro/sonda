@@ -13,6 +13,8 @@ pub enum Error {
     Io(String),
     /// The module answered with a UDS negative response.
     Negative { sid: u8, nrc: u8 },
+    /// The user stopped a read before it finished. Nothing is wrong with the car.
+    Stopped,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -44,6 +46,7 @@ impl fmt::Display for Error {
             Error::Link(m) => write!(f, "connection problem: {m}"),
             Error::NoResponse(m) => write!(f, "no response: {m}"),
             Error::Io(m) => write!(f, "{m}"),
+            Error::Stopped => write!(f, "stopped"),
             Error::Negative { sid, nrc } => {
                 write!(
                     f,

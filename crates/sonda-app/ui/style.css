@@ -1,9 +1,6 @@
-/* Layout only. Colours, type, spacing and radii come from tokens.css, and the
-   sd- components from components.css. Both are copied from the Sonda design system.
-   Depth is built with borders, not shadows. Motion is short and only on transform
-   and opacity. Values that refresh every second never animate (.result.still). */
-
-:root { --ease-out: cubic-bezier(0.16, 1, 0.3, 1); interpolate-size: allow-keywords; }
+/* Layout only. Colours, type, spacing, radii, shadows and motion come from tokens.css
+   and the sd- components from components.css, both copied unchanged from the Sonda
+   design system. Nothing here animates: the design system owns all motion. */
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -11,54 +8,26 @@ html, body { height: 100%; }
 body {
   margin: 0;
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   overflow: hidden;
+  font-variant-numeric: tabular-nums;
 }
 h1, h2, h3, p { margin: 0; }
-h1 { font: 600 18px/24px var(--font-sans); }
 h3 { font: 600 18px/24px var(--font-sans); text-wrap: balance; }
 p { text-wrap: pretty; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* Sidebar */
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-5) var(--space-4) var(--space-4);
-  background: var(--surface);
-  border-right: 1px solid var(--line);
-  overflow-y: auto;
-}
-.brand { display: flex; gap: var(--space-3); align-items: center; padding: 0 var(--space-2); }
-.brand img { display: block; flex: none; }
-[data-theme="dark"] .logo-light, [data-theme="light"] .logo-dark { display: none; }
-
-.sd-nav__list button.sd-nav__item { width: 100%; border: 0; background: none; text-align: left; }
-.sd-nav__list button.sd-nav__item[aria-current="page"] { background: var(--signal-tint); }
-.sd-nav__list button.sd-nav__item:hover:not([aria-current], [aria-disabled="true"]) {
-  background: var(--surface-raised);
-}
-.sd-nav__item, .sd-btn, .sd-seg button { transition: scale 150ms ease-out; }
-.sd-nav__item:active:not([aria-disabled="true"]), .sd-btn:active:enabled, .sd-seg button:active {
-  scale: 0.97;
-}
-
-.settings { display: grid; gap: var(--space-3); margin-top: auto; padding: 0 var(--space-2); }
-.sd-seg--full button { min-width: 0; padding: 0 var(--space-2); }
-.sd-input { width: 100%; }
-.sd-input.shake { animation: shake 360ms ease-out; }
-.sd-field__hint.error { color: var(--danger); }
-.sd-spinner[hidden], .sd-nav__count[hidden] { display: none; }
-.sd-confirm .sd-code { white-space: nowrap; }
-.prefs { display: grid; gap: var(--space-4); max-width: 420px; }
-.prefs[hidden] { display: none; }
-.prefs .sd-seg { justify-self: start; }
-.promise {
-  color: var(--ink-muted);
-  padding: var(--space-3) var(--space-2) 0;
-  border-top: 1px solid var(--line);
-}
+/* Navigation */
+.sd-nav { position: relative; height: 100%; overflow-y: auto; }
+.sd-nav__list li { display: block; }
+.mark-set, .mark-actual { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.mark-set { stroke: var(--ink-muted); stroke-width: 2.5; }
+.mark-actual { stroke: var(--ink); stroke-width: 7; }
+.mark-tip { fill: var(--signal); }
+/* macOS draws the window buttons over the top of the bar: keep it clear and draggable. */
+.drag { display: none; position: absolute; inset: 0 0 auto 0; height: 28px; }
+.is-mac .drag { display: block; }
+.is-mac .sd-nav { padding-top: calc(var(--space-5) + 28px); }
 
 /* Main column */
 main { overflow-y: auto; min-width: 0; }
@@ -70,23 +39,25 @@ main { overflow-y: auto; min-width: 0; }
 .sd-conn { margin-bottom: var(--space-6); min-height: 62px; }
 .sd-conn .hint { color: var(--ink-muted); }
 .intro { display: grid; gap: var(--space-2); }
-.intro h2 { text-wrap: balance; }
 .intro p { color: var(--ink-muted); max-width: 64ch; }
 .pick { max-width: 420px; margin-top: var(--space-3); }
-.pick[hidden], .progress[hidden] { display: none; }
-.progress { max-width: 420px; margin-top: var(--space-2); }
-.sd-trace { margin: 0; display: grid; gap: var(--space-2); }
-.sd-trace svg { touch-action: pan-y; }
-.sd-trace .reading { color: var(--ink-muted); min-height: 18px; }
-.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.pick .sd-input { width: 100%; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
+.actions:empty { display: none; }
+.progress { max-width: 560px; margin-top: var(--space-4); }
+.progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+.progress-head .sd-btn { height: 28px; }
 .status { min-height: 18px; margin-top: var(--space-3); color: var(--ink-muted); }
-.status.error { color: var(--danger); animation: shake 360ms ease-out; }
+.status.error { color: var(--danger); }
 .result { display: grid; gap: var(--space-5); margin-top: var(--space-4); }
-.result > * { animation: enter 260ms var(--ease-out) both; }
-.result > :nth-child(2) { animation-delay: 40ms; }
-.result > :nth-child(3) { animation-delay: 80ms; }
-.result > :nth-child(n + 4) { animation-delay: 120ms; }
-.result.still > * { animation: none; }
+.prefs { display: grid; gap: var(--space-4); max-width: 640px; margin-top: var(--space-4); }
+.sd-row__d.error { color: var(--danger); }
+.sd-spinner[hidden], .sd-nav__count[hidden] { display: none; }
 
 .panel {
   display: grid;
@@ -95,6 +66,7 @@ main { overflow-y: auto; min-width: 0; }
   border-radius: var(--radius-lg);
   border: 1px solid var(--line);
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
   min-width: 0;
 }
 .panel-head {
@@ -108,11 +80,16 @@ main { overflow-y: auto; min-width: 0; }
 .muted { color: var(--ink-muted); }
 .note.error { color: var(--danger); }
 .sd-code { overflow-wrap: anywhere; }
-.sd-faults .sd-code { overflow-wrap: normal; white-space: nowrap; }
-.saved { display: grid; gap: 2px; }
+.sd-faults .sd-code, .sd-chip { overflow-wrap: normal; white-space: nowrap; }
+.sd-faults td:first-child { white-space: nowrap; }
+button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
+.saved { display: grid; gap: var(--space-1); }
 .readouts { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .readouts .sd-readout { flex: 1 1 180px; }
-.progress { color: var(--ink-muted); }
+.sd-trace { margin: 0; display: grid; gap: var(--space-2); }
+.sd-trace svg { touch-action: pan-y; }
+.sd-trace .reading { color: var(--ink-muted); min-height: 18px; }
+.skeletons { display: grid; gap: var(--space-2); }
 
 dl.facts {
   display: grid;
@@ -125,32 +102,26 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
 .scroll { overflow-x: auto; }
 ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-2); max-width: 72ch; }
 
-@keyframes enter {
-  from { opacity: 0; scale: 0.97; }
-  to { opacity: 1; scale: 1; }
+/* While another window is in front, the orange parts go quiet. */
+.is-inactive .mark-tip { fill: var(--ink-muted); }
+.is-inactive .sd-btn--primary, .is-inactive .sd-switch input:checked,
+.is-inactive .sd-progress__bar, .is-inactive .sd-steps li[data-state="now"] .sd-steps__mark {
+  background: var(--ink-muted);
 }
-@keyframes shake {
-  0% { translate: 0; }
-  15% { translate: -10px 0; }
-  30% { translate: 10px 0; }
-  45% { translate: -6px 0; }
-  60% { translate: 6px 0; }
-  80% { translate: -3px 0; }
-  100% { translate: 0; }
-}
+.is-inactive .sd-nav__item[aria-current="page"] svg { stroke: var(--ink-muted); }
 
 @media (max-width: 760px) {
   body { display: block; overflow: auto; }
-  .side { border-right: 0; border-bottom: 1px solid var(--line); gap: var(--space-4); }
-  .sd-nav__list { display: flex; flex-wrap: wrap; }
+  .sd-nav { width: auto; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   main { overflow: visible; }
   .page { padding: var(--space-5) var(--space-4) var(--space-7); }
   dl.facts { grid-template-columns: 1fr; gap: 0; }
   dl.facts dd { margin-bottom: var(--space-2); }
+  .sd-row { grid-template-columns: 1fr; }
 }
 @media (pointer: coarse) {
   .sd-nav__item, .sd-btn, .sd-input, .sd-seg button { min-height: 44px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; animation: none !important; }
+@media (prefers-contrast: more) {
+  .panel { border-color: var(--line-strong); }
 }

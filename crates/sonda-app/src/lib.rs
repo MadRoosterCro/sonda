@@ -1,6 +1,7 @@
 //! Sonda app: a window on top of `sonda-core`. It adds no way to change the car.
 
 pub mod commands;
+mod history;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,6 +13,15 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 const RECORD_EVENT: &str = "record";
 const PROGRESS_EVENT: &str = "progress";
+const SETTINGS_EVENT: &str = "open-settings";
+const SETTINGS_MENU: &str = "settings";
+const MAX_LABEL_CHARS: usize = 40;
+
+/// Set when the user stops a module read; cleared when the next read starts.
+#[derive(Default)]
+struct Reading {
+    stop: Arc<AtomicBool>,
+}
 
 #[derive(Default)]
 struct Recording {
@@ -30,9 +40,12 @@ fn out_dir(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 /// Sends the steps of a slow read to the window.
-fn progress_to(app: &AppHandle) -> impl FnMut(Value) + '_ {
+// Sends each step to the window and answers whether the read should go on.
+fn progress_to<'a>(app: &'a AppHandle, stop: &'a AtomicBool) -> impl FnMut(Value) -> bool + 'a {
+    stop.store(false, Ordering::SeqCst);
     move |step| {
         let _ = app.emit(PROGRESS_EVENT, step);
+        !stop.load(Ordering::SeqCst)
     }
 }
 
@@ -48,13 +61,26 @@ fn adapters(request: Request) -> Value {
 }
 
 #[tauri::command(async)]
-fn read_faults(app: AppHandle, request: Request) -> Result<Value, String> {
-    commands::read_faults(&request, &out_dir(&app)?, &mut progress_to(&app))
+fn read_faults(app: AppHandle, state: State<Reading>, request: Request) -> Result<Value, String> {
+    let mut emit = progress_to(&app, &state.stop);
+    commands::read_faults(&request, &out_dir(&app)?, &mut emit)
+}
+
+/// Ends the running module read after the step it is on. It sends nothing to the car.
+#[tauri::command]
+fn stop_read(state: State<Reading>) {
+    state.stop.store(true, Ordering::SeqCst);
 }
 
 #[tauri::command(async)]
-fn read_versions(app: AppHandle, request: Request, all: bool) -> Result<Value, String> {
-    commands::read_versions(&request, all, &out_dir(&app)?, &mut progress_to(&app))
+fn read_versions(
+    app: AppHandle,
+    state: State<Reading>,
+    request: Request,
+    all: bool,
+) -> Result<Value, String> {
+    let mut emit = progress_to(&app, &state.stop);
+    commands::read_versions(&request, all, &out_dir(&app)?, &mut emit)
 }
 
 #[tauri::command(async)]
@@ -107,10 +133,73 @@ fn is_recording(state: State<Recording>) -> bool {
     state.active.load(Ordering::SeqCst)
 }
 
+// The window's own colour before the page draws, so a dark system shows no white
+// flash. The values are the design system's `--bg` for each theme.
+fn paint_window(app: &AppHandle) {
+    use tauri::window::Color;
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let dark = matches!(window.theme(), Ok(tauri::Theme::Dark));
+    let (r, g, b) = if dark {
+        (0x0e, 0x10, 0x12)
+    } else {
+        (0xf1, 0xf2, 0xf4)
+    };
+    let _ = window.set_background_color(Some(Color(r, g, b, 0xff)));
+}
+
+// macOS keeps Settings in the app menu, under the usual shortcut.
+#[cfg(target_os = "macos")]
+fn app_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+    let menu = Menu::default(app)?;
+    let item = MenuItem::with_id(app, SETTINGS_MENU, "Settings\u{2026}", true, Some("Cmd+,"))?;
+    if let Some(first) = menu.items()?.first().and_then(|entry| entry.as_submenu()) {
+        first.insert(&item, 2)?;
+        first.insert(&PredefinedMenuItem::separator(app)?, 3)?;
+    }
+    Ok(menu)
+}
+
+/// Names the Settings menu item in the window's language. Other systems have no such item.
+#[tauri::command]
+fn set_settings_label(app: AppHandle, label: String) {
+    let label: String = label
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_LABEL_CHARS)
+        .collect();
+    #[cfg(target_os = "macos")]
+    if let Some(menu) = app.menu() {
+        let first = menu.items().ok().and_then(|items| items.into_iter().next());
+        let item = first
+            .as_ref()
+            .and_then(|entry| entry.as_submenu()?.get(SETTINGS_MENU));
+        if let Some(item) = item.as_ref().and_then(|entry| entry.as_menuitem()) {
+            let _ = item.set_text(&label);
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, label);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(app_menu).on_menu_event(|app, event| {
+        if event.id() == SETTINGS_MENU {
+            let _ = app.emit(SETTINGS_EVENT, ());
+        }
+    });
+    builder
+        .setup(|app| {
+            paint_window(app.handle());
+            Ok(())
+        })
         .manage(Recording::default())
+        .manage(Reading::default())
         .invoke_handler(tauri::generate_handler![
             check,
             read_faults,
@@ -121,7 +210,9 @@ pub fn run() {
             analyse_recording,
             start_recording,
             stop_recording,
-            is_recording
+            is_recording,
+            stop_read,
+            set_settings_label
         ])
         .run(tauri::generate_context!())
         .expect("the Sonda window could not start");

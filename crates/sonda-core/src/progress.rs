@@ -14,6 +14,12 @@ pub enum Progress {
         found: usize,
     },
     ScanDone,
+    /// Module `index` (from 0) of `total` is about to be read.
+    Reading {
+        address: u8,
+        index: usize,
+        total: usize,
+    },
     /// Module `done` of `total` was read. `summary` says what came back.
     Read {
         address: u8,
@@ -32,6 +38,7 @@ impl Progress {
                 tr("modules found", "pronađeno modula")
             ),
             Progress::ScanDone => "\n".into(),
+            Progress::Reading { .. } => String::new(),
             Progress::Read {
                 address, summary, ..
             } => {

@@ -1,6 +1,10 @@
 // Window logic: settings, navigation, calling the core and showing what it returns.
 
-const VIEWS = ["check", "faults", "versions", "pids", "record", "analysis", "prefs"];
+const VIEWS = ["check", "faults", "versions", "pids", "record", "analysis"];
+// Settings sit at the bottom of the navigation, apart from the views of the car.
+const ALL_VIEWS = [...VIEWS, "prefs"];
+// Views that read the car, so they have nothing to show without a connection.
+const CAR_VIEWS = ["faults", "versions", "pids", "record"];
 const THEMES = ["system", "light", "dark"];
 // Segmented controls: element id and the setting each one shows.
 const SEGMENTS = [["set-lang", "lang"], ["set-theme", "theme"]];
@@ -10,15 +14,26 @@ const RECORD_FIELDS = [
   "message", "link", "path", "columns", "rows", "rate", "rpm", "speedKmh", "coolantC",
 ];
 const RECORD_ENDINGS = ["finished", "nothing", "failed"];
+// What the core answers when the user stopped a read.
+const STOPPED = "stopped";
+// A loader shows only when a read takes longer than this, and then stays this long.
+const LOADER_DELAY_MS = 200;
+const LOADER_MIN_MS = 400;
+const AGE_TICK_MS = 500;
+const IS_MAC = document.documentElement.classList.contains("is-mac");
+const MOD = IS_MAC ? "\u2318" : "Ctrl+";
 
 const state = {
   view: "check",
   busy: false,
   busyAction: null,
+  busyView: null,
+  // True once a read has run long enough to show its loader.
+  loading: false,
+  readStarted: null,
   settings: loadSettings(),
   rec: newRecording(),
   conn: newConnection(),
-  recordShown: false,
   // Bumped when a setting changes, so a reply to an older request is ignored.
   generation: 0,
   // The last data each view read, so leaving a view does not lose a slow read.
@@ -29,17 +44,24 @@ const state = {
   adapters: [],
 };
 let actionsKey = null;
+let menuLang = null;
+const tabLinks = {};
 
 function newRecording() {
   return {
     active: false, stopping: false, offline: false, last: null, message: null, link: null,
-    path: null,
+    path: null, at: null,
     columns: [], rows: 0, rate: null, rpm: null, speedKmh: null, coolantC: null,
   };
 }
 
 function newConnection() {
   return { state: "idle", link: null, address: null, vin: null };
+}
+
+// Typed addresses are forgiven spaces and a comma for a dot.
+function tidyIp(text) {
+  return String(text || "").replace(/\s+/g, "").replace(/,/g, ".");
 }
 
 function validIp(text) {
@@ -93,8 +115,26 @@ function request() {
   return { sim, hideVin, lang, ip: ip || null };
 }
 
+function connected() {
+  return ["ok", "noEngine", "mismatch"].includes(state.conn.state);
+}
+
+function checkGood() {
+  const check = state.results.check;
+  return Boolean(check && check.engineAnswers && !check.vinMismatch);
+}
+
+// A view holds one main button: after a check the confirmation carries it.
 const ACTIONS = {
-  check: [{ label: (t) => t.run, command: "check", args: () => ({}) }],
+  check: [{
+    label: (t) => t.run,
+    busyLabel: (t) => t.check.connecting,
+    command: "check",
+    args: () => ({}),
+    kind: () => (checkGood() ? "secondary" : "primary"),
+    hidden: () => !state.busy && state.results.check !== undefined && !checkGood(),
+    keys: `${MOD}R`,
+  }],
   faults: [{ label: (t) => t.run, command: "read_faults", args: () => ({}) }],
   versions: [
     { label: (t) => t.run, command: "read_versions", args: () => ({ all: false }) },
@@ -102,7 +142,7 @@ const ACTIONS = {
       label: (t) => t.runAll,
       command: "read_versions",
       args: () => ({ all: true }),
-      kind: "secondary",
+      kind: () => "secondary",
     },
   ],
   pids: [{ label: (t) => t.run, command: "read_pids", args: () => ({}) }],
@@ -117,7 +157,7 @@ const ACTIONS = {
       label: (t) => t.stop,
       run: stopRecording,
       disabled: () => !state.rec.active || state.rec.stopping,
-      kind: "danger",
+      kind: () => "danger",
     },
   ],
 };
@@ -143,25 +183,14 @@ const RENDERERS = {
   pids: renderPids,
 };
 
-// Sets a class again so its animation replays.
-function replay(node, className) {
-  node.className = "";
-  void node.offsetWidth;
-  node.className = className;
-}
-
 function setStatus(text, isError) {
   const node = byId("status");
   node.textContent = text;
-  if (isError) replay(node, "status caption error");
-  else node.className = "status caption";
+  node.className = isError ? "status caption error" : "status caption";
 }
 
-// `still` skips the entrance animation, for content that only refreshes.
-function showResult(nodes, still) {
-  const box = byId("result");
-  box.className = still ? "result still" : "result";
-  box.replaceChildren(...nodes);
+function showResult(nodes) {
+  byId("result").replaceChildren(...nodes);
 }
 
 function drawConnection() {
@@ -181,57 +210,148 @@ function connectionFrom(data) {
   return { state: state_, link: data.link, address: data.address, vin };
 }
 
-function setBusy(action) {
+function setBusy(action, view) {
   state.busy = action !== null;
   state.busyAction = action;
+  state.busyView = view;
+  state.readStarted = null;
   byId("progress").hidden = true;
+  byId("progress-stop").disabled = false;
   drawActions();
 }
 
-// A step of a slow read: the module scan first, then one step per module read.
+function drawProgress(label, name, hint) {
+  byId("progress-label").textContent = label;
+  byId("progress-name").textContent = name ? `\u00b7 ${name}` : "";
+  byId("progress-hint").textContent = hint;
+}
+
+// A step of a slow read: the module scan first, then one step before and after each
+// module. Shown only once the loader is, so a quick read does not flash a bar.
 function onProgress(step) {
   const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
-  if (!state.busy || !step || (step.phase !== "scan" && step.phase !== "read")) return;
+  if (!state.loading || !step || (step.phase !== "scan" && step.phase !== "read")) return;
   const t = strings();
   const [done, total] = [count(step.done), count(step.total)];
-  const scanning = step.phase === "scan";
-  const label = scanning ? t.scanStep(count(step.found)) : t.readStep(done, total);
-  byId("progress-label").textContent = label;
+  const reading = step.phase === "read";
+  if (reading && state.readStarted === null) state.readStarted = Date.now();
+  const left = reading && done > 0 && done < total
+    ? t.left(Math.ceil(((Date.now() - state.readStarted) / done) * (total - done) / 1000))
+    : "";
+  const stopping = byId("progress-stop").disabled;
+  if (reading) {
+    const name = typeof step.name === "string" ? step.name : "";
+    drawProgress(t.readStep(count(step.module), total), name, stopping ? t.stopping : left);
+  } else {
+    drawProgress(t.scanStep(count(step.found)), "", stopping ? t.stopping : "");
+  }
   const share = total ? Math.min(done / total, 1) : 0;
   byId("progress-bar").style.setProperty("--p", `${Math.round(share * 100)}%`);
+  byId("progress-track").setAttribute("aria-valuenow", String(done));
+  byId("progress-track").setAttribute("aria-valuemax", String(total));
   byId("progress").hidden = false;
 }
 
+// The core notices a stop before the next module, so show at once that it was heard.
+function stopRead() {
+  byId("progress-stop").disabled = true;
+  byId("progress-hint").textContent = strings().stopping;
+  invoke("stop_read", {}).catch(() => {});
+}
+
 // Shows how long a read has been running, so a slow car never looks like a hang.
-function startClock(t) {
+function startClock(t, view) {
   const started = Date.now();
-  setStatus(t.working, false);
+  const show = (text) => {
+    if (state.view === view) setStatus(text, false);
+  };
+  show(t.working);
   return setInterval(() => {
-    const seconds = Math.round((Date.now() - started) / 1000);
-    setStatus(`${t.working} ${t.seconds(seconds)}`, false);
+    show(`${t.working} ${t.seconds(Math.round((Date.now() - started) / 1000))}`);
   }, 1000);
 }
 
+// A read that answers quickly shows no loader at all; a slower one shows it after a
+// short wait and then keeps it long enough to be seen.
+function startLoader(view, action) {
+  const loader = { shownAt: null, clock: null };
+  loader.timer = setTimeout(() => {
+    loader.shownAt = Date.now();
+    state.loading = true;
+    if (action.command === "check") setConnection({ ...newConnection(), state: "checking" });
+    loader.clock = startClock(strings(), view);
+    drawActions();
+    if (state.view === view) showView(view);
+  }, LOADER_DELAY_MS);
+  return loader;
+}
+
+async function endLoader(loader) {
+  clearTimeout(loader.timer);
+  if (loader.shownAt !== null) {
+    const left = LOADER_MIN_MS - (Date.now() - loader.shownAt);
+    if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
+  }
+  clearInterval(loader.clock);
+  state.loading = false;
+}
+
+function openView(label, view) {
+  return { label, run: () => selectView(view) };
+}
+
 // The connection view always shows its steps, also before and during a check.
-function showConnection(still) {
+function showConnection() {
   const t = strings();
+  const checking = state.loading && state.busyView === "check";
   const actions = {
-    next: { label: t.faults.run, run: () => selectView("faults") },
+    next: openView(t.faults.run, "faults"),
     retry: { label: t.check.retry, run: () => run("check", ACTIONS.check[0]) },
   };
   const view = {
-    adapters: state.adapters, sim: state.settings.sim, check: state.results.check,
-    busy: state.busy && state.busyAction === ACTIONS.check[0],
+    adapters: state.adapters, sim: state.settings.sim, busy: checking,
+    check: checking ? undefined : state.results.check,
   };
-  showResult(renderConnectionView(t.check, view, t, actions), still);
+  showResult(renderConnectionView(t.check, view, actions));
 }
 
-function showStored(view) {
-  if (view === "check") return showConnection(false);
-  const data = state.results[view];
-  if (data === undefined) return;
+function faultsEmpty() {
+  const report = state.results.faults && state.results.faults.report;
+  if (!report || !Array.isArray(report.modules)) return false;
+  return !report.modules.length || (!report.total_faults && !report.modules.some((m) => m.note));
+}
+
+// Why a view has nothing but an empty state to show: "off" without a connection,
+// "none" without a recording, "result" when the empty result is the answer.
+function emptyKind(view) {
+  if (state.busy && state.busyView === view) return null;
+  if (view === "analysis") return state.recordings.length ? null : "none";
+  if (view === "faults" && faultsEmpty()) return "result";
+  const idle = view !== "record" || (!state.rec.active && !state.rec.last);
+  const unread = state.results[view] === undefined;
+  return CAR_VIEWS.includes(view) && unread && idle && !connected() ? "off" : null;
+}
+
+// Every view is in one of three states: nothing to read from, reading, or a result.
+function showView(view) {
   const t = strings();
-  showResult(RENDERERS[view](t[view], data, t));
+  if (view === "check") return showConnection();
+  if (state.loading && state.busyView === view) return showResult([skeleton()]);
+  const kind = emptyKind(view);
+  if (kind === "off") {
+    return showResult([empty(t.off.title, t.off[view], openView(t.off.open, "check"), false)]);
+  }
+  if (kind === "none") {
+    const open = openView(t.analysis.open, "record");
+    return showResult([empty(t.analysis.noneTitle, t.analysis.none, open, false)]);
+  }
+  if (view === "record") return drawRecording();
+  const data = state.results[view];
+  if (data === undefined) return showResult([]);
+  const actions = {
+    again: { label: t.faults.again, run: () => run("faults", ACTIONS.faults[0]) },
+  };
+  showResult(RENDERERS[view](t[view], data, t, actions));
 }
 
 // Asks the core which adapters could carry the cable, and redraws the steps in place.
@@ -249,7 +369,7 @@ async function loadAdapters() {
   const same = JSON.stringify(adapters) === JSON.stringify(state.adapters);
   state.adapters = adapters;
   // an unchanged list is not redrawn, so focus and announcements are left alone
-  if (!same && state.view === "check") showConnection(true);
+  if (!same && state.view === "check") showConnection();
 }
 
 // While the Connection view waits for the cable, look for the adapter again by itself.
@@ -260,52 +380,48 @@ function watchAdapters() {
 
 // Keeps what a read returned, unless the settings changed while it ran.
 function finishRun(view, action, generation, data, error) {
-  const t = strings();
   if (generation !== state.generation) return;
+  const t = strings();
   const isCheck = action.command === "check";
   if (isCheck) {
     setConnection(error ? { ...newConnection(), state: "failed" } : connectionFrom(data));
   }
   if (!error) state.results[view] = data;
   else if (isCheck) state.results[view] = null;
-  drawTabs();
+  else delete state.results[view];
   if (state.view !== view) return;
-  const problem = error || (isCheck && data.failed) || null;
-  setStatus(problem ? `${t.failed}: ${problem}` : t.done, Boolean(problem));
-  showStored(view);
+  // after a check the confirmation says how it went
+  if (isCheck) return setStatus("", false);
+  const problem = error && error !== STOPPED ? error : null;
+  const text = problem ? `${t.failed}: ${problem}` : error ? t.stopped : t.done;
+  setStatus(text, Boolean(problem));
 }
 
 // One conversation with the car at a time: no read while another read or a
 // recording is running.
 async function run(view, action) {
   if (state.busy || (state.rec.active && !action.offline)) return;
-  const t = strings();
   const generation = state.generation;
-  setBusy(action);
-  delete state.results[view];
-  showResult([]);
-  if (action.command === "check") {
-    showConnection(true);
-    loadAdapters();
-  }
-  if (action.command === "check") setConnection({ ...newConnection(), state: "checking" });
-  const clock = startClock(t);
+  setBusy(action, view);
+  if (action.command === "check") loadAdapters();
+  const loader = startLoader(view, action);
+  let [data, error] = [null, null];
   try {
-    const data = await invoke(action.command, { request: request(), ...action.args() });
-    finishRun(view, action, generation, data, null);
-  } catch (error) {
-    finishRun(view, action, generation, null, String(error));
-  } finally {
-    clearInterval(clock);
-    setBusy(null);
-    // also after a reply that was dropped, so the steps never stay on "Checking"
-    if (action.command === "check" && state.view === "check") showConnection(true);
+    data = await invoke(action.command, { request: request(), ...action.args() });
+  } catch (problem) {
+    error = String(problem);
   }
+  await endLoader(loader);
+  setBusy(null, null);
+  finishRun(view, action, generation, data, error);
+  drawTabs();
+  drawActions();
+  if (state.view === view) showView(view);
 }
 
 function buildActions(box, view) {
-  const buttons = ACTIONS[view].map((action) => {
-    const button = el("button", `sd-btn sd-btn--${action.kind || "primary"}`);
+  const buttons = (ACTIONS[view] || []).map((action) => {
+    const button = el("button", "sd-btn");
     button.type = "button";
     const spinner = el("span", "sd-spinner");
     spinner.hidden = true;
@@ -318,38 +434,56 @@ function buildActions(box, view) {
   box.replaceChildren(...buttons);
 }
 
+function drawAction(t, action, button) {
+  const busy = state.loading && state.busyAction === action;
+  const label = action.label(t[state.view]);
+  const working = action.busyLabel ? action.busyLabel(t) : t.busy;
+  button.className = `sd-btn sd-btn--${action.kind ? action.kind() : "primary"}`;
+  button.children[button.children.length - 1].textContent = busy ? working : label;
+  button.title = action.keys ? t.shortcut(label, action.keys) : "";
+  button.hidden = action.hidden ? action.hidden() : false;
+  button.disabled = state.busy || (action.disabled ? action.disabled() : state.rec.active);
+  button.setAttribute("aria-busy", String(busy));
+  button.children[0].hidden = !busy;
+}
+
 // Buttons are rebuilt only when the view or language changes. A refresh updates them
 // in place, so a click that is in progress is never lost.
 function drawActions() {
   const box = byId("actions");
-  const t = strings();
   const key = `${state.view}:${state.settings.lang}`;
   if (key !== actionsKey) {
     buildActions(box, state.view);
     actionsKey = key;
   }
-  ACTIONS[state.view].forEach((action, index) => {
-    const button = box.children[index];
-    const busy = state.busy && state.busyAction === action;
-    const label = button.children[button.children.length - 1];
-    label.textContent = busy ? t.busy : action.label(t[state.view]);
-    const blocked = action.disabled ? action.disabled() : state.rec.active;
-    button.disabled = state.busy || blocked;
-    button.setAttribute("aria-busy", String(busy));
-    button.children[0].hidden = !busy;
-  });
+  const t = strings();
+  const actions = ACTIONS[state.view] || [];
+  actions.forEach((action, index) => drawAction(t, action, box.children[index]));
+  // an empty state carries its own single button
+  box.hidden = Boolean(emptyKind(state.view));
 }
 
+// The design system's icons: each is a list of shapes on a 24 by 24 grid.
 const TAB_ICONS = {
-  check: "M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3",
-  faults: "M12 4 2.5 20h19zM12 10v4M12 17h.01",
-  versions: "M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"
-    + "M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4",
-  pids: "M3 12h4l3-8 4 16 3-8h4",
-  record: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6",
-  analysis: "M3 3v18h18M7 15l4-5 3 3 5-6",
-  prefs: "M4 7h16M4 12h16M4 17h16M9 5v4M15 10v4M7 15v4",
+  check: [["path", { d: "M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3" }]],
+  faults: [["path", { d: "M12 4 2.5 20h19zM12 10v4M12 17h.01" }]],
+  versions: [
+    ["rect", { x: 6, y: 6, width: 12, height: 12, rx: 2 }],
+    ["path", { d: "M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" }],
+  ],
+  pids: [["path", { d: "M3 12h4l3-8 4 16 3-8h4" }]],
+  record: [["circle", { cx: 12, cy: 12, r: 8 }], ["circle", { cx: 12, cy: 12, r: 3 }]],
+  analysis: [["path", { d: "M3 3v18h18M7 15l4-5 3 3 5-6" }]],
+  prefs: [
+    ["circle", { cx: 12, cy: 12, r: 3 }],
+    ["path", { d: "M4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4" }],
+    ["path", { d: "M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4" }],
+  ],
 };
+
+function shortcutOf(view) {
+  return view === "prefs" ? `${MOD},` : `${MOD}${VIEWS.indexOf(view) + 1}`;
+}
 
 // Active faults from the last read, shown beside the Faults tab.
 function activeFaults() {
@@ -364,64 +498,70 @@ function tabDisabled(view) {
   return view === "analysis" && !state.recordings.length;
 }
 
-// The tab buttons are built once: each holds an icon, a name and a fault count.
-function buildTabs() {
-  const buttons = VIEWS.map((view) => {
-    const button = el("button", "sd-nav__item");
-    button.type = "button";
-    const icon = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
-    icon.append(svg("path", { d: TAB_ICONS[view] }));
-    const count = el("span", "sd-nav__count");
-    count.hidden = true;
-    button.append(icon, el("span"), count);
-    button.addEventListener("click", () => {
-      if (!tabDisabled(view)) selectView(view);
-    });
-    return button;
+// A navigation item: an icon and a word, then the fault count or the shortcut.
+function buildTab(view) {
+  const link = el("a", "sd-nav__item");
+  link.href = `#${view}`;
+  const icon = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
+  icon.append(...TAB_ICONS[view].map(([tag, attributes]) => svg(tag, attributes)));
+  const isPrefs = view === "prefs";
+  const aside = isPrefs ? el("span", "sd-kbd", shortcutOf(view)) : el("span", "sd-nav__count");
+  aside.hidden = !isPrefs;
+  link.append(icon, el("span"), aside);
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    if (!tabDisabled(view)) selectView(view);
   });
-  byId("tabs").replaceChildren(...buttons);
+  tabLinks[view] = link;
+  const item = el("li");
+  item.append(link);
+  return item;
 }
 
-// Updates the tabs in place, so a click that is in progress is never lost.
+// The items are built once and then updated in place, so a click that is in
+// progress is never lost.
 function drawTabs() {
   const t = strings();
-  const box = byId("tabs");
-  if (box.children.length !== VIEWS.length) buildTabs();
+  if (!tabLinks.check) {
+    byId("tabs").replaceChildren(...VIEWS.map(buildTab));
+    byId("tabs-bottom").replaceChildren(buildTab("prefs"));
+  }
   const faults = activeFaults();
-  VIEWS.forEach((view, index) => {
-    const [, name, count] = box.children[index].children;
+  for (const view of ALL_VIEWS) {
+    const link = tabLinks[view];
+    const [, name, aside] = link.children;
     name.textContent = t.tabs[view];
-    count.hidden = view !== "faults" || !faults;
-    count.textContent = String(faults);
+    link.title = t.shortcut(t.tabs[view], shortcutOf(view));
+    if (view === "faults") {
+      aside.hidden = !faults;
+      aside.textContent = String(faults);
+    }
     const flags = { "aria-current": view === state.view ? "page" : null,
       "aria-disabled": tabDisabled(view) ? "true" : null };
     for (const [key, value] of Object.entries(flags)) {
-      if (value) box.children[index].setAttribute(key, value);
-      else box.children[index].removeAttribute(key);
+      if (value) link.setAttribute(key, value);
+      else link.removeAttribute(key);
     }
-  });
+  }
 }
 
 // A mistyped address is not saved, so leaving Settings with one would hide that.
 function ipBlocksLeaving(view) {
   const input = byId("set-ip");
-  if (state.view !== "prefs" || view === "prefs" || validIp(input.value.trim())) return false;
+  if (state.view !== "prefs" || view === "prefs" || validIp(tidyIp(input.value))) return false;
   drawIpHint(true);
-  replay(input, "sd-input shake");
+  input.focus();
   return true;
 }
 
 function selectView(view) {
   if (ipBlocksLeaving(view)) return;
   state.view = view;
-  state.recordShown = false;
-  showResult([]);
-  const reads = !["record", "analysis", "prefs"].includes(view);
+  const reads = view === "check" || (CAR_VIEWS.includes(view) && view !== "record");
   const waiting = state.rec.active && reads;
   setStatus(waiting ? strings().whileRecording : "", false);
   draw();
-  if (view === "record") drawRecording();
-  else showStored(view);
+  showView(view);
   if (view === "analysis") loadRecordings();
   if (view === "check") loadAdapters();
 }
@@ -441,7 +581,6 @@ function drawRecordings() {
   const select = byId("set-recording");
   select.replaceChildren(...options);
   select.value = state.recording;
-  if (state.view === "analysis" && !names.length && !state.busy) setStatus(t.none, false);
   drawTabs();
   drawActions();
 }
@@ -454,14 +593,20 @@ async function loadRecordings() {
     state.recordings = [];
   }
   drawRecordings();
+  if (state.view === "analysis") showView("analysis");
 }
 
 function drawRecording() {
   if (state.view !== "record") return;
-  const t = strings();
-  showResult(renderRecord(t.record, state.rec, t, RECORD_HZ), state.recordShown);
-  state.recordShown = true;
   drawActions();
+  if (emptyKind("record")) return showView("record");
+  const t = strings();
+  showResult(renderRecord(t.record, state.rec, t, RECORD_HZ));
+}
+
+// The age under each live value moves on between the car's answers.
+function tickRecording() {
+  if (state.rec.active && state.view === "record") drawRecording();
 }
 
 async function startRecording() {
@@ -494,6 +639,7 @@ function onRecordEvent(event) {
     loadRecordings();
   }
   if (event.kind === "connected" || event.kind === "status") rec.offline = false;
+  if (event.kind === "status") rec.at = Date.now();
   if (event.kind === "no_connection") rec.offline = true;
   drawRecording();
 }
@@ -503,6 +649,7 @@ function listenForRecording() {
   if (!events) return;
   events.listen("record", (message) => onRecordEvent(message.payload));
   events.listen("progress", (message) => onProgress(message.payload));
+  events.listen("open-settings", () => selectView("prefs"));
   invoke("is_recording", {}).then((active) => {
     state.rec.active = active === true;
     drawRecording();
@@ -513,8 +660,24 @@ function drawIpHint(isError) {
   const t = strings();
   const hint = byId("ip-hint");
   hint.textContent = isError ? t.ipBad : t.ipHint;
-  hint.className = isError ? "sd-field__hint error" : "sd-field__hint";
+  hint.className = isError ? "sd-row__d error" : "sd-row__d";
   byId("set-ip").setAttribute("aria-invalid", String(isError));
+}
+
+// Looks a dotted name up in the strings, for the labels that the page itself holds.
+function textAt(t, path) {
+  let value = t;
+  for (const key of path.split(".")) {
+    value = value && Object.hasOwn(value, key) ? value[key] : undefined;
+  }
+  return typeof value === "string" ? value : "";
+}
+
+// macOS shows Settings in the app menu too, in the chosen language.
+function nameMenu(t) {
+  if (menuLang === state.settings.lang) return;
+  menuLang = state.settings.lang;
+  invoke("set_settings_label", { label: t.prefs.menu }).catch(() => {});
 }
 
 function draw() {
@@ -525,19 +688,20 @@ function draw() {
       button.setAttribute("aria-pressed", String(button.dataset.value === state.settings[key]));
     }
   }
+  for (const node of document.querySelectorAll("[data-t]")) {
+    node.textContent = textAt(t, node.dataset.t);
+  }
   const labels = {
-    footer: t.footer, "label-sim": t.sim,
-    "label-hide": t.hide, "label-lang": t.lang, "label-ip": t.ip,
-    "view-title": t[state.view].title, "view-text": t[state.view].text, "label-theme": t.theme,
-    "theme-system": t.themes.system, "theme-light": t.themes.light, "theme-dark": t.themes.dark,
+    footer: t.footer, "progress-stop": t.stop,
+    "view-title": t[state.view].title, "view-text": t[state.view].text,
   };
   for (const [id, text] of Object.entries(labels)) byId(id).textContent = text;
   byId("prefs").hidden = state.view !== "prefs";
   byId("set-ip").placeholder = t.ipAuto;
   drawConnection();
   drawRecordings();
-  byId("tabs").setAttribute("aria-label", "Sonda");
-  drawIpHint(!validIp(String(byId("set-ip").value || "").trim()));
+  drawIpHint(byId("set-ip").getAttribute("aria-invalid") === "true");
+  nameMenu(t);
   drawTabs();
   drawActions();
 }
@@ -554,20 +718,44 @@ function changeSetting(key, value) {
   selectView(state.view);
 }
 
+// The address is checked when the field is left, not while it is being typed.
 function bindIp() {
   const input = byId("set-ip");
   input.value = state.settings.ip;
-  input.addEventListener("input", () => drawIpHint(!validIp(input.value.trim())));
+  input.addEventListener("input", () => drawIpHint(false));
   input.addEventListener("change", () => {
-    const value = input.value.trim();
-    if (!validIp(value)) {
-      drawIpHint(true);
-      replay(input, "sd-input shake");
-      return;
-    }
+    const value = tidyIp(input.value);
+    if (!validIp(value)) return drawIpHint(true);
     input.value = value;
+    drawIpHint(false);
     changeSetting("ip", value);
   });
+}
+
+// Shortcuts: the views by number, Settings by comma, and the connection check.
+function onKey(event) {
+  const held = IS_MAC ? event.metaKey : event.ctrlKey;
+  if (!held || event.altKey || event.shiftKey || event.key.length !== 1) return;
+  const index = "123456".indexOf(event.key);
+  if (event.key === ",") selectView("prefs");
+  else if (index >= 0 && !tabDisabled(VIEWS[index])) selectView(VIEWS[index]);
+  else if (event.key.toLowerCase() === "r") checkNow();
+  else if (index < 0) return;
+  event.preventDefault();
+}
+
+function checkNow() {
+  if (state.view !== "check") selectView("check");
+  if (state.view === "check") run("check", ACTIONS.check[0]);
+}
+
+// The orange parts go quiet while another window is in front.
+function bindWindow() {
+  const root = document.documentElement;
+  window.addEventListener("blur", () => root.classList.add("is-inactive"));
+  window.addEventListener("focus", () => root.classList.remove("is-inactive"));
+  document.addEventListener("keydown", onKey);
+  byId("progress-stop").addEventListener("click", stopRead);
 }
 
 function bindSettings() {
@@ -583,12 +771,12 @@ function bindSettings() {
     });
   }
   for (const button of byId("set-theme").querySelectorAll("button")) {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
       const theme = button.dataset.value;
       if (!THEMES.includes(theme)) return;
       state.settings.theme = theme;
       saveSettings();
-      if (window.setTheme) window.setTheme(theme);
+      if (window.setTheme) window.setTheme(theme, event);
       draw();
     });
   }
@@ -597,15 +785,15 @@ function bindSettings() {
     drawActions();
   });
   bindIp();
-  for (const id of ["settings", "prefs"]) {
-    byId(id).addEventListener("submit", (event) => event.preventDefault());
-  }
+  byId("prefs").addEventListener("submit", (event) => event.preventDefault());
 }
 
 bindSettings();
+bindWindow();
 draw();
-showStored(state.view);
+showView(state.view);
 loadRecordings();
 loadAdapters();
 setInterval(watchAdapters, 3000);
+setInterval(tickRecording, AGE_TICK_MS);
 listenForRecording();

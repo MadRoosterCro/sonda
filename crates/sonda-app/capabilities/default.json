@@ -1,7 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window may use the core window features.",
-  "windows": ["main"],
-  "permissions": ["core:default"]
+  "description": "The main window may use the core window features and be dragged by its top bar.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging"
+  ]
 }
