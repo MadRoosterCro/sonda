@@ -39,6 +39,14 @@ Try it without a car:
 
     sonda --sim faults
 
+## App
+
+There is also a window version, built with Tauri. It is early: it checks the
+connection, reads faults, software versions and live values, and records a drive.
+Reports and recordings are saved to `Documents/Sonda`.
+
+    cargo run -p sonda-app
+
 ## What "read-only" means
 
 Every request passes one allowlist before it is sent. Allowed are OBD modes 01 and 09,
