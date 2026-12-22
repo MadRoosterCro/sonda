@@ -83,7 +83,11 @@ App:
   change them there, not here. `ui/style.css` holds layout only: no colour, radius,
   shadow or motion of its own. `ui/theme.js` sets light or dark from the system or from
   the Theme setting and runs the design system's theme transition. `ui/trace.js` draws
-  the charts as SVG, with no chart library.
+  the charts with uPlot, as the design system asks: one panel per value on a shared
+  time axis, a cursor that moves through all panels, and a deviation as the fill
+  between commanded and actual. Colours are read from the tokens and the charts are
+  redrawn when the theme changes. There is no state band above the panels, because a
+  recording holds no gear or full-throttle state to show there.
 - Shell: navigation on the left with Settings at the bottom, the connection bar on
   top. All settings are on the Settings view (Cmd+, or Ctrl+,). The window uses an
   overlay title bar on macOS and gets the theme's background colour before the page
@@ -124,7 +128,8 @@ App:
 - Line length up to 100 characters (`rustfmt.toml`). Exceptions: `ui/strings.js`, where
   one interface sentence stays on one line, the security policy string in
   `tauri.conf.json`, which JSON cannot wrap, and `ui/tokens.css` and
-  `ui/components.css`, which are copied from the design system.
+  `ui/components.css`, which are copied from the design system, and the files in
+  `ui/vendor`, which are copied from their packages.
 - Function length up to 60 lines, cognitive complexity up to 15 (`clippy.toml`).
 - Nesting up to 3 levels of control flow inside a function. Clippy counts the `impl`
   and `fn` blocks too, so its threshold is 5.
@@ -146,6 +151,13 @@ Each one needs explicit approval before it is added.
 | ctrlc | cli | stop a recording cleanly |
 | tauri, tauri-build | app | the window and the bridge between it and Rust |
 | serde | app | read the settings the window sends |
+
+The window has one JavaScript library, copied into `ui/vendor` so the app needs no
+network: uPlot 1.6.32 (MIT, licence in `ui/vendor/uPlot.LICENSE`), from the npm
+package `uplot`, whose registry checksum was verified. SHA-256 of the copied files:
+`uPlot.iife.min.js` `19c8d4c6ad88929a79f4ae49d6f7161566dfd0ba3d15cc495e974f787eb78f1f`,
+`uPlot.min.css` `df630c6a8d6f8eeaff264b50f73ce5b114f646ffd9a0bb74f049b0a00135fa04`.
+To update it, replace both files from a newer package and update this paragraph.
 
 Status: the first six approved by the owner on 2026-12-22. The app's three were added
 when the owner asked for the Tauri app the same day.

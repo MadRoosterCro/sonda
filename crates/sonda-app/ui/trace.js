@@ -1,8 +1,13 @@
-// Draws one recorded value over time as SVG: actual as a solid line, commanded as a
-// dashed one, deviations as shaded stretches. Styles come from .sd-trace.
+// Draws the recorded values over time with uPlot: actual as a solid line, commanded
+// as a dashed one, a deviation as the filled space between them. Every value has its
+// own panel on the same time axis, and the cursor moves through all of them at once.
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const PLOT = { width: 720, height: 220, left: 56, right: 12, top: 12, bottom: 26 };
+const CHART_HEIGHT = 200;
+const SYNC_KEY = "sonda-traces";
+const LABEL_ROOM = 76;
+// Charts on screen, so they can be redrawn in the other theme and let go afterwards.
+let liveCharts = [];
 
 function svg(tag, attributes, text) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -11,135 +16,208 @@ function svg(tag, attributes, text) {
   return node;
 }
 
-// Round axis values (steps of 1, 2 or 5 times a power of ten) that cover low to high.
-function niceTicks(low, high) {
-  const span = high - low || Math.abs(high) || 1;
-  const rough = span / 4;
-  const power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= rough);
-  const first = Math.floor(low / step) * step;
-  const ticks = [];
-  for (let value = first; value < high + step; value += step) {
-    ticks.push(Number((Math.round(value / step) * step).toPrecision(12)));
-  }
-  // a flat line still needs two values to span an axis
-  if (ticks.length < 2) ticks.push(Number((ticks[0] + step).toPrecision(12)));
-  return ticks;
-}
-
-// Maps time and value to drawing coordinates. The value axis ends on round numbers.
-function traceScale(trace) {
-  const values = [...trace.actual, ...(trace.setpoint || [])].filter((v) => v !== null);
-  const ticks = niceTicks(Math.min(...values), Math.max(...values));
-  const [min, max] = [ticks[0], ticks[ticks.length - 1]];
-  const [start, end] = [trace.t[0], trace.t[trace.t.length - 1]];
-  const span = end - start || 1;
-  const innerWidth = PLOT.width - PLOT.left - PLOT.right;
-  const innerHeight = PLOT.height - PLOT.top - PLOT.bottom;
+// The design system's colours as the page has them now. A canvas cannot use CSS
+// variables, so they are read again whenever the theme changes.
+function chartColors() {
+  const style = getComputedStyle(document.documentElement);
+  const read = (name) => style.getPropertyValue(name).trim();
   return {
-    ticks, start, end,
-    x: (t) => PLOT.left + ((t - start) / span) * innerWidth,
-    y: (v) => PLOT.top + (1 - (v - min) / (max - min)) * innerHeight,
-    time: (x) => start + ((x - PLOT.left) / innerWidth) * span,
+    actual: read("--trace-actual"), setpoint: read("--trace-setpoint"), line: read("--line"),
+    muted: read("--ink-muted"), ink: read("--ink"), danger: read("--danger"),
+    tint: read("--danger-tint"), surface: read("--surface"), font: read("--font-sans"),
   };
-}
-
-// A line that breaks where a value is missing.
-function tracePath(times, values, scale) {
-  let path = "";
-  let pen = "M";
-  values.forEach((value, index) => {
-    if (value === null) {
-      pen = "M";
-      return;
-    }
-    path += `${pen}${scale.x(times[index]).toFixed(1)} ${scale.y(value).toFixed(1)}`;
-    pen = "L";
-  });
-  return path;
-}
-
-function traceGrid(scale, locale) {
-  const nodes = [];
-  for (const value of scale.ticks) {
-    const y = scale.y(value).toFixed(1);
-    const line = { class: "grid", x1: PLOT.left, x2: PLOT.width - PLOT.right, y1: y, y2: y };
-    nodes.push(svg("line", line));
-    const label = { class: "axis", x: PLOT.left - 8, y, "text-anchor": "end", dy: "0.32em" };
-    nodes.push(svg("text", label, formatNumber(Math.round(value * 100) / 100, locale)));
-  }
-  for (const [time, anchor] of [[scale.start, "start"], [scale.end, "end"]]) {
-    const label = { class: "axis", x: scale.x(time), y: PLOT.height - 6, "text-anchor": anchor };
-    nodes.push(svg("text", label, `${formatNumber(Math.round(time * 10) / 10, locale)} s`));
-  }
-  return nodes;
-}
-
-function traceGaps(trace, scale) {
-  const nodes = [];
-  for (const gap of trace.gaps) {
-    const x = scale.x(gap.from);
-    const width = Math.max(scale.x(gap.to) - x, 2);
-    const height = PLOT.height - PLOT.top - PLOT.bottom;
-    nodes.push(svg("rect", { class: "gap", x, y: PLOT.top, width, height }));
-    const label = { class: "gap-label", x: x + 4, y: PLOT.top + 14 };
-    nodes.push(svg("text", label, percentText(gap.percent)));
-  }
-  return nodes;
 }
 
 function percentText(percent) {
   return `${percent < 0 ? "\u2212" : "+"}${Math.abs(percent)} %`;
 }
 
-function nearestIndex(times, time) {
-  let best = 0;
-  times.forEach((t, index) => {
-    if (Math.abs(t - time) < Math.abs(times[best] - time)) best = index;
+// Two extra series that exist only inside a deviation: the higher and the lower of
+// actual and commanded. The fill between them is the deviation.
+function gapEdges(trace) {
+  const inGap = (time) => trace.gaps.some((gap) => time >= gap.from && time <= gap.to);
+  const edge = (pick) => trace.t.map((time, index) => {
+    const [actual, commanded] = [trace.actual[index], trace.setpoint[index]];
+    if (actual === null || commanded === null || !inGap(time)) return null;
+    return pick(actual, commanded);
   });
-  return best;
+  return [edge(Math.max), edge(Math.min)];
 }
 
-// What the pointer is over, in words: time, actual and commanded.
+function chartData(trace) {
+  const data = [trace.t, trace.actual];
+  if (trace.setpoint) data.push(trace.setpoint, ...gapEdges(trace));
+  return data;
+}
+
+function lastValue(values) {
+  for (let index = values.length - 1; index >= 0; index -= 1) {
+    if (values[index] !== null) return values[index];
+  }
+  return null;
+}
+
+// Names the lines where they end, in place of a legend. Close ends are moved apart.
+function drawLabels(plot, t, trace, colors) {
+  const ratio = window.devicePixelRatio || 1;
+  const ctx = plot.ctx;
+  const x = plot.bbox.left + plot.bbox.width + 8 * ratio;
+  const at = (values) => {
+    const value = values ? lastValue(values) : null;
+    return value === null ? null : plot.valToPos(value, "y", true);
+  };
+  let [actual, commanded] = [at(trace.actual), at(trace.setpoint)];
+  const room = 14 * ratio;
+  if (actual !== null && commanded !== null && Math.abs(actual - commanded) < room) {
+    const middle = (actual + commanded) / 2;
+    const up = actual <= commanded ? -1 : 1;
+    [actual, commanded] = [middle + (up * room) / 2, middle - (up * room) / 2];
+  }
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  for (const [y, text, weight, color] of [
+    [commanded, t.setpoint, 400, colors.muted], [actual, t.actual, 600, colors.ink],
+  ]) {
+    if (y === null) continue;
+    ctx.font = `${weight} ${12 * ratio}px ${colors.font}`;
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  }
+  ctx.restore();
+}
+
+// The charted samples inside a deviation that have both values. A long recording is
+// thinned for drawing, so a short deviation can be left with one sample or none.
+function gapSamples(trace, gap) {
+  const inside = [];
+  trace.t.forEach((time, index) => {
+    const both = trace.actual[index] !== null && trace.setpoint[index] !== null;
+    if (both && time >= gap.from && time <= gap.to) inside.push(index);
+  });
+  return inside;
+}
+
+// Marks each deviation and writes how far off it is. The fill between the lines needs
+// two samples; with fewer, a strip over the stretch keeps the deviation visible.
+function drawGaps(plot, trace, colors) {
+  const ratio = window.devicePixelRatio || 1;
+  const ctx = plot.ctx;
+  ctx.save();
+  ctx.font = `600 ${12 * ratio}px ${colors.font}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const gap of trace.gaps) {
+    const samples = gapSamples(trace, gap);
+    const middle = (gap.from + gap.to) / 2;
+    let y = plot.bbox.top + plot.bbox.height / 2;
+    if (samples.length < 2) {
+      const from = plot.valToPos(gap.from, "x", true);
+      const width = Math.max(plot.valToPos(gap.to, "x", true) - from, 2 * ratio);
+      ctx.fillStyle = colors.tint;
+      ctx.fillRect(from, plot.bbox.top, width, plot.bbox.height);
+    } else {
+      const off = (index) => Math.abs(trace.t[index] - middle);
+      const index = samples.reduce((best, next) => (off(next) < off(best) ? next : best));
+      y = plot.valToPos((trace.actual[index] + trace.setpoint[index]) / 2, "y", true);
+    }
+    ctx.fillStyle = colors.danger;
+    ctx.fillText(percentText(gap.percent), plot.valToPos(middle, "x", true), y);
+  }
+  ctx.restore();
+}
+
+function chartSeries(trace, colors) {
+  const quiet = { stroke: "transparent", width: 0, points: { show: false } };
+  const series = [{}, { stroke: colors.actual, width: 2, points: { show: false } }];
+  if (!trace.setpoint) return series;
+  const dashed = { stroke: colors.setpoint, width: 1.5, dash: [6, 4], points: { show: false } };
+  return [...series, dashed, quiet, quiet];
+}
+
+function chartAxes(colors, locale) {
+  const font = `12px ${colors.font}`;
+  const number = (value) => formatNumber(Math.round(value * 100) / 100, locale);
+  const base = { stroke: colors.muted, font, ticks: { show: false } };
+  return [
+    {
+      ...base, grid: { show: false },
+      values: (plot, splits) => splits.map((value) => `${number(value)} s`),
+    },
+    {
+      ...base, size: 56, space: 56,
+      grid: { stroke: colors.line, width: 1 },
+      values: (plot, splits) => splits.map(number),
+    },
+  ];
+}
+
+// `view` holds the language, the chart width and the time span all panels share.
+// `onIndex` gets the sample under the cursor, or null when the cursor leaves.
+function chartOptions(t, trace, view, onIndex) {
+  const { locale, width, span } = view;
+  const colors = chartColors();
+  const hooks = {
+    setCursor: [(plot) => onIndex(Number.isInteger(plot.cursor.idx) ? plot.cursor.idx : null)],
+    draw: [(plot) => {
+      if (trace.setpoint) drawGaps(plot, trace, colors);
+      drawLabels(plot, t, trace, colors);
+    }],
+  };
+  return {
+    width, height: CHART_HEIGHT, padding: [8, LABEL_ROOM, 0, 0],
+    legend: { show: false },
+    scales: { x: { time: false, range: span } },
+    cursor: {
+      y: false, drag: { x: false, y: false }, sync: { key: SYNC_KEY },
+      points: {
+        // only the actual line gets a point under the cursor
+        size: (plot, index) => (index === 1 ? 8 : 0),
+        width: (plot, index) => (index === 1 ? 2 : 0),
+        fill: colors.surface, stroke: colors.ink,
+      },
+    },
+    bands: trace.setpoint ? [{ series: [3, 4], fill: colors.tint }] : [],
+    series: chartSeries(trace, colors),
+    axes: chartAxes(colors, locale),
+    hooks,
+  };
+}
+
+// What the cursor is over, in words: time, actual and commanded.
 function readingText(t, trace, index, locale) {
   const value = (v) => `${formatNumber(v, locale)} ${trace.unit}`;
-  const time = `${formatNumber(trace.t[index], locale)} s`;
-  const parts = [time, `${t.actual} ${value(trace.actual[index])}`];
+  const parts = [`${formatNumber(trace.t[index], locale)} s`];
+  if (trace.actual[index] !== null) parts.push(`${t.actual} ${value(trace.actual[index])}`);
   const commanded = trace.setpoint ? trace.setpoint[index] : null;
   if (commanded !== null) parts.push(`${t.setpoint} ${value(commanded)}`);
   return parts.join(" \u00b7 ");
 }
 
-function bindHover(chart, trace, scale, onIndex) {
-  const cursor = svg("line", { class: "grid cursor", y1: PLOT.top, y2: PLOT.height - PLOT.bottom });
-  cursor.setAttribute("visibility", "hidden");
-  chart.append(cursor);
-  chart.addEventListener("pointermove", (event) => {
-    const box = chart.getBoundingClientRect();
-    const x = ((event.clientX - box.left) / box.width) * PLOT.width;
-    const index = nearestIndex(trace.t, scale.time(x));
-    const at = scale.x(trace.t[index]).toFixed(1);
-    cursor.setAttribute("x1", at);
-    cursor.setAttribute("x2", at);
-    cursor.setAttribute("visibility", "visible");
-    onIndex(index);
+// Builds the chart once its box has a width, and again when the width changes.
+function mountChart(holder, build) {
+  const chart = { plot: null, width: 0, build, holder };
+  chart.draw = () => {
+    if (chart.plot) chart.plot.destroy();
+    chart.plot = chart.width ? chart.build(chart.width) : null;
+  };
+  chart.watch = new ResizeObserver(() => {
+    const width = Math.floor(holder.clientWidth);
+    if (width === chart.width) return;
+    chart.width = width;
+    chart.draw();
   });
-  chart.addEventListener("pointerleave", () => {
-    cursor.setAttribute("visibility", "hidden");
-    onIndex(null);
-  });
+  chart.watch.observe(holder);
+  liveCharts.push(chart);
 }
 
-function traceLegend(t, trace) {
-  const legend = el("div", "sd-legend");
-  const entry = (className, text) => {
-    const item = el("span");
-    item.append(el("i", className), text);
-    return item;
-  };
-  legend.append(entry("", t.actual));
-  if (trace.setpoint) legend.append(entry("ref", t.setpoint));
-  return legend;
+// Lets go of the charts that are no longer on the page.
+function sweepCharts() {
+  for (const chart of liveCharts.filter((entry) => !entry.holder.isConnected)) {
+    chart.watch.disconnect();
+    if (chart.plot) chart.plot.destroy();
+  }
+  liveCharts = liveCharts.filter((entry) => entry.holder.isConnected);
 }
 
 // The deviations again as text, so the finding does not depend on seeing the chart.
@@ -150,23 +228,24 @@ function gapList(t, trace, locale) {
   });
 }
 
-function traceFigure(t, trace, locale) {
-  const scale = traceScale(trace);
+function traceFigure(t, trace, locale, span) {
   const figure = el("figure", "sd-trace");
-  const title = `${trace.label} (${trace.unit})`;
-  const chart = svg("svg", { viewBox: `0 0 ${PLOT.width} ${PLOT.height}`, role: "img" });
-  chart.setAttribute("aria-label", t.chartLabel(trace.label, trace.gaps.length));
-  chart.append(...traceGaps(trace, scale), ...traceGrid(scale, locale));
-  if (trace.setpoint) {
-    chart.append(svg("path", { class: "setpoint", d: tracePath(trace.t, trace.setpoint, scale) }));
-  }
-  chart.append(svg("path", { class: "actual", d: tracePath(trace.t, trace.actual, scale) }));
-  const reading = el("p", "caption reading", t.hover);
-  bindHover(chart, trace, scale, (index) => {
-    reading.textContent = index === null ? t.hover : readingText(t, trace, index, locale);
+  const reading = el("span", "sd-code sd-code--muted reading", t.hover);
+  const head = el("div", "panel-head");
+  const title = el("div", "label muted", `${trace.label} \u00b7 ${trace.unit}`);
+  const flag = trace.gaps.length ? status("danger", t.deviates) : null;
+  head.append(...[title, flag, reading].filter(Boolean));
+  const holder = el("div", "chart");
+  holder.setAttribute("role", "img");
+  holder.setAttribute("aria-label", t.chartLabel(trace.label, trace.gaps.length));
+  mountChart(holder, (width) => {
+    const onIndex = (index) => {
+      reading.textContent = index === null ? t.hover : readingText(t, trace, index, locale);
+    };
+    const options = chartOptions(t, trace, { locale, width, span }, onIndex);
+    return new uPlot(options, chartData(trace), holder);
   });
-  const head = panelHead(title, trace.gaps.length ? status("danger", t.deviates) : null);
-  figure.append(head, chart, traceLegend(t, trace), reading, ...gapList(t, trace, locale));
+  figure.append(head, holder, ...gapList(t, trace, locale));
   return figure;
 }
 
@@ -180,5 +259,12 @@ function renderAnalysis(t, data, common) {
     el("p", "note", t.rule),
   );
   if (!data.traces.length) return [summary, panel(el("h3", "", t.noTraces))];
-  return [summary, ...data.traces.map((trace) => traceFigure(t, trace, common.locale))];
+  // one time span for every panel, so the same moment sits at the same place in all
+  const times = data.traces.flatMap((trace) => [trace.t[0], trace.t[trace.t.length - 1]]);
+  const span = [Math.min(...times), Math.max(...times)];
+  return [summary, ...data.traces.map((trace) => traceFigure(t, trace, common.locale, span))];
 }
+
+// A new theme means new colours, and a canvas keeps the old ones until redrawn.
+new MutationObserver(() => liveCharts.forEach((chart) => chart.draw()))
+  .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });

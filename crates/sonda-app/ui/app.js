@@ -191,6 +191,7 @@ function setStatus(text, isError) {
 
 function showResult(nodes) {
   byId("result").replaceChildren(...nodes);
+  sweepCharts();
 }
 
 function drawConnection() {

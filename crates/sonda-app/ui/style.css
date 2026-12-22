@@ -86,9 +86,11 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 .saved { display: grid; gap: var(--space-1); }
 .readouts { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .readouts .sd-readout { flex: 1 1 180px; }
-.sd-trace { margin: 0; display: grid; gap: var(--space-2); }
-.sd-trace svg { touch-action: pan-y; }
-.sd-trace .reading { color: var(--ink-muted); min-height: 18px; }
+.sd-trace { margin: 0; display: grid; gap: var(--space-2); min-width: 0; }
+.sd-trace .chart { min-width: 0; touch-action: pan-y; }
+.sd-trace .reading { margin-left: auto; text-align: right; }
+.sd-trace .uplot { font-family: var(--font-sans); }
+.sd-trace .u-hz .u-cursor-x { border-right: 1px solid var(--line-strong); }
 .skeletons { display: grid; gap: var(--space-2); }
 
 dl.facts {
