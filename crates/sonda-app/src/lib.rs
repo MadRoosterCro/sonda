@@ -134,6 +134,7 @@ fn start_recording(
     state: State<Recording>,
     request: Request,
     hz: f64,
+    dense: bool,
 ) -> Result<bool, String> {
     let out = out_dir(&app)?;
     if state.active.swap(true, Ordering::SeqCst) {
@@ -151,7 +152,7 @@ fn start_recording(
         let mut emit = |event: Value| {
             let _ = app.emit(RECORD_EVENT, event);
         };
-        let last = commands::record(&request, &out, hz, &stop, &mut emit);
+        let last = commands::record(&request, &out, (hz, dense), &stop, &mut emit);
         active.store(false, Ordering::SeqCst);
         let _ = app.emit(RECORD_EVENT, last);
     });

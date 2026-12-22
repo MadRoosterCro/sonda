@@ -28,12 +28,14 @@ test("a typed address is forgiven spaces and a comma for a dot", () => {
 test("stored settings keep only known keys of the right kind", () => {
   const stored = { sim: "yes", hideVin: true, lang: "hr", ip: "10.0.0.1", theme: "dark", x: 1 };
   assert.deepEqual(plain(cleanSettings(stored)), {
-    sim: false, hideVin: true, lang: "hr", ip: "10.0.0.1", theme: "dark", hz: 5, ...NO_CAR,
+    sim: false, hideVin: true, lang: "hr", ip: "10.0.0.1", theme: "dark", hz: 5, dense: false,
+    ...NO_CAR,
   });
 });
 
 test("stored settings that make no sense fall back to the defaults", () => {
   const base = { sim: false, hideVin: false, lang: "en", ip: "", theme: "system", hz: 5 };
+  base.dense = false;
   const defaults = { ...base, ...NO_CAR };
   assert.deepEqual(plain(cleanSettings(null)), defaults);
   assert.deepEqual(plain(cleanSettings("text")), defaults);
@@ -150,4 +152,10 @@ test("a stored car record keeps only a name and known keys", () => {
   assert.equal(clean({ filled: ["massKg"] }), null);
   assert.equal(clean("car"), null);
   assert.equal(clean({ name: "n".repeat(200), filled: [], declined: [] }).name.length, 80);
+});
+
+test("the dense recording setting is kept only as a plain yes or no", () => {
+  assert.equal(cleanSettings({ dense: true }).dense, true);
+  assert.equal(cleanSettings({ dense: false }).dense, false);
+  for (const odd of ["true", 1, null, {}]) assert.equal(cleanSettings({ dense: odd }).dense, false);
 });

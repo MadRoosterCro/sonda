@@ -407,12 +407,13 @@ fn event_json(event: Event) -> Value {
     }
 }
 
-/// Records to a CSV in `out` until `stop` is set. Progress goes to `emit`; the
-/// returned value is the last event: `finished`, `nothing` or `failed`.
+/// Records to a CSV in `out` until `stop` is set, at `hz` rows a second at most;
+/// with `dense` only the key values are read on every row. Progress goes to `emit`;
+/// the returned value is the last event: `finished`, `nothing` or `failed`.
 pub fn record(
     request: &Request,
     out: &Path,
-    hz: f64,
+    (hz, dense): (f64, bool),
     stop: &AtomicBool,
     emit: &mut dyn FnMut(Value),
 ) -> Value {
@@ -423,6 +424,7 @@ pub fn record(
     };
     let mut plan = Plan::new(output_path(out, "drive", options.sim, "csv"), hz, None);
     plan.status_every = Duration::from_secs(1);
+    plan.dense = dense;
     match drive::run(&options, &plan, stop, &mut |event| emit(event_json(event))) {
         Ok(Some(done)) => json!({
             "kind": "finished",
@@ -688,7 +690,7 @@ mod tests {
                 stop.store(true, Ordering::Relaxed);
             }
         };
-        let last = record(&sim(false, "en"), &out.0, 50.0, &stop, &mut emit);
+        let last = record(&sim(false, "en"), &out.0, (50.0, false), &stop, &mut emit);
         assert_eq!(last["kind"], "finished");
         std::fs::write(out.0.join("notes.csv"), "x").unwrap();
         std::fs::write(out.0.join("drive_20200101_000000.csv"), "time,t_s\nx,0\n").unwrap();
@@ -899,6 +901,39 @@ mod tests {
             .any(|p| p["pid"] == "62"));
     }
 
+    // How many rows of a short simulated recording hold engine load, and how many rows.
+    fn load_cells(dense: bool, name: &str) -> (usize, usize) {
+        let out = Out::new(name);
+        let stop = AtomicBool::new(false);
+        let mut seen = 0;
+        let mut emit = |event: Value| {
+            seen += usize::from(event["kind"] == "status");
+            stop.store(seen >= 1, Ordering::Relaxed);
+        };
+        let last = record(&sim(false, "en"), &out.0, (50.0, dense), &stop, &mut emit);
+        let text = std::fs::read_to_string(last["path"].as_str().unwrap()).unwrap();
+        let at = text
+            .lines()
+            .next()
+            .unwrap()
+            .split(',')
+            .position(|c| c == "load_pct");
+        let cell = |line: &str| !line.split(',').nth(at.unwrap()).unwrap().is_empty();
+        let rows = text.lines().skip(1).count();
+        (text.lines().skip(1).filter(|line| cell(line)).count(), rows)
+    }
+
+    #[test]
+    fn a_dense_recording_is_asked_for_by_the_window() {
+        let (plain, rows) = load_cells(false, "plain-rows");
+        assert!(rows >= 20 && plain == rows, "{plain} of {rows}");
+        let (dense, rows) = load_cells(true, "dense-rows");
+        assert!(
+            rows >= 20 && dense >= 1 && dense <= rows / 10 + 1,
+            "{dense} of {rows}"
+        );
+    }
+
     #[test]
     fn recording_reports_progress_and_stops_on_request() {
         let out = Out::new("record");
@@ -910,13 +945,19 @@ mod tests {
                 stop.store(true, Ordering::Relaxed);
             }
         };
-        let last = record(&sim(false, "en"), &out.0, 20.0, &stop, &mut emit);
+        let last = record(&sim(false, "en"), &out.0, (20.0, false), &stop, &mut emit);
         assert_eq!(kinds, ["recording", "connected"]);
         assert_eq!(last["kind"], "finished");
         assert!(std::path::Path::new(last["path"].as_str().unwrap()).exists());
 
         let stopped = AtomicBool::new(true);
-        let nothing = record(&sim(false, "en"), &out.0, 20.0, &stopped, &mut |_| {});
+        let nothing = record(
+            &sim(false, "en"),
+            &out.0,
+            (20.0, false),
+            &stopped,
+            &mut |_| {},
+        );
         assert_eq!(nothing["kind"], "nothing");
     }
 

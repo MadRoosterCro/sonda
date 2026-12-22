@@ -22,6 +22,8 @@ pub struct Plan {
     pub duration: Option<Duration>,
     /// How often a `Status` event is sent.
     pub status_every: Duration,
+    /// Read only the key values on every row. See [`Recorder::dense`].
+    pub dense: bool,
 }
 
 impl Plan {
@@ -34,6 +36,7 @@ impl Plan {
             period,
             duration,
             status_every: Duration::from_secs(5),
+            dense: false,
         }
     }
 }
@@ -111,7 +114,8 @@ impl Run<'_> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(io)?;
         }
-        let recorder = Recorder::new(File::create(path).map_err(io)?, signals)?;
+        let file = File::create(path).map_err(io)?;
+        let recorder = Recorder::new(file, signals)?.dense(self.plan.dense);
         (self.on_event)(Event::Recording {
             columns: recorder.column_names(),
             path,

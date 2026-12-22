@@ -684,7 +684,8 @@ async function startRecording() {
   try {
     const hz = state.settings.hz;
     state.rec.hz = hz;
-    const awake = await invoke("start_recording", { request: request(), hz });
+    const dense = state.settings.dense === true;
+    const awake = await invoke("start_recording", { request: request(), hz, dense });
     state.rec.awake = awake === true;
     drawRecording();
   } catch (error) {
@@ -906,6 +907,13 @@ function bindSettings() {
       if (Object.hasOwn(STRINGS, lang)) changeSetting("lang", lang);
     });
   }
+  const dense = byId("set-dense");
+  dense.checked = state.settings.dense;
+  dense.addEventListener("change", () => {
+    // applies to the next recording; nothing that was read depends on it
+    state.settings.dense = dense.checked === true;
+    saveSettings();
+  });
   for (const button of byId("set-rate").querySelectorAll("button")) {
     button.addEventListener("click", () => {
       const hz = Number(button.dataset.value);

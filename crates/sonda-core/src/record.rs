@@ -129,6 +129,7 @@ pub struct Recorder<W: Write> {
     cycle: u64,
     rows: u64,
     failed: u32,
+    dense: bool,
     pub latest: Latest,
 }
 
@@ -158,6 +159,7 @@ impl<W: Write> Recorder<W> {
             columns,
             start,
             cycle: 0,
+            dense: false,
             rows: 0,
             failed: 0,
             latest: Latest::default(),
@@ -187,18 +189,37 @@ impl<W: Write> Recorder<W> {
 
     /// Reads all due PIDs once and writes a row if at least one answered.
     ///
+    /// With `on`, only the values a pull is judged by are read on every row and each
+    /// of the others on every tenth, so rows come closer together. The others take
+    /// turns, which keeps the rows evenly apart. The file has the same columns.
+    pub fn dense(mut self, on: bool) -> Self {
+        self.dense = on;
+        self
+    }
+
+    // Whether the value at `i` is read in this cycle.
+    fn due(&self, i: usize) -> bool {
+        let pid = self.signals[i].pid;
+        if pid.slow {
+            return self.cycle.is_multiple_of(SLOW_EVERY);
+        }
+        let every_row = !self.dense || pid.key();
+        every_row || (self.cycle + i as u64).is_multiple_of(SLOW_EVERY)
+    }
+
     /// `link` is the number of the current connection, so reconnects show in the file.
     /// Returns [`Error::Link`] after several cycles in a row without any answer.
     pub fn step(&mut self, car: &mut Car, engine: u8, link: u32) -> Result<bool> {
         let t = self.start.elapsed().as_secs_f64();
         let mut values: Vec<Option<f64>> = vec![None; self.columns.len()];
         let mut raw: Vec<String> = vec![String::new(); self.signals.len()];
-        let mut answered = false;
+        let (mut asked, mut answered) = (false, false);
         for i in 0..self.signals.len() {
             let (pid, method) = (self.signals[i].pid, self.signals[i].method);
-            if pid.slow && !self.cycle.is_multiple_of(SLOW_EVERY) {
+            if !self.due(i) {
                 continue;
             }
+            asked = true;
             let Some(data) = soft(read_pid(car, engine, pid.pid, method, PID_TIMEOUT))? else {
                 continue;
             };
@@ -212,6 +233,10 @@ impl<W: Write> Recorder<W> {
             }
         }
         self.cycle += 1;
+        // a cycle in which nothing was due says nothing about the connection
+        if !asked {
+            return Ok(false);
+        }
         if !answered {
             self.failed += 1;
             if self.failed >= FAILED_CYCLES_BEFORE_GIVING_UP {
@@ -310,5 +335,105 @@ mod tests {
         };
         assert!(!cell(1).is_empty(), "first cycle reads slow values");
         assert!(cell(2).is_empty(), "second cycle skips slow values");
+    }
+
+    // How many of `cycles` rows hold a value in each column, for a dense or plain run.
+    fn filled(dense: bool, cycles: usize) -> Vec<(&'static str, usize)> {
+        let mut car = Car::new(Box::new(SimLink::new()));
+        let signals = probe(&mut car, ENGINE).unwrap();
+        let mut rec = Recorder::new(Vec::new(), signals).unwrap().dense(dense);
+        for _ in 0..cycles {
+            rec.step(&mut car, ENGINE, 1).unwrap();
+        }
+        let names: Vec<&'static str> = rec.column_names().to_vec();
+        let text = String::from_utf8(rec.into_inner()).unwrap();
+        let count = |at: usize| {
+            let cell = |line: &str| !line.split(',').nth(at + 3).unwrap().is_empty();
+            text.lines().skip(1).filter(|line| cell(line)).count()
+        };
+        names
+            .iter()
+            .enumerate()
+            .map(|(at, name)| (*name, count(at)))
+            .collect()
+    }
+
+    #[test]
+    fn a_dense_recording_reads_key_values_every_row_and_the_rest_every_tenth() {
+        let of = |rows: &[(&str, usize)], name: &str| rows.iter().find(|r| r.0 == name).unwrap().1;
+        let (dense, plain) = (filled(true, 20), filled(false, 20));
+        for key in [
+            "rpm",
+            "speed_kmh",
+            "pedal_d_pct",
+            "boost_a_actual_kpa",
+            "maf_gs",
+        ] {
+            assert_eq!(of(&dense, key), 20, "{key}");
+        }
+        // every other value still comes, twice in twenty rows, and slow ones as before
+        for (name, count) in &dense {
+            assert!([2, 20].contains(count), "{name}: {count}");
+        }
+        assert_eq!(of(&dense, "load_pct"), 2);
+        assert_eq!(of(&plain, "load_pct"), 20);
+        assert_eq!(of(&dense, "coolant_c"), of(&plain, "coolant_c"));
+        assert_eq!(dense.len(), plain.len());
+    }
+
+    #[test]
+    fn a_dense_recording_without_key_values_does_not_take_idle_cycles_for_an_outage() {
+        let mut car = Car::new(Box::new(SimLink::new()));
+        let mut signals = probe(&mut car, ENGINE).unwrap();
+        signals.retain(|s| !s.pid.key());
+        assert!(!signals.is_empty());
+        let mut rec = Recorder::new(Vec::new(), signals).unwrap().dense(true);
+        let mut rows = 0;
+        for _ in 0..30 {
+            rows += usize::from(rec.step(&mut car, ENGINE, 1).unwrap());
+        }
+        assert!((3..30).contains(&rows), "{rows} rows");
+    }
+
+    #[test]
+    fn torque_asked_and_given_are_read_in_the_same_rows() {
+        let key = |pid: u8| PIDS.iter().find(|p| p.pid == pid).unwrap().key();
+        assert!(key(0x61) && key(0x62));
+        assert!(!key(0x69) && !key(0x71) && !key(0x05));
+    }
+
+    #[test]
+    fn the_rest_of_a_dense_recording_takes_turns() {
+        // every value Sonda knows, as a car that answers them all would give
+        let signal = |pid: &'static Pid| Signal {
+            pid,
+            method: PidMethod::Obd,
+            columns: Vec::new(),
+            sample: Vec::new(),
+        };
+        let all: Vec<Signal> = PIDS.iter().map(signal).collect();
+        let mut rec = Recorder::new(Vec::new(), all).unwrap().dense(true);
+        let other = |s: &Signal| !s.pid.key() && !s.pid.slow;
+        let others = rec.signals.iter().filter(|s| other(s)).count();
+        let mut times = vec![0; rec.signals.len()];
+        for cycle in 0..SLOW_EVERY {
+            rec.cycle = cycle;
+            let due: Vec<usize> = (0..rec.signals.len()).filter(|i| rec.due(*i)).collect();
+            let extra = due.iter().filter(|i| other(&rec.signals[**i])).count();
+            // spread over the cycles, not all in one
+            assert!(
+                extra <= others.div_ceil(10) + 1,
+                "{extra} of {others} in cycle {cycle}"
+            );
+            due.iter().for_each(|i| times[*i] += 1);
+        }
+        for (i, signal) in rec.signals.iter().enumerate() {
+            let expected = if signal.pid.key() && !signal.pid.slow {
+                10
+            } else {
+                1
+            };
+            assert_eq!(times[i], expected, "PID {:02X}", signal.pid.pid);
+        }
     }
 }

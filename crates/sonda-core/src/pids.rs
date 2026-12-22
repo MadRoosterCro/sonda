@@ -82,7 +82,18 @@ pub struct Pid {
     pub verified: bool,
 }
 
+/// What a pull is judged by: manifold pressure, engine speed, road speed, air flow,
+/// the pedal, demanded and actual torque, and rail and boost pressure. A dense
+/// recording reads these on every row. Demanded and actual torque are two values
+/// that the analysis pairs row by row, so they stay together.
+const KEY_PIDS: [u8; 9] = [0x0B, 0x0C, 0x0D, 0x10, 0x49, 0x61, 0x62, 0x6D, 0x70];
+
 impl Pid {
+    /// Whether a dense recording reads this value on every row.
+    pub fn key(&self) -> bool {
+        KEY_PIDS.contains(&self.pid)
+    }
+
     pub fn label(&self) -> &'static str {
         tr(self.en, self.hr)
     }

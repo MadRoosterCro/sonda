@@ -224,6 +224,13 @@ when the owner asked for the Tauri app the same day.
   A running recording in the app says so when, over its last ten seconds with rows,
   the car answers under 80 % of the rate asked for, and that the power estimate will
   be missing when it is under 3.5 rows per second. The command line does not.
+- A recording can be made dense in the app's settings: manifold pressure, engine
+  speed, road speed, air flow, the pedal, demanded and actual torque and rail and
+  boost pressure are then read on every row and each other value on every tenth,
+  taking turns, so the car answers more rows per second. The file keeps the same
+  columns. The analysis then sees the other values (EGR, turbo vanes) too rarely to
+  mark a deviation shorter than a few seconds. Not tried on a real car
+  yet, and the command line has no such option.
 - On that car the engine module gives only the actual boost and rail pressure through
   the OBD values, not the commanded ones. A recording of it can be compared against
   commanded for EGR only, and the analysis says so.

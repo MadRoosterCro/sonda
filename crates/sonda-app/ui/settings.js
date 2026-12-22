@@ -83,6 +83,7 @@ function validIp(text) {
 function cleanSettings(raw) {
   const settings = { sim: false, hideVin: false, lang: "en", ip: "", theme: "system" };
   settings.hz = DEFAULT_RATE;
+  settings.dense = false;
   settings.massKg = null;
   settings.ratedKw = null;
   settings.car = null;
@@ -93,6 +94,7 @@ function cleanSettings(raw) {
   if (typeof raw.ip === "string" && validIp(raw.ip)) settings.ip = raw.ip;
   if (THEMES.includes(raw.theme)) settings.theme = raw.theme;
   if (RATES.includes(raw.hz)) settings.hz = raw.hz;
+  if (typeof raw.dense === "boolean") settings.dense = raw.dense;
   for (const [key, [low, high]] of Object.entries(AMOUNTS)) {
     if (typeof raw[key] === "number" && raw[key] >= low && raw[key] <= high) {
       settings[key] = raw[key];
