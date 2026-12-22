@@ -61,6 +61,16 @@ function clockTime(iso, locale) {
   return new Intl.DateTimeFormat(locale, clock).format(time);
 }
 
+// A day the core gives as 2026-02-24, in the language's own way. Anything else is
+// shown as it came.
+function dayText(iso, locale) {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  if (!parts) return iso;
+  const [year, month, day] = parts.slice(1).map(Number);
+  const shape = { day: "numeric", month: "numeric", year: "numeric" };
+  return new Intl.DateTimeFormat(locale, shape).format(new Date(year, month - 1, day));
+}
+
 function button(kind, label, run) {
   const node = el("button", `sd-btn sd-btn--${kind}`, label);
   node.type = "button";
@@ -376,14 +386,20 @@ function renderFaults(t, reply, common, actions) {
 }
 
 // The programming date, with the earlier one when the last saved read had another.
-function programmedText(t, module) {
-  const now = module.date || t.unknownDate;
+function programmedText(t, module, locale) {
+  const day = (iso) => (iso ? dayText(iso, locale) : t.unknownDate);
   const before = module.changed === true ? module.date_before : undefined;
-  if (before === undefined || before === module.date) return now;
-  return t.wasDate(now, before || t.unknownDate);
+  if (before === undefined || before === module.date) return day(module.date);
+  return t.wasDate(day(module.date), day(before));
 }
 
-function versionModule(t, module) {
+// The verdict with its two days written in the language's own way.
+function verdictDates(verdict, locale) {
+  const day = (iso) => dayText(iso, locale);
+  return { ...verdict, gearbox: day(verdict.gearbox), engine: day(verdict.engine) };
+}
+
+function versionModule(t, module, locale) {
   const changed = module.changed === true ? el("span", "sd-new", t.changed) : null;
   const head = panelHead(module.name, changed);
   if (module.note) return panel(head, el("p", "note", module.note));
@@ -391,7 +407,7 @@ function versionModule(t, module) {
   const parts = [
     head,
     facts([
-      [t.programmed, programmedText(t, module)],
+      [t.programmed, programmedText(t, module, locale)],
       [t.calid, list(module.calid)],
       [t.cvn, list(module.cvn)],
     ]),
@@ -407,12 +423,13 @@ function versionModule(t, module) {
 function renderVersions(t, data, common, actions) {
   const verdict = data.verdict;
   const flagged = verdict.kind === "gearbox_before_engine" || verdict.kind === "unknown";
-  const head = panelHead(t.verdict[verdict.kind](verdict), flagged && status("caution", t.check));
+  const said = t.verdict[verdict.kind](verdictDates(verdict, common.locale));
+  const head = panelHead(said, flagged && status("caution", t.check));
   return [
     saveNotice(common, data, actions),
     incompleteNote(common, data),
     panel(head, el("p", "note", t.cvnNote)),
-    ...data.report.modules.map((m) => versionModule(t, m)),
+    ...data.report.modules.map((m) => versionModule(t, m, common.locale)),
     savedPane(common, data, actions),
   ].filter(Boolean);
 }

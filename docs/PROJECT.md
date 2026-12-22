@@ -158,7 +158,9 @@ App:
 - Views that read the car show one of three states: not connected, reading, or a
   result. They offer no read until a connection check has reached the car. A loader
   appears only after 200 ms and then stays at least 400 ms.
-- Numbers are formatted with `Intl.NumberFormat` for the chosen language.
+- Numbers are formatted with `Intl.NumberFormat` for the chosen language, and the
+  programming dates on the Software screen with `Intl.DateTimeFormat`. Saved files
+  keep the dates as the car's modules give them.
 - The interface is in English by default with Croatian as an option. The design system
   is written for Croatian only; the owner chose both languages earlier.
 - Icons in `icons/` are generated from `icons/sonda-app-icon.svg` with

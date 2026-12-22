@@ -56,6 +56,18 @@ test("the cursor of the large charts steps a sample, or a second, and stays insi
   assert.equal(ui("nearestIndex")(times, 0.55), 3);
 });
 
+test("a day from the core is written in the language's own way", () => {
+  const day = ui("dayText");
+  assert.equal(day("2026-02-24", "hr"), "24. 02. 2026.");
+  assert.equal(day("2026-02-24", "en"), "2/24/2026");
+  // what is not a day is shown as it came
+  assert.equal(day("2026-02", "hr"), "2026-02");
+  assert.equal(day(null, "hr"), null);
+  const said = ui("verdictDates")({ kind: "x", gearbox: "2023-04-24", engine: null }, "hr");
+  assert.equal(said.gearbox, "24. 04. 2023.");
+  assert.equal(said.engine, null);
+});
+
 test("a reading is taken only from a sample as near as its neighbours are", () => {
   const at = ui("sampleAt");
   const times = [40, 40.2, 40.4, 52];
@@ -142,15 +154,15 @@ test("the power panel says the figure, the share, or why there is none", () => {
 
 test("a changed programming date is shown with the earlier one", () => {
   const t = ui("STRINGS").en.versions;
-  const text = (module) => ui("programmedText")(t, module);
-  assert.equal(text({ date: "2026-02-24" }), "2026-02-24");
+  const text = (module) => ui("programmedText")(t, module, "en");
+  assert.equal(text({ date: "2026-02-24" }), "2/24/2026");
   const same = { date: "2026-02-24", changed: false, date_before: "2023-04-24" };
-  assert.equal(text(same), "2026-02-24");
+  assert.equal(text(same), "2/24/2026");
   const changed = { date: "2026-02-24", changed: true, date_before: "2023-04-24" };
-  assert.equal(text(changed), "2026-02-24 (at the last saved read: 2023-04-24)");
+  assert.equal(text(changed), "2/24/2026 (at the last saved read: 4/24/2023)");
   // only the units changed: the date stands alone
   const units = { date: "2026-02-24", changed: true, date_before: "2026-02-24" };
-  assert.equal(text(units), "2026-02-24");
+  assert.equal(text(units), "2/24/2026");
   assert.match(text({ date: null, changed: true, date_before: "2023-04-24" }), /^cannot interpret/);
   assert.match(text({ date: "2026-02-24", changed: true, date_before: null }), /read: cannot/);
 });
