@@ -203,6 +203,7 @@ when the owner asked for the Tauri app the same day.
   system may keep such an address on an unplugged adapter.
 - Of the composite diesel values only the actual boost pressure (0x70) is confirmed
   on a real car, against the car's own barometer at idle. Confirmation is kept per
-  field, so a reply that also carries a field never seen from a car is not confirmed. EGR, rail pressure, exhaust
-  temperatures and DPF pressure gave plausible figures there, with nothing
-  independent to compare them to, so they stay marked as not confirmed.
+  field, so a reply that also carries a field never seen from a car is not confirmed.
+  EGR, rail pressure, exhaust temperatures and DPF pressure gave plausible figures
+  there, with nothing independent to compare them to, so they stay marked as not
+  confirmed.
