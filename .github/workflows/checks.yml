@@ -3,35 +3,90 @@ name: checks
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
 
 permissions:
   contents: read
 
+# a newer push to the same branch ends the run of the older one
 concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_TERM_COLOR: always
+  # nothing is rebuilt in place and nobody debugs these builds
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
 jobs:
-  checks:
-    # macOS has what the app's window needs, so nothing is installed first
+  scripts:
+    name: window scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Parse
+        run: for script in crates/sonda-app/ui/*.js; do node --check "$script"; done
+      - name: Tests
+        run: node --test "crates/sonda-app/ui-tests/*.test.mjs"
+
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo fmt --check
+
+  core:
+    name: core and command line
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: core-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: core-${{ runner.os }}-
+      - name: Versions
+        run: rustc --version && cargo clippy --version
+      # linting checks the code too, so there is no separate check step
+      - name: Lint
+        run: cargo clippy -p sonda-core -p sonda --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test -p sonda-core -p sonda --locked
+
+  app:
+    # macOS has what the app's window needs, and the app has code for macOS alone
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: app-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: app-${{ runner.os }}-
       - name: Versions
-        run: rustc --version && cargo clippy --version && node --version
-      - name: Check
-        run: cargo check --workspace --all-targets --locked
+        run: rustc --version && cargo clippy --version
       - name: Lint
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: cargo clippy -p sonda-app --all-targets --locked -- -D warnings
       - name: Tests
-        run: cargo test --workspace --locked
-      - name: Window scripts parse
-        run: for script in crates/sonda-app/ui/*.js; do node --check "$script"; done
-      - name: Window tests
-        run: node --test "crates/sonda-app/ui-tests/*.test.mjs"
-      - name: Format
-        run: cargo fmt --check
+        run: cargo test -p sonda-app --locked

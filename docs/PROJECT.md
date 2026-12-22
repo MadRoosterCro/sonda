@@ -30,8 +30,11 @@ Run from the repository root. A change is done when all of these pass, in this o
     node --test "crates/sonda-app/ui-tests/*.test.mjs"
     cargo fmt --check
 
-GitHub runs the same commands on every push to `main` and on every pull request
-(`.github/workflows/checks.yml`, on macOS, with read-only access to the repository).
+GitHub runs these on every push to `main` and on every pull request that touches more
+than documents (`.github/workflows/checks.yml`, read-only access to the repository).
+Four jobs run side by side: the window scripts, the formatter, and the core with the
+command line on Linux, and the app on macOS, which has code for macOS alone. Linting
+stands in for `cargo check`. Built dependencies are kept between runs.
 
 Run the app in development with `cargo run -p sonda-app`.
 
