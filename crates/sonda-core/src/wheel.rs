@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 
 use crate::analysis::{Table, PEDAL_COLUMN};
 use crate::pids::round2;
-use crate::pulls::HOLE_S;
+use crate::pulls::PEDAL_HOLD_S;
 
 /// What the user says about the car.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -53,6 +53,8 @@ const WHEEL_SHARE: f64 = 0.86;
 const WINDOW_S: f64 = 1.2;
 /// Below this the whole km/h steps blur the gear ratio too much.
 const MIN_SPEED_KMH: f64 = 30.0;
+/// Rows further apart than this are not one stretch.
+const HOLE_S: f64 = 1.0;
 /// Speed over engine speed may differ this much between two rows of one gear.
 const GEAR_TOLERANCE: f64 = 0.04;
 /// A stretch's figure is its highest average held this long.
@@ -70,8 +72,6 @@ const MIN_GAIN: f64 = 0.5;
 /// In a gear the ratio at its start and at its end may differ this much. More means
 /// the engine was not driving the wheels: coasting out of gear, or a slipping clutch.
 const DRIFT: f64 = 0.015;
-/// The pedal is asked less often than engine speed; a reading holds this long.
-const PEDAL_HOLD_S: f64 = 2.0;
 
 struct Sample {
     t: f64,

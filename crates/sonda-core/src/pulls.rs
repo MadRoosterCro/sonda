@@ -10,8 +10,9 @@ pub const PULL_PEDAL_PCT: f64 = 90.0;
 pub const PULL_MIN_S: f64 = 2.0;
 /// The pedal let go for less than this, as in a gear change, does not end a pull.
 pub const PULL_BREAK_S: f64 = 0.5;
-/// Rows further apart than this are not one stretch: nothing was read between them.
-pub(crate) const HOLE_S: f64 = 1.0;
+/// The pedal is asked less often than engine speed; a reading holds this long. Pedal
+/// rows further apart than this are not one pull: nothing is known between them.
+pub(crate) const PEDAL_HOLD_S: f64 = 2.0;
 
 /// A stretch at full throttle: the seconds of its first and its last row.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,7 +36,7 @@ impl Run {
     // Whether the row at `at` comes too late to belong to this run: after a hole
     // in the rows, or after the pedal was let go for longer than a gear change.
     fn over_by(&self, at: f64) -> bool {
-        at - self.seen >= HOLE_S
+        at - self.seen > PEDAL_HOLD_S
             || self
                 .lifted
                 .is_some_and(|lifted| at - lifted >= PULL_BREAK_S)
@@ -158,6 +159,25 @@ mod tests {
         let mut parted = slow.clone();
         parted[4].1 = 20.0;
         assert_eq!(spans(&parted), [(0.0, 2.4), (4.0, 7.2)]);
+    }
+
+    #[test]
+    fn a_pedal_read_only_now_and_then_still_gives_its_pull() {
+        // the pedal cell is filled every two seconds, floored for ten
+        let sparse: Vec<(f64, f64)> = (0..10)
+            .map(|i| f64::from(i) * 2.0)
+            .map(|t| {
+                (
+                    t,
+                    if (4.0..=14.0).contains(&t) {
+                        95.0
+                    } else {
+                        20.0
+                    },
+                )
+            })
+            .collect();
+        assert_eq!(spans(&sparse), [(4.0, 14.0)]);
     }
 
     #[test]

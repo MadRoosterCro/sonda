@@ -274,11 +274,13 @@ function printChart(t, trace, locale) {
 
 function printAnalysis(t, data) {
   const a = t.analysis;
-  const flagged = data.traces.filter((trace) => trace.gaps.length).length;
-  const seconds = formatNumber(Math.round(data.duration_s), t.locale);
+  const told = summaryOf(a, data.traces, t.locale);
   const said = el("div");
-  const read = a.summary(formatNumber(data.rows, t.locale), seconds);
-  said.append(el("b", "", verdict(a, data.traces, flagged)), ` ${read}`);
+  // "3 deviations across 2 values", but "No deviations" without its nought
+  const counted = told.count ? `${formatNumber(told.count, t.locale)} ${told.said}` : told.said;
+  const detail = told.detail ? capital(told.detail) : "";
+  const closed = detail && !detail.endsWith(".") ? `${detail}.` : detail;
+  said.append(el("b", "", told.plain || counted), closed ? ` ${closed}` : "");
   const figures = printedTraces(data.traces, PRINT_CHARTS).map((trace) => {
     const figure = el("figure", "sd-trace");
     const head = el("div", "sd-trace__head");

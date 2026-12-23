@@ -187,7 +187,11 @@ function dismissedPanels() {
 // How long the shown stretch is: in seconds while it is under a minute.
 function lengthText(span) {
   const seconds = Math.round(span[1] - span[0]);
-  return seconds < SECONDS_PER_MINUTE ? `${seconds} s` : durationText(seconds);
+  if (seconds < SECONDS_PER_MINUTE) return `${seconds} s`;
+  const minutes = seconds / SECONDS_PER_MINUTE;
+  // whole minutes are said without their zero seconds
+  const whole = Number.isInteger(minutes) && minutes < MINUTES_PER_HOUR;
+  return whole ? `${minutes} min` : durationText(seconds);
 }
 
 function analysisPicture(t, recording, pinned) {
@@ -350,7 +354,9 @@ function ensureAnalysis() {
   if (state.view !== "analysis" || !name || shelf.loading === name) return;
   const data = state.results.analysis;
   const failed = shelf.error && shelf.error.name === name;
-  if (!failed && !(data && data.name === name)) analyse(name);
+  // the names of the values come with the analysis, in the language it was asked in
+  const fresh = data && data.name === name && shelf.lang === state.settings.lang;
+  if (!failed && !fresh) analyse(name);
 }
 
 // Reads a file, not the car, so it runs beside a recording or a read.
@@ -364,7 +370,7 @@ async function analyse(name) {
     shelf.slow = true;
     drawSide();
   }, LOADER_DELAY_MS);
-  const { massKg, ratedKw } = state.settings;
+  const { massKg, ratedKw, lang } = state.settings;
   let [data, error] = [null, null];
   try {
     data = await invoke("analyse_recording", { request: request(), name, massKg, ratedKw });
@@ -378,11 +384,13 @@ async function analyse(name) {
   Object.assign(shelf, { loading: null, slow: false });
   // a setting, the car's figures or the open recording changed meanwhile: read it again
   const sameCar = massKg === state.settings.massKg && ratedKw === state.settings.ratedKw;
-  if (generation !== state.generation || name !== state.recording || !sameCar) {
+  const same = sameCar && lang === state.settings.lang;
+  if (generation !== state.generation || name !== state.recording || !same) {
     return ensureAnalysis();
   }
   if (error) shelf.error = { name, text: error };
   else state.results.analysis = data;
+  shelf.lang = lang;
   shelf.version += 1;
   drawSide();
 }

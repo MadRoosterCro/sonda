@@ -21,9 +21,11 @@ const SETPOINT_WIDTH = 1.5;
 const DASH_SHAPE = [6, 4];
 const AXIS_FONT_PX = 12;
 const AXIS_ROOM = 56;
-// The least room between two figures on the value axis. uPlot steps by at most two
-// and a half times this, so a panel of PANEL_HEIGHT always has three figures or more.
-const VALUE_STEP_ROOM = 20;
+// The value axis has from three to five figures, in round steps: these times a power
+// of ten. Each step is at most two and a half times the one before, so a range that
+// takes six figures or more at one step takes three or more at the next.
+const VALUE_STEPS = [1, 2, 2.5, 5];
+const VALUE_FIGURES_MOST = 5;
 // The least room between two figures on the time axis, which is also uPlot's own.
 const TIME_STEP_ROOM = 50;
 // The height of the time axis, drawn once under the last panel, and the room between
@@ -67,8 +69,10 @@ function chartColors(node = document.documentElement) {
   };
 }
 
+// A deviation with its sign. English gets a true minus too, as Croatian has it:
+// a hyphen reads as a dash beside a range of seconds.
 function percentText(percent, locale) {
-  return formatPercent(percent / PERCENT, locale, true);
+  return formatPercent(percent / PERCENT, locale, true).replace("-", "\u2212");
 }
 
 // No value: `null` where the value was asked for and not given, which breaks a line,
@@ -160,7 +164,7 @@ function lastX(plot, trace) {
 // What the one line of a panel is called where it ends. A value that is worked out
 // and not read always says so.
 function lineName(t, trace) {
-  return trace.estimate ? t.estimate : t.actual;
+  return trace.estimate ? t.powerEstimate : t.actual;
 }
 
 // Names the lines where they end, in place of a legend. Close ends are moved apart.
@@ -317,6 +321,26 @@ function chartSeries(lines, colors, scale = 1) {
 }
 
 // `nowLabel` names the right edge of a chart whose time is counted back from now.
+// The figures of a value axis from `min` to `max`: the finest round step that puts
+// no more than five of them there.
+function valueFigures(min, max) {
+  if (!(max > min)) return [min];
+  let power = 10 ** (Math.floor(Math.log10(max - min)) - 2);
+  for (;;) {
+    for (const round of VALUE_STEPS) {
+      const step = round * power;
+      const first = Math.ceil(min / step - 1e-9);
+      const last = Math.floor(max / step + 1e-9);
+      if (last - first < VALUE_FIGURES_MOST) {
+        const digits = Math.max(0, 2 - Math.floor(Math.log10(step)));
+        const at = (index) => Number(((first + index) * step).toFixed(digits));
+        return Array.from({ length: last - first + 1 }, (unused, index) => at(index));
+      }
+    }
+    power *= 10;
+  }
+}
+
 function chartAxes(colors, locale, view, scale = 1) {
   const nowLabel = view.nowLabel;
   const font = `${AXIS_FONT_PX * scale}px ${colors.font}`;
@@ -330,9 +354,10 @@ function chartAxes(colors, locale, view, scale = 1) {
       values: (plot, splits) => splits.map(moment),
     },
     {
-      ...base, size: AXIS_ROOM * scale, space: VALUE_STEP_ROOM * scale, gap: AXIS_GAP * scale,
+      ...base, size: AXIS_ROOM * scale, gap: AXIS_GAP * scale,
+      splits: (plot, index, min, max) => valueFigures(min, max),
       grid: { stroke: colors.line, width: scale },
-      values: (plot, splits) => splits.map(number),
+      values: (plot, splits) => splits.map((value) => formatAxis(value, locale)),
     },
   ];
 }
@@ -463,7 +488,6 @@ function sweepCharts() {
   liveCharts = liveCharts.filter((entry) => entry.holder.isConnected);
 }
 
-// The deviations of one value as text.
 function gapList(t, trace, locale) {
   const seconds = (v) => formatNumber(Math.round(v * 10) / 10, locale);
   return trace.gaps.map((gap) => {
@@ -502,15 +526,27 @@ function chartHolder(t, panel, view, onTime) {
 }
 
 // What the cursor is over, one chip for each line of each panel, after the time.
+// The row of figures under the cursor. Without a cursor there is nothing to read and
+// nothing is seen, but the row keeps its room: charts that moved down as the mouse
+// came over them would slip from under it.
+function showReadRow(readrow, t, traces, time, locale) {
+  const idle = time === null;
+  const first = traces.length && traces[0].t.length ? traces[0].t[0] : 0;
+  readrow.classList.toggle("is-idle", idle);
+  readrow.setAttribute("aria-hidden", String(idle));
+  readrow.replaceChildren(...readChips(t, traces, idle ? first : time, locale));
+}
+
 function readChips(t, traces, time, locale) {
+  if (time === null) return [];
   const chip = (name, text) => {
     const node = el("span", "sd-chip");
     node.append(el("b", "", name), text);
     return node;
   };
-  const chips = [chip("T", time === null ? DASH : `${formatNumber(time, locale)} s`)];
+  const chips = [chip("T", `${formatNumber(time, locale)} s`)];
   for (const trace of traces) {
-    const index = time === null ? -1 : sampleAt(trace.t, time);
+    const index = sampleAt(trace.t, time);
     const value = (values) => {
       const found = index < 0 || !values ? null : values[index];
       return found === null ? DASH : `${formatNumber(found, locale)} ${trace.unit}`;
@@ -572,16 +608,19 @@ function gapPane(t, gaps, locale, goTo) {
   head.append(row);
   const list = el("ul", "sd-devlist");
   list.setAttribute("aria-label", t.deviations);
-  const seconds = (value) => `${formatNumber(Math.round(value * 10) / 10, locale)} s`;
+  const tenth = (value) => formatNumber(Math.round(value * 10) / 10, locale);
   gaps.forEach(({ trace, gap }, index) => {
     const item = el("li");
-    item.tabIndex = 0;
-    const where = `${trace.label} \u00b7 ${seconds(gap.from)} \u00b7 ${seconds(gap.to - gap.from)}`;
+    if (goTo) item.tabIndex = 0;
+    const where = `${trace.label} \u00b7 ${tenth(gap.from)}\u2013${tenth(gap.to)} s`;
     item.append(
       el("span", "sd-devlist__n", String(index + 1)),
       el("span", "", where),
       el("span", "sd-devlist__v", percentText(gap.percent, locale)),
     );
+    list.append(item);
+    // without a chart there is nowhere to go: the row is only read
+    if (!goTo) return;
     const go = () => {
       for (const other of list.children) other.removeAttribute("aria-current");
       item.setAttribute("aria-current", "true");
@@ -591,7 +630,6 @@ function gapPane(t, gaps, locale, goTo) {
     item.addEventListener("keydown", (event) => {
       if (event.key === "Enter") go();
     });
-    list.append(item);
   });
   const body = el("div", "sd-pane__body");
   body.append(list);
@@ -608,7 +646,8 @@ function panelTitle(t, panel) {
 // The room beside the panels for the names of their lines: one for all of them, so
 // a moment stands at one place in every panel.
 function nameRoom(shown) {
-  return shown.some((panel) => panel.traces.length > 1) ? NAME_ROOM : LABEL_ROOM;
+  const named = (panel) => panel.traces.length > 1 || panel.traces.some((one) => one.estimate);
+  return shown.some(named) ? NAME_ROOM : LABEL_ROOM;
 }
 
 // The charts of several panels one under another on one time axis. `onTime` hears
@@ -627,27 +666,29 @@ function stackedPanels(t, shown, view, onTime) {
 
 // The keys that move the cursor through the large charts, and the list of marked
 // stretches beside them. Returns the pane of that list, or null when there is none.
-function largeControls(t, traces, locale, cursor) {
-  const { panels, charts, show } = cursor;
+// Puts the cursor of every chart at a moment and keeps it there.
+function cursorTo(cursor, at) {
+  for (const chart of cursor.charts.filter((one) => one.plot)) {
+    const left = chart.plot.valToPos(at, "x");
+    chart.plot.setCursor({ left, top: chart.plot.over.clientHeight / 2 }, true, false);
+  }
+  cursor.pinned = at;
+  cursor.show(at);
+}
+
+// The arrow keys step the cursor through the rows of the large charts.
+function largeControls(t, traces, cursor) {
+  const { panels } = cursor;
   const times = allTimes(traces);
   panels.tabIndex = 0;
   panels.setAttribute("role", "group");
   panels.setAttribute("aria-label", t.panelsLabel);
-  const goTo = (at) => {
-    for (const chart of charts.filter((one) => one.plot)) {
-      const left = chart.plot.valToPos(at, "x");
-      chart.plot.setCursor({ left, top: chart.plot.over.clientHeight / 2 }, true, false);
-    }
-    cursor.pinned = at;
-    show(at);
-  };
   panels.addEventListener("keydown", (event) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    goTo(steppedTime(times, cursor.time, event.key === "ArrowRight", event.shiftKey));
+    const next = steppedTime(times, cursor.time, event.key === "ArrowRight", event.shiftKey);
+    cursorTo(cursor, next);
   });
-  const gaps = allGaps(traces);
-  return gaps.length ? gapPane(t, gaps, locale, goTo) : null;
 }
 
 // The chosen panels of a recording on one time axis, under a head with the choice of
@@ -664,9 +705,12 @@ function panelFigure(t, data, common, chart) {
   const head = el("div", "sd-trace__head");
   const size = sizeButton(t, chart.large ? "collapse" : "expand", chart.resize);
   head.append(el("span", "sd-trace__title", chart.title), panelPicker(t, all, chart));
+  // every deviation of the recording, whichever panels are drawn
+  const gaps = allGaps(shownTraces(data));
   if (!shown.length) {
     head.append(size);
     figure.append(head, emptyPanels(t));
+    if (gaps.length) figure.append(gapPane(t, gaps, common.locale, null));
     return figure;
   }
   const readrow = el("div", "sd-readrow");
@@ -675,7 +719,7 @@ function panelFigure(t, data, common, chart) {
   head.append(pictureButton(common.picture, chart.large, save, false), size);
   cursor.show = (at) => {
     cursor.time = at;
-    readrow.replaceChildren(...readChips(t, traces, at, common.locale));
+    showReadRow(readrow, t, traces, at, common.locale);
   };
   // where the keys or the list put the cursor stays read when the mouse is away
   const onTime = (at) => cursor.show(at === null ? cursor.pinned : at);
@@ -683,12 +727,10 @@ function panelFigure(t, data, common, chart) {
   cursor.show(null);
   const body = el("div", "trace-wide");
   body.append(cursor.panels);
-  if (chart.large) {
-    const pane = largeControls(t, shownTraces(data), common.locale, cursor);
-    if (pane) body.append(pane);
-  } else {
-    cursor.panels.addEventListener("dblclick", chart.resize);
-  }
+  if (chart.large) largeControls(t, shownTraces(data), cursor);
+  else cursor.panels.addEventListener("dblclick", chart.resize);
+  // a click on a deviation puts the cursor there
+  if (gaps.length) body.append(gapPane(t, gaps, common.locale, (at) => cursorTo(cursor, at)));
   figure.append(head, readrow, body);
   framePicture(figure, common, chart.picture, chart.pictureActions);
   return figure;
@@ -719,53 +761,58 @@ function sharedSpan(traces) {
   return [Math.min(...times), Math.max(...times)];
 }
 
-// Only a value the car gave a commanded figure for can be said to deviate or not.
-function verdict(t, traces, flagged) {
+// What the analysis counted, never a diagnosis: how many deviations in how many
+// values, and the largest. `plain` stands in where nothing could be compared.
+function summaryOf(t, traces, locale) {
   const compared = traces.filter((trace) => Array.isArray(trace.setpoint)).length;
-  if (flagged) return t.found(flagged);
-  if (!compared) return t.noSetpoint;
-  return compared === traces.length ? t.clean : t.cleanSome(compared, traces.length);
+  if (!compared) return { plain: t.noSetpoint };
+  const gaps = allGaps(traces);
+  const partly = compared === traces.length ? "" : t.cleanSome(compared, traces.length);
+  if (!gaps.length) return { count: 0, said: t.noDeviations, detail: partly };
+  const values = traces.filter((trace) => trace.gaps.length).length;
+  const worst = gaps.reduce((a, b) => (Math.abs(b.gap.percent) > Math.abs(a.gap.percent) ? b : a));
+  const { id, label } = worst.trace;
+  const across = t.across(counted(t.valueWords, values, locale));
+  return {
+    count: gaps.length,
+    said: `${formOf(t.deviationWords, gaps.length, locale)} ${across}`,
+    detail: t.largestOn(
+      percentText(worst.gap.percent, locale), { id, name: midSentence(label, locale) },
+    ),
+  };
 }
 
-// Every deviation again as text, whichever panels are drawn, so the finding does not
-// depend on seeing the chart. A panel that is off offers to be shown.
-function gapsTold(t, data, common, chart) {
-  return recordingPanels(t, data).filter((panel) => panel.deviates).flatMap((panel) => {
-    const told = panel.traces.flatMap((trace) => gapList(t, trace, common.locale));
-    // offered only where the user turned it off; four other deviations leave no room
-    if (chart.shown.includes(panel.id) || !chart.dismissed.includes(panel.id)) return told;
+// A deviating panel the user turned off offers to be shown again; the deviations
+// themselves are in the list beside the charts.
+function panelOffers(t, data, chart) {
+  const off = (panel) => !chart.shown.includes(panel.id) && chart.dismissed.includes(panel.id);
+  return recordingPanels(t, data).filter((panel) => panel.deviates && off(panel)).map((panel) => {
     const show = () => chart.choose(
       { picks: chart.picks, dismissed: chart.dismissed.filter((id) => id !== panel.id) },
       "panels-open",
     );
-    return [...told, smallButton("ghost", t.showOnChart, show, null, `panel-show-${panel.id}`)];
+    const label = `${t.showOnChart}: ${panel.label}`;
+    return smallButton("ghost", label, show, null, `panel-show-${panel.id}`);
   });
 }
 
 // `chart` is what `panelFigure` takes: the title, the chosen panels, the controls.
 function renderAnalysis(t, data, common, chart) {
-  const seconds = formatNumber(Math.round(data.duration_s), common.locale);
-  const flagged = data.traces.filter((trace) => trace.gaps.length).length;
-  // the figure is what the analysis counted: marked deviations, never a diagnosis
-  const marked = data.traces.reduce((sum, trace) => sum + trace.gaps.length, 0);
-  const said = verdict(t, data.traces, flagged);
-  const read = t.summary(formatNumber(data.rows, common.locale), seconds);
-  const compared = data.traces.some((trace) => Array.isArray(trace.setpoint));
-  // a count of deviations means something only where there was something to compare
-  let summary = panel(el("h3", "", said), el("p", "note", read));
-  if (compared) {
+  const told = summaryOf(t, data.traces, common.locale);
+  let summary = panel(el("h3", "", told.plain));
+  if (!told.plain) {
     summary = el("div", "sd-summary");
     summary.append(
-      el("span", "sd-summary__n", formatNumber(marked, common.locale)),
-      el("span", "sd-summary__t", said),
-      el("span", "sd-summary__d", read),
+      el("span", "sd-summary__n", formatNumber(told.count, common.locale)),
+      el("span", "sd-summary__t", told.said),
+      el("span", "sd-summary__d", told.detail),
     );
   }
   const rule = el("p", "note", t.rule);
   const power = powerPanel(t, data, common.locale);
   if (!data.traces.length) return [summary, rule, power, panel(el("h3", "", t.noTraces))];
   const charts = panelFigure(t, data, common, chart);
-  return [summary, rule, power, charts, ...gapsTold(t, data, common, chart)].filter(Boolean);
+  return [summary, rule, power, charts, ...panelOffers(t, data, chart)].filter(Boolean);
 }
 
 // What the estimate says, or why there is none: a title, the share of the expected

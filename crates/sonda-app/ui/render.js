@@ -50,6 +50,14 @@ function formatNumber(value, locale) {
   return FORMATS.get(locale).format(value);
 }
 
+// A figure of an axis, with every decimal its step needs: a step of 0.25 is not
+// to be read as 0.3.
+const AXIS_DECIMALS_MOST = 4;
+
+function formatAxis(value, locale) {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: AXIS_DECIMALS_MOST }).format(value);
+}
+
 // A share as a percentage in the language's own way, with its sign when asked.
 function formatPercent(share, locale, signed) {
   const options = { style: "percent", signDisplay: signed ? "exceptZero" : "auto" };

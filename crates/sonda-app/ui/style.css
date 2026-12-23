@@ -156,9 +156,11 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 }
 .panel-picker .sd-menu[hidden] { display: none; }
 @media (min-width: 1000px) {
-  .trace-wide:has(.sd-pane) { grid-template-columns: minmax(0, 1fr) 250px; }
+  .sd-trace--expanded .trace-wide:has(.sd-pane) { grid-template-columns: minmax(0, 1fr) 250px; }
 }
 .sd-trace .uplot { font-family: var(--font-sans); }
+/* the read row keeps its room without a cursor, so the charts do not move under the mouse */
+.sd-readrow.is-idle { visibility: hidden; }
 .sd-trace .u-hz .u-cursor-x { border-right: 1px solid var(--line-strong); }
 .skeletons { display: grid; gap: var(--space-2); }
 

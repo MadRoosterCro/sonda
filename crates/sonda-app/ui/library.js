@@ -183,6 +183,10 @@ function searchText(t, recording, now, locale) {
     recording.name, shortDate(start, locale), dayName(t, start, now, locale),
     weekday(start, locale), dateText(start, locale, { day: "numeric", month: "long" }),
     timeText(start, locale, true),
+    // the month first and the date in figures, as some type them
+    ...[{ month: "long" }, { month: "numeric" }].map(
+      (month) => new Intl.DateTimeFormat(locale, { day: "numeric", ...month }).format(start),
+    ),
   ];
   return squeezed(words.join("|"));
 }

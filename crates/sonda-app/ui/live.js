@@ -189,7 +189,7 @@ function renderLive(t, live, view, on) {
   const figure = el("figure", "sd-trace");
   const readrow = el("div", "sd-readrow");
   const show = (time) => {
-    readrow.replaceChildren(...readChips(view.chart, traces, time, view.locale));
+    showReadRow(readrow, view.chart, traces, time, view.locale);
   };
   const shown = { locale: view.locale, span: [-view.span, 0], nowLabel: t.now };
   const { panels, charts } = stackedPanels(view.chart, traces.map(soloPanel), shown, show);

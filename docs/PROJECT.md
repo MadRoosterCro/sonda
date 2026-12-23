@@ -315,8 +315,14 @@ App:
   the choice is a setting. The saved files always hold everything. Under 760 px the
   table stacks.
 - Analysis additions: a summary above the charts gives the number of marked
-  deviations and what was compared; a recording has no count of pulls, so none is
-  shown. While choosing recordings, "Select all" and "Done" sit in the head of the
+  deviations, in how many values, and the largest; it counts no pulls yet. The
+  deviations are a list under the charts (beside them in the large view), each with
+  its value, its seconds and its percent, and a click puts the cursor there. The row
+  of figures under the cursor is shown only while there is a cursor. A value axis has
+  three to five figures in round steps. The names of the values come from the core in
+  the language asked for, so a change of language reads the open recording again;
+  the commanded figure is called "Setpoint" in English. While choosing recordings,
+  "Select all" and "Done" sit in the head of the
   list. In the Deleted tab Enter restores and Delete asks before erasing. A restored
   recording gets its own name back; only when that is taken it gets `-restored`, then
   `-restored-2`.

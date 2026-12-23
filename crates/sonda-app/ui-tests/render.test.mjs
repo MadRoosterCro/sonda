@@ -109,7 +109,7 @@ test("a deviation counts only the charted samples that have both values", () => 
 test("a deviation is written with its direction", () => {
   assert.equal(ui("percentText")(-34, "hr"), "\u221234\u00a0%");
   assert.equal(ui("percentText")(12, "hr"), "+12\u00a0%");
-  assert.equal(ui("percentText")(-34, "en"), "-34%");
+  assert.equal(ui("percentText")(-34, "en"), "\u221234%");
 });
 
 test("numbers follow the language of the interface", () => {
@@ -121,17 +121,60 @@ test("numbers follow the language of the interface", () => {
   assert.equal(ui("formatPercent")(0.62, "en", false), "62%");
 });
 
-test("a recording is called clean only for values that have a commanded figure", () => {
-  const t = {
-    found: (n) => `found ${n}`, clean: "clean", noSetpoint: "nothing to compare",
-    cleanSome: (n, all) => `clean ${n} of ${all}`,
+test("the summary counts deviations and values, and names the largest", () => {
+  const hr = ui("STRINGS").hr.analysis;
+  const en = ui("STRINGS").en.analysis;
+  const told = (t, traces, locale) => {
+    const said = plain(ui("summaryOf")(t, traces, locale));
+    for (const key of Object.keys(said)) {
+      if (typeof said[key] === "string") said[key] = said[key].replace(/\u00a0/g, " ");
+    }
+    return said;
   };
-  const [both, alone] = [{ setpoint: [1, 2], gaps: [] }, { setpoint: null, gaps: [] }];
-  const verdict = ui("verdict");
-  assert.equal(verdict(t, [alone, alone], 0), "nothing to compare");
-  assert.equal(verdict(t, [both, alone, alone], 0), "clean 1 of 3");
-  assert.equal(verdict(t, [both, both], 0), "clean");
-  assert.equal(verdict(t, [both, alone], 1), "found 1");
+  const gap = (percent) => ({ from: 1, to: 3, percent });
+  const boost = { id: "boost", label: "Tlak punjenja", setpoint: [1], gaps: [gap(-61), gap(-20)] };
+  const egr = { id: "egr", label: "EGR", setpoint: [1], gaps: [gap(38)] };
+  const rpm = { id: "rpm", label: "Okretaji", setpoint: null, gaps: [] };
+  const calm = { id: "rail", label: "Tlak u railu", setpoint: [1], gaps: [] };
+  assert.deepEqual(told(hr, [boost, egr, rpm], "hr"), {
+    count: 3, said: "odstupanja na 2 veličine", detail: "najveće \u221261 % na tlaku punjenja",
+  });
+  assert.deepEqual(told(hr, [egr, calm], "hr"), {
+    count: 1, said: "odstupanje na 1 veličini", detail: "najveće +38 % na EGR-u",
+  });
+  const english = { ...boost, label: "Boost pressure" };
+  assert.deepEqual(told(en, [english, calm], "en"), {
+    count: 2, said: "deviations across 1 value", detail: "largest \u221261% on boost pressure",
+  });
+  // nothing found, where everything or only a part could be compared, or nothing
+  assert.deepEqual(told(hr, [calm], "hr"), { count: 0, said: "Nema odstupanja", detail: "" });
+  assert.equal(told(hr, [calm, rpm], "hr").detail, hr.cleanSome(1, 2));
+  assert.deepEqual(told(hr, [rpm], "hr"), { plain: hr.noSetpoint });
+});
+
+test("a value axis has from three to five round figures", () => {
+  const figures = ui("valueFigures");
+  assert.deepEqual(plain(figures(0, 100)), [0, 25, 50, 75, 100]);
+  assert.deepEqual(plain(figures(250, 2000)), [500, 1000, 1500, 2000]);
+  assert.deepEqual(plain(figures(500, 3500)), [1000, 2000, 3000]);
+  assert.deepEqual(plain(figures(98, 262)), [100, 150, 200, 250]);
+  assert.deepEqual(plain(figures(0.1, 0.9)), [0.2, 0.4, 0.6, 0.8]);
+  assert.deepEqual(plain(figures(-3, 3)), [-2, 0, 2]);
+  for (const [min, max] of [[0, 5], [0.95, 6.05], [13, 88], [0, 7000], [29.9, 70.2], [1, 1.001]]) {
+    const count = figures(min, max).length;
+    assert.ok(count >= 3 && count <= 5, `${min} to ${max}: ${count}`);
+  }
+  // a flat range has the one figure it holds
+  assert.deepEqual(plain(figures(5, 5)), [5]);
+});
+
+test("the read row is empty without a cursor and names the setpoint at one", () => {
+  const t = ui("STRINGS").en.analysis;
+  const trace = {
+    label: "Boost pressure", unit: "kPa", t: [0, 1], actual: [100, 150], setpoint: [110, 160],
+  };
+  assert.equal(ui("readChips")(t, [trace], null, "en").length, 0);
+  assert.equal(t.setpoint, "Setpoint");
 });
 
 test("the power panel says the figure, the share, or why there is none", () => {
@@ -441,7 +484,7 @@ test("the panels of a recording hold its traces, the estimate and whether one de
   // the estimate is said by the panel and by its line, and by no other
   assert.equal(panels[0].traces[0].estimate, true);
   assert.equal(panels[1].traces[0].estimate, false);
-  assert.equal(ui("lineName")(t, panels[0].traces[0]), "procjena");
+  assert.equal(ui("lineName")(t, panels[0].traces[0]), "Snaga, procjena");
   assert.equal(ui("lineName")(t, panels[1].traces[0]), t.actual);
   const note = ui("panelNote");
   assert.equal(note(t, panels[0]), "kW \u00b7 procjena iz ubrzanja");
