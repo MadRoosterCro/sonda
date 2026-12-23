@@ -274,7 +274,7 @@ function printChart(t, trace, locale) {
 
 function printAnalysis(t, data) {
   const a = t.analysis;
-  const told = summaryOf(a, data.traces, t.locale);
+  const told = summaryOf(a, data, t.locale);
   const said = el("div");
   // "3 deviations across 2 values", but "No deviations" without its nought
   const counted = told.count ? `${formatNumber(told.count, t.locale)} ${told.said}` : told.said;

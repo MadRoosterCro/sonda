@@ -23,7 +23,16 @@ const RECORDING_SUFFIX: &str = ".csv";
 /// The file name of a picture: of the chart of `recording`, or of the live chart
 /// when there is none. `sim` says whether the live values were simulated; a
 /// recording carries that in its own name.
-fn name_of(folder: &Path, recording: Option<&str>, sim: bool) -> Result<String, String> {
+/// A pull is numbered from one; a recording has far fewer than this many.
+const PULL_MOST: u32 = 999;
+
+// `pull` is the number of the one pull the picture shows, if it shows one.
+fn name_of(
+    folder: &Path,
+    recording: Option<&str>,
+    pull: Option<u32>,
+    sim: bool,
+) -> Result<String, String> {
     let Some(recording) = recording else {
         return Ok(file_name(&output_path(folder, LIVE_KIND, sim, EXTENSION)));
     };
@@ -33,7 +42,13 @@ fn name_of(folder: &Path, recording: Option<&str>, sim: bool) -> Result<String, 
     let stamp = recording
         .trim_start_matches(recordings::PREFIX)
         .trim_end_matches(RECORDING_SUFFIX);
-    Ok(format!("{PREFIX}{stamp}.{EXTENSION}"))
+    match pull {
+        None => Ok(format!("{PREFIX}{stamp}.{EXTENSION}")),
+        Some(pull) if (1..=PULL_MOST).contains(&pull) => {
+            Ok(format!("{PREFIX}{stamp}_p{pull:02}.{EXTENSION}"))
+        }
+        Some(_) => Err(tr("not a pull", "nije vuča").into()),
+    }
 }
 
 /// Writes the picture into `folder` under a name no file there has, so nothing is
@@ -41,7 +56,7 @@ fn name_of(folder: &Path, recording: Option<&str>, sim: bool) -> Result<String, 
 pub fn save(
     lang: &str,
     folder: &Path,
-    recording: Option<&str>,
+    (recording, pull): (Option<&str>, Option<u32>),
     sim: bool,
     bytes: &[u8],
 ) -> Result<Value, String> {
@@ -53,7 +68,7 @@ pub fn save(
         )
         .into());
     }
-    let name = name_of(folder, recording, sim)?;
+    let name = name_of(folder, recording, pull, sim)?;
     std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     let held = hold_free_name(folder, &name, "")?;
     if let Err(e) = std::fs::write(&held, bytes) {
@@ -83,7 +98,7 @@ mod tests {
     #[test]
     fn a_picture_is_named_after_its_recording() {
         let folder = Path::new("x");
-        let name = |recording| name_of(folder, Some(recording), false);
+        let name = |recording| name_of(folder, Some(recording), None, false);
         assert_eq!(
             name("drive_20261222_182426.csv").unwrap(),
             "chart_20261222_182426.png"
@@ -93,9 +108,14 @@ mod tests {
         assert_eq!(simulated, "chart_SIM_20261222_205240.png");
         assert!(name("../drive_a.csv").is_err());
         assert!(name("faults_20261222_182303.json").is_err());
-        let live = name_of(folder, None, false).unwrap();
+        // one pull of a recording is told apart by its number
+        let pull = |pull| name_of(folder, Some("drive_20261222_182426.csv"), Some(pull), false);
+        assert_eq!(pull(7).unwrap(), "chart_20261222_182426_p07.png");
+        assert_eq!(pull(113).unwrap(), "chart_20261222_182426_p113.png");
+        assert!(pull(0).is_err() && pull(1000).is_err());
+        let live = name_of(folder, None, None, false).unwrap();
         assert!(live.starts_with("chart_live_2") && live.ends_with(".png"));
-        assert!(name_of(folder, None, true)
+        assert!(name_of(folder, None, None, true)
             .unwrap()
             .starts_with("chart_live_SIM_"));
     }
@@ -104,8 +124,8 @@ mod tests {
     fn a_second_picture_of_one_recording_gets_its_own_name() {
         let out = Out::new("picture-twice");
         let recording = Some("drive_20200101_000000.csv");
-        let first = save("en", &out.0, recording, false, &picture()).unwrap();
-        let second = save("en", &out.0, recording, false, &picture()).unwrap();
+        let first = save("en", &out.0, (recording, None), false, &picture()).unwrap();
+        let second = save("en", &out.0, (recording, None), false, &picture()).unwrap();
         assert_eq!(saved(&first), "chart_20200101_000000.png");
         assert_eq!(saved(&second), "chart_20200101_000000-2.png");
         assert_eq!(std::fs::read(out.0.join(saved(&first))).unwrap(), picture());
@@ -115,7 +135,7 @@ mod tests {
     #[test]
     fn only_a_png_of_a_fair_size_is_written() {
         let out = Out::new("picture-refused");
-        let refused = |bytes: &[u8]| save("en", &out.0, None, false, bytes).is_err();
+        let refused = |bytes: &[u8]| save("en", &out.0, (None, None), false, bytes).is_err();
         assert!(refused(b"not a picture"));
         assert!(refused(&[]));
         let mut large = picture();

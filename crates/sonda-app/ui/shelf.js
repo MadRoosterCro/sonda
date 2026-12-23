@@ -15,6 +15,8 @@ const SHELF_ICONS = {
   expand: [["path", { d: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" }]],
   collapse: [["path", { d: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" }]],
   save: [["path", { d: "M12 4v11M7 11l5 5 5-5M5 20h14" }]],
+  prev: [["path", { d: "M15 5l-7 7 7 7" }]],
+  next: [["path", { d: "M9 5l7 7-7 7" }]],
   copy: [
     ["rect", { x: 8, y: 8, width: 12, height: 12, rx: 2 }],
     ["path", { d: "M16 8V4H4v12h4" }],
@@ -80,6 +82,10 @@ function rowMeta(t, recording, view) {
   const meta = el("div", "sd-item__meta");
   const size = view.live ? DASH : sizeText(recording.size, view.locale);
   meta.append(rowsText(t, recording.rows, view.locale), el("br"), size);
+  // known once the recording was analysed
+  if (recording.pulls !== null) {
+    meta.append(el("br"), counted(t.pullCountWords, recording.pulls, view.locale));
+  }
   return meta;
 }
 

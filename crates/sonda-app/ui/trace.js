@@ -599,7 +599,22 @@ function steppedTime(times, time, forward, long) {
 }
 
 // The list of marked stretches beside the large charts. A click goes to one.
-function gapPane(t, gaps, locale, goTo) {
+// A deviation as its row says it: the pull it is in, the value, and its seconds,
+// counted from the pull's start when it is in one.
+function gapPlace(t, entry, pulls, locale) {
+  const tenth = (value) => formatNumber(Math.round(value * 10) / 10, locale);
+  const { trace, gap } = entry;
+  const pull = pulls[entry.pull];
+  const from = pull ? pull.from : 0;
+  const range = `${tenth(gap.from - from)}\u2013${tenth(gap.to - from)} s`;
+  const where = [trace.label, range];
+  if (pull) where.unshift(t.pullNamed(entry.pull + 1));
+  return where.join(DOT);
+}
+
+// `gaps` are the deviations of the whole recording, each with the index of its
+// pull, or -1. `goTo` takes the one that was clicked.
+function gapPane(t, gaps, pulls, locale, goTo) {
   const pane = el("section", "sd-pane shelf-flat");
   const head = el("div", "sd-pane__head");
   const row = el("div", "sd-pane__row");
@@ -608,15 +623,13 @@ function gapPane(t, gaps, locale, goTo) {
   head.append(row);
   const list = el("ul", "sd-devlist");
   list.setAttribute("aria-label", t.deviations);
-  const tenth = (value) => formatNumber(Math.round(value * 10) / 10, locale);
-  gaps.forEach(({ trace, gap }, index) => {
+  gaps.forEach((entry, index) => {
     const item = el("li");
     if (goTo) item.tabIndex = 0;
-    const where = `${trace.label} \u00b7 ${tenth(gap.from)}\u2013${tenth(gap.to)} s`;
     item.append(
       el("span", "sd-devlist__n", String(index + 1)),
-      el("span", "", where),
-      el("span", "sd-devlist__v", percentText(gap.percent, locale)),
+      el("span", "", gapPlace(t, entry, pulls, locale)),
+      el("span", "sd-devlist__v", percentText(entry.gap.percent, locale)),
     );
     list.append(item);
     // without a chart there is nowhere to go: the row is only read
@@ -624,7 +637,7 @@ function gapPane(t, gaps, locale, goTo) {
     const go = () => {
       for (const other of list.children) other.removeAttribute("aria-current");
       item.setAttribute("aria-current", "true");
-      goTo((gap.from + gap.to) / 2);
+      goTo(entry);
     };
     item.addEventListener("click", go);
     item.addEventListener("keydown", (event) => {
@@ -696,21 +709,50 @@ function largeControls(t, traces, cursor) {
 // first of them; large, over the whole content area, all of them, with the keys that
 // move the cursor and the list of marked stretches. `chart` holds the title, the
 // size, the chosen panels and what the controls do.
+// The head of the charts: the recording and what of it is shown, the steps through
+// its pulls when it has any, and the panels.
+function chartHead(t, data, chart) {
+  const pulls = data.pulls || [];
+  const head = el("div", "sd-trace__head");
+  const part = chart.pull === null ? t.whole : t.pullOf(chart.pull + 1, pulls.length);
+  const title = pulls.length ? [chart.title, part].join(DOT) : chart.title;
+  head.append(el("span", "sd-trace__title", title));
+  if (pulls.length) head.append(...pullNav(t, pulls, chart.pull, chart.setPull));
+  head.append(panelPicker(t, recordingPanels(t, data), chart));
+  return head;
+}
+
+// Every deviation of the recording, whichever panels and whichever pull are drawn.
+function recordingGaps(data) {
+  const pulls = data.pulls || [];
+  return allGaps(shownTraces(data)).map((entry) => ({ ...entry, pull: pullOf(entry.gap, pulls) }));
+}
+
+// What is drawn: the whole recording, or the one pull that is shown, with the
+// seconds it spans and the stretches of full throttle in them.
+function chartView(data, chart) {
+  const pulls = data.pulls || [];
+  const pull = chart.pull === null ? null : pulls[chart.pull];
+  if (!pull) return { data, span: sharedSpan(shownTraces(data)), full: pulls, start: 0 };
+  const full = [{ from: 0, to: pull.to - pull.from }];
+  return { data: pullData(data, pull), span: pullSpan(pull), full, start: pull.from };
+}
+
 function panelFigure(t, data, common, chart) {
-  const all = recordingPanels(t, data);
+  const seen = chartView(data, chart);
+  const all = recordingPanels(t, seen.data);
   const shown = drawnPanels(all, chart.shown, chart.large ? PANEL_MAX : PANELS_SMALL);
   const traces = shown.flatMap((panel) => panel.traces);
-  const view = { locale: common.locale, span: sharedSpan(shownTraces(data)) };
+  const view = { locale: common.locale, span: seen.span };
   const figure = el("figure", chart.large ? "sd-trace sd-trace--expanded" : "sd-trace");
-  const head = el("div", "sd-trace__head");
+  const head = chartHead(t, data, chart);
   const size = sizeButton(t, chart.large ? "collapse" : "expand", chart.resize);
-  head.append(el("span", "sd-trace__title", chart.title), panelPicker(t, all, chart));
-  // every deviation of the recording, whichever panels are drawn
-  const gaps = allGaps(shownTraces(data));
+  const gaps = recordingGaps(data);
+  const pulls = data.pulls || [];
   if (!shown.length) {
     head.append(size);
     figure.append(head, emptyPanels(t));
-    if (gaps.length) figure.append(gapPane(t, gaps, common.locale, null));
+    if (gaps.length) figure.append(gapPane(t, gaps, pulls, common.locale, null));
     return figure;
   }
   const readrow = el("div", "sd-readrow");
@@ -725,12 +767,24 @@ function panelFigure(t, data, common, chart) {
   const onTime = (at) => cursor.show(at === null ? cursor.pinned : at);
   Object.assign(cursor, stackedPanels(t, shown, view, onTime));
   cursor.show(null);
+  if (seen.full.length) {
+    const open = chart.pull === null ? chart.setPull : null;
+    const room = [AXIS_ROOM, nameRoom(shown)];
+    cursor.panels.prepend(...pullBand(t, seen.full, seen.span, room, open));
+  }
   const body = el("div", "trace-wide");
   body.append(cursor.panels);
-  if (chart.large) largeControls(t, shownTraces(data), cursor);
+  if (chart.large) largeControls(t, shownTraces(seen.data), cursor);
   else cursor.panels.addEventListener("dblclick", chart.resize);
-  // a click on a deviation puts the cursor there
-  if (gaps.length) body.append(gapPane(t, gaps, common.locale, (at) => cursorTo(cursor, at)));
+  // a click on a deviation opens its pull, or puts the cursor on it when it is shown
+  const goTo = (entry) => {
+    const pull = entry.pull < 0 ? null : entry.pull;
+    if (pull !== chart.pull) return chart.setPull(pull);
+    // of a deviation that runs past the shown seconds, the middle of what is shown
+    const within = (at) => Math.min(Math.max(at - seen.start, seen.span[0]), seen.span[1]);
+    return cursorTo(cursor, (within(entry.gap.from) + within(entry.gap.to)) / 2);
+  };
+  if (gaps.length) body.append(gapPane(t, gaps, pulls, common.locale, goTo));
   figure.append(head, readrow, body);
   framePicture(figure, common, chart.picture, chart.pictureActions);
   return figure;
@@ -763,7 +817,25 @@ function sharedSpan(traces) {
 
 // What the analysis counted, never a diagnosis: how many deviations in how many
 // values, and the largest. `plain` stands in where nothing could be compared.
-function summaryOf(t, traces, locale) {
+function summaryOf(t, data, locale) {
+  const told = deviationsSaid(t, data.traces, locale);
+  const pulls = data.pulls || [];
+  // nothing could be compared: the pulls are still counted
+  if (told.plain) {
+    if (!pulls.length) return { plain: [t.noPulls, told.plain].join(DOT) };
+    const said = formOf(t.pullWords, pulls.length, locale);
+    return { count: pulls.length, said, detail: told.plain };
+  }
+  // without a pull the recording is told as a whole, and that it has none
+  if (!pulls.length) return { ...told, detail: [t.noPulls, told.detail].filter(Boolean).join(DOT) };
+  return {
+    count: pulls.length,
+    said: pullsSaid(t, allGaps(data.traces), pulls, locale),
+    detail: told.count ? told.detail : [told.said, told.detail].filter(Boolean).join(DOT),
+  };
+}
+
+function deviationsSaid(t, traces, locale) {
   const compared = traces.filter((trace) => Array.isArray(trace.setpoint)).length;
   if (!compared) return { plain: t.noSetpoint };
   const gaps = allGaps(traces);
@@ -798,7 +870,7 @@ function panelOffers(t, data, chart) {
 
 // `chart` is what `panelFigure` takes: the title, the chosen panels, the controls.
 function renderAnalysis(t, data, common, chart) {
-  const told = summaryOf(t, data.traces, common.locale);
+  const told = summaryOf(t, data, common.locale);
   let summary = panel(el("h3", "", told.plain));
   if (!told.plain) {
     summary = el("div", "sd-summary");
@@ -808,7 +880,7 @@ function renderAnalysis(t, data, common, chart) {
       el("span", "sd-summary__d", told.detail),
     );
   }
-  const rule = el("p", "note", t.rule);
+  const rule = el("p", "note", `${t.rule} ${t.pullRule}`);
   const power = powerPanel(t, data, common.locale);
   if (!data.traces.length) return [summary, rule, power, panel(el("h3", "", t.noTraces))];
   const charts = panelFigure(t, data, common, chart);

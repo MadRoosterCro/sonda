@@ -276,16 +276,12 @@ fn save_picture(
     app: AppHandle,
     request: Request,
     recording: Option<String>,
+    pull: Option<u32>,
     bytes: Vec<u8>,
 ) -> Result<Value, String> {
     let folder = out_dir(&app)?;
-    picture::save(
-        &request.lang,
-        &folder,
-        recording.as_deref(),
-        request.sim,
-        &bytes,
-    )
+    let of = (recording.as_deref(), pull);
+    picture::save(&request.lang, &folder, of, request.sim, &bytes)
 }
 
 /// The same into a folder the user picks in the system's dialog, which is then
@@ -296,6 +292,7 @@ fn save_picture_elsewhere(
     window: tauri::WebviewWindow,
     request: Request,
     recording: Option<String>,
+    pull: Option<u32>,
     bytes: Vec<u8>,
 ) -> Result<Value, String> {
     use tauri_plugin_dialog::DialogExt;
@@ -304,8 +301,8 @@ fn save_picture_elsewhere(
         return Ok(Value::Null);
     };
     let folder = picked.into_path().map_err(|e| e.to_string())?;
-    let recording = recording.as_deref();
-    let mut reply = picture::save(&request.lang, &folder, recording, request.sim, &bytes)?;
+    let of = (recording.as_deref(), pull);
+    let mut reply = picture::save(&request.lang, &folder, of, request.sim, &bytes)?;
     reply["elsewhere"] = Value::Bool(true);
     // the folder is the user's own choice; showing it is a courtesy that may fail
     let _ = shown(&folder, false);
@@ -372,7 +369,15 @@ fn analyse_recording(
     rated_kw: Option<f64>,
 ) -> Result<Value, String> {
     let car = Car::new(mass_kg, rated_kw);
-    commands::analyse_recording(&request.lang, request.hide_vin, &out_dir(&app)?, &name, car)
+    let out = out_dir(&app)?;
+    let report = commands::analyse_recording(&request.lang, request.hide_vin, &out, &name, car)?;
+    // the list can then say how many pulls the recording has
+    if let Some(pulls) = report["pulls"].as_array() {
+        let library = app.state::<Library>();
+        let mut figures = library.figures.lock().unwrap_or_else(|e| e.into_inner());
+        figures.note_pulls(&name, pulls.len() as u64);
+    }
+    Ok(report)
 }
 
 /// Moves recordings to the `Deleted` folder. The one being written stays.

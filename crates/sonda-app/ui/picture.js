@@ -332,7 +332,7 @@ async function savePicture(job, command) {
     if (!about.panels.length) return;
     kept.blob = await drawPicture(job.t, about);
     const bytes = Array.from(new Uint8Array(await kept.blob.arrayBuffer()));
-    const sent = { request: request(), recording: job.recording, bytes };
+    const sent = { request: request(), recording: job.recording, pull: job.pull, bytes };
     const answer = await invoke(command, sent);
     // no answer: the dialog for another folder was closed without a choice
     if (answer === null) return;

@@ -38,6 +38,7 @@ function recordingOf(row) {
     size: finiteOrNull(row.size),
     rows: finiteOrNull(row.rows),
     durationS: finiteOrNull(row.durationS),
+    pulls: finiteOrNull(row.pulls),
     start: startOf(row.name),
     sim: Boolean(parts && parts[1]),
   };

@@ -56,11 +56,14 @@ struct Entry {
     size: u64,
     modified_ms: u64,
     figures: Figures,
+    /// How many pulls an analysis found in it. `None` until it was analysed.
+    #[serde(default)]
+    pulls: Option<u64>,
 }
 
 /// Figures of recordings already read, so a long list is not read again each time
 /// it is shown. Kept in a file of the app's own; it holds file names, sizes, row
-/// counts and durations, nothing from inside a recording.
+/// counts, durations and how many pulls were found, nothing else of a recording.
 #[derive(Default)]
 pub struct Cache {
     file: Option<PathBuf>,
@@ -94,6 +97,23 @@ impl Cache {
             return;
         }
         self.entries = listed;
+        self.write();
+    }
+
+    /// Notes how many pulls an analysis found in the listed recording `name`, so
+    /// that its row can say so. The count goes with the file as it was listed: a
+    /// file changed since then is read anew by the next list, without it.
+    pub fn note_pulls(&mut self, name: &str, pulls: u64) {
+        self.load();
+        let news = |e: &&mut Entry| e.pulls != Some(pulls);
+        let Some(entry) = self.entries.get_mut(name).filter(news) else {
+            return;
+        };
+        entry.pulls = Some(pulls);
+        self.write();
+    }
+
+    fn write(&self) {
         let Some(file) = &self.file else { return };
         if let Some(folder) = file.parent() {
             let _ = std::fs::create_dir_all(folder);
@@ -149,15 +169,18 @@ fn listed(folder: &Path, key: &str, name: &str, cache: &Cache) -> Option<(Value,
     let figures = known
         .map(|entry| entry.figures)
         .or_else(|| figures_of(&path, size));
+    let pulls = known.and_then(|entry| entry.pulls);
     let entry = figures.map(|figures| Entry {
         size,
         modified_ms,
         figures,
+        pulls,
     });
     let row = json!({
         "name": name, "size": size,
         "rows": figures.map(|f| f.rows),
         "durationS": figures.and_then(|f| f.duration_s),
+        "pulls": pulls,
     });
     Some((row, entry))
 }
@@ -465,6 +488,26 @@ mod tests {
             list(&out.0, &mut Cache::kept_in(file))["recordings"][0]["rows"],
             3
         );
+    }
+
+    #[test]
+    fn the_pulls_an_analysis_found_stay_with_the_file_they_were_found_in() {
+        let out = Out::made("pulls");
+        let file = out.0.join("cache").join("recordings.json");
+        put(&out, A, BODY);
+        let mut cache = Cache::kept_in(file.clone());
+        // not known before an analysis, and not noted for a file that was never listed
+        cache.note_pulls(A, 5);
+        assert!(list(&out.0, &mut cache)["recordings"][0]["pulls"].is_null());
+        cache.note_pulls(A, 13);
+        assert_eq!(list(&out.0, &mut cache)["recordings"][0]["pulls"], 13);
+        // a new start knows it from the cache file
+        let mut again = Cache::kept_in(file);
+        assert_eq!(list(&out.0, &mut again)["recordings"][0]["pulls"], 13);
+        // another file under the same name was not analysed: the count is not its own
+        put(&out, A, &format!("{BODY}x,13.0,900\n"));
+        again.note_pulls(B, 2);
+        assert!(list(&out.0, &mut again)["recordings"][0]["pulls"].is_null());
     }
 
     #[test]

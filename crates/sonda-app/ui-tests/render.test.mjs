@@ -5,7 +5,7 @@ import { loadUi } from "./load.mjs";
 
 const FILES = [
   "strings.js", "settings.js", "render.js", "trace.js", "library.js", "faults.js", "print.js",
-  "live.js", "panels.js", "picture.js",
+  "live.js", "panels.js", "pulls.js", "picture.js",
 ];
 const ui = loadUi(FILES);
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -124,32 +124,55 @@ test("numbers follow the language of the interface", () => {
 test("the summary counts deviations and values, and names the largest", () => {
   const hr = ui("STRINGS").hr.analysis;
   const en = ui("STRINGS").en.analysis;
-  const told = (t, traces, locale) => {
-    const said = plain(ui("summaryOf")(t, traces, locale));
+  const clean = (said) => {
     for (const key of Object.keys(said)) {
       if (typeof said[key] === "string") said[key] = said[key].replace(/\u00a0/g, " ");
     }
     return said;
   };
+  const told = (t, traces, locale, pulls = [{ from: 0, to: 5 }]) => (
+    clean(plain(ui("summaryOf")(t, { traces, pulls }, locale)))
+  );
+  // the deviations by themselves, as a recording without pulls is told
+  const counted = (t, traces, locale) => clean(plain(ui("deviationsSaid")(t, traces, locale)));
   const gap = (percent) => ({ from: 1, to: 3, percent });
   const boost = { id: "boost", label: "Tlak punjenja", setpoint: [1], gaps: [gap(-61), gap(-20)] };
   const egr = { id: "egr", label: "EGR", setpoint: [1], gaps: [gap(38)] };
   const rpm = { id: "rpm", label: "Okretaji", setpoint: null, gaps: [] };
   const calm = { id: "rail", label: "Tlak u railu", setpoint: [1], gaps: [] };
   assert.deepEqual(told(hr, [boost, egr, rpm], "hr"), {
-    count: 3, said: "odstupanja na 2 veličine", detail: "najveće \u221261 % na tlaku punjenja",
+    count: 1, said: "vuča punim gasom, u 1 odstupanje",
+    detail: "najveće \u221261 % na tlaku punjenja",
   });
-  assert.deepEqual(told(hr, [egr, calm], "hr"), {
+  // without a pull, or without a pedal to know them by, the recording is told whole
+  for (const none of [[], null]) {
+    assert.deepEqual(told(hr, [boost, egr, rpm], "hr", none), {
+      count: 3, said: "odstupanja na 2 veličine",
+      detail: "0 vuča punim gasom \u00b7 najveće \u221261 % na tlaku punjenja",
+    });
+  }
+  // nothing to compare: the pulls are counted all the same
+  assert.deepEqual(told(hr, [rpm], "hr"), {
+    count: 1, said: "vuča punim gasom", detail: hr.noSetpoint,
+  });
+  assert.equal(told(hr, [rpm], "hr", []).plain, `0 vuča punim gasom \u00b7 ${hr.noSetpoint}`);
+  // a pull counts as deviating only when a deviation is within it
+  const pulls = [{ from: 0, to: 2 }, { from: 10, to: 14 }, { from: 20, to: 30 }];
+  assert.deepEqual(told(en, [{ ...boost, label: "Boost pressure" }], "en", pulls), {
+    count: 3, said: "full-throttle pulls, deviation in 1",
+    detail: "largest \u221261% on boost pressure",
+  });
+  assert.deepEqual(counted(hr, [egr, calm], "hr"), {
     count: 1, said: "odstupanje na 1 veličini", detail: "najveće +38 % na EGR-u",
   });
   const english = { ...boost, label: "Boost pressure" };
-  assert.deepEqual(told(en, [english, calm], "en"), {
+  assert.deepEqual(counted(en, [english, calm], "en"), {
     count: 2, said: "deviations across 1 value", detail: "largest \u221261% on boost pressure",
   });
   // nothing found, where everything or only a part could be compared, or nothing
-  assert.deepEqual(told(hr, [calm], "hr"), { count: 0, said: "Nema odstupanja", detail: "" });
-  assert.equal(told(hr, [calm, rpm], "hr").detail, hr.cleanSome(1, 2));
-  assert.deepEqual(told(hr, [rpm], "hr"), { plain: hr.noSetpoint });
+  assert.deepEqual(counted(hr, [calm], "hr"), { count: 0, said: "Nema odstupanja", detail: "" });
+  assert.equal(counted(hr, [calm, rpm], "hr").detail, hr.cleanSome(1, 2));
+  assert.deepEqual(counted(hr, [rpm], "hr"), { plain: hr.noSetpoint });
 });
 
 test("a value axis has from three to five round figures", () => {
@@ -620,4 +643,49 @@ test("the sentence under a picture is the largest deviation of its panels", () =
     "Odstupanje: tlak punjenja \u221234 % od zadanog, od 8,1 s do 12,7 s. Snimka ih ima još 2.",
   );
   assert.equal(line(t, [{ traces: [{ label: "x", gaps: [] }] }], "hr", 3), null);
+});
+
+test("one pull is cut from the recording with its seconds counted from its start", () => {
+  const trace = {
+    id: "boost", label: "Boost", t: [0, 9, 10, 12, 14, 15, 30],
+    actual: [1, 2, 3, 4, 5, 6, 7], setpoint: null,
+    gaps: [{ from: 8, to: 11, percent: -30 }, { from: 20, to: 22, percent: 40 }],
+  };
+  const pull = { from: 10, to: 14 };
+  const far = { ...trace, id: "far", t: [0, 30], actual: [1, 2] };
+  const data = { traces: [trace, far], power: null };
+  const cut = plain(ui("pullData")(data, pull));
+  // a second before and after is kept, and a trace with no row there is left out
+  assert.deepEqual(cut.traces.map((one) => one.id), ["boost"]);
+  assert.deepEqual(cut.traces[0].t, [-1, 0, 2, 4, 5]);
+  assert.deepEqual(cut.traces[0].actual, [2, 3, 4, 5, 6]);
+  assert.equal(cut.traces[0].setpoint, null);
+  // a deviation that begins before the shown seconds is cut to them, others are left out
+  assert.deepEqual(cut.traces[0].gaps, [{ from: -1, to: 1, percent: -30 }]);
+  assert.deepEqual(plain(ui("pullSpan")(pull)), [-1, 5]);
+});
+
+test("stepping through pulls starts at the whole recording and stops at the last", () => {
+  const step = ui("pullStep");
+  assert.equal(step(3, null, true), 0);
+  assert.equal(step(3, 0, true), 1);
+  assert.equal(step(3, 2, true), 2);
+  assert.equal(step(3, 2, false), 1);
+  assert.equal(step(3, 0, false), null);
+  assert.equal(step(3, null, false), null);
+  assert.equal(step(0, null, true), null);
+});
+
+test("a deviation belongs to the pull it touches, or to none", () => {
+  const pulls = [{ from: 10, to: 14 }, { from: 20, to: 30 }];
+  const of = (from, to) => ui("pullOf")({ from, to }, pulls);
+  assert.equal(of(13, 16), 0);
+  assert.equal(of(30, 31), 1);
+  assert.equal(of(15, 19), -1);
+  // its row names the pull and counts the seconds from the pull's start
+  const t = ui("STRINGS").hr.analysis;
+  const entry = { trace: { label: "Tlak punjenja" }, gap: { from: 21.5, to: 24 }, pull: 1 };
+  const place = (one) => ui("gapPlace")(t, one, pulls, "hr");
+  assert.equal(place(entry), "vuča 2 \u00b7 Tlak punjenja \u00b7 1,5\u20134 s");
+  assert.equal(place({ ...entry, pull: -1 }), "Tlak punjenja \u00b7 21,5\u201324 s");
 });

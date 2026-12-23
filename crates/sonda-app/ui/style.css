@@ -159,6 +159,10 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
   .sd-trace--expanded .trace-wide:has(.sd-pane) { grid-template-columns: minmax(0, 1fr) 250px; }
 }
 .sd-trace .uplot { font-family: var(--font-sans); }
+/* the band of full throttle above the panels, as wide as their plots */
+.pull-band svg { display: block; width: 100%; height: var(--space-2); }
+.pull-band--open rect { cursor: pointer; }
+.pull-place { white-space: nowrap; }
 /* the read row keeps its room without a cursor, so the charts do not move under the mouse */
 .sd-readrow.is-idle { visibility: hidden; }
 .sd-trace .u-hz .u-cursor-x { border-right: 1px solid var(--line-strong); }

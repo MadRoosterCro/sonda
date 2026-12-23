@@ -195,24 +195,34 @@ function lengthText(span) {
 }
 
 function analysisPicture(t, recording, pinned) {
-  const data = state.results.analysis;
-  const all = recordingPanels(t.analysis, data);
-  const shown = shownPicks(all, chosenPanels(), dismissedPanels());
+  const whole = state.results.analysis;
+  const at = shownPull(recording.name);
+  const seen = chartView(whole, { pull: at });
+  const all = recordingPanels(t.analysis, seen.data);
+  const shown = shownPicks(
+    recordingPanels(t.analysis, whole), chosenPanels(), dismissedPanels(),
+  );
   const panels = drawnPanels(all, shown, PANEL_MAX);
-  const span = sharedSpan(shownTraces(data));
   const start = recording.start;
   const clock = (second) => {
-    const at = new Date(start.getTime() + second * MS_PER_SECOND);
-    return timeText(at, t.locale, true);
+    const moment = new Date(start.getTime() + (second + seen.start) * MS_PER_SECOND);
+    return timeText(moment, t.locale, true);
   };
+  // of a pull the full throttle itself is timed, not the seconds shown around it
+  const timed = at === null ? seen.span : [seen.full[0].from, seen.full[0].to];
+  const range = start ? [`${clock(timed[0])}\u2013${clock(timed[1])}`, lengthText(timed)] : [];
+  const day = titleText(t.shelf, start, t.locale);
+  const pulls = whole.pulls || [];
   return {
-    title: titleText(t.shelf, start, t.locale),
-    sub: start ? [`${clock(span[0])}\u2013${clock(span[1])}`, lengthText(span)].join(DOT) : "",
+    title: at === null ? day : capital(t.analysis.pullOf(at + 1, pulls.length)),
+    sub: (at === null ? range : [day, ...range]).join(DOT),
     sim: recording.sim ? t.conn.sim : null,
     // only what the recording itself says: the car now connected may be another
-    vin: data.vin ? `${t.conn.vin} ${data.vin}` : null,
-    panels, span, pinned, locale: t.locale,
-    deviation: deviationLine(t.picture, panels, t.locale, allGaps(shownTraces(data)).length),
+    vin: whole.vin ? `${t.conn.vin} ${whole.vin}` : null,
+    panels, span: seen.span, pinned, locale: t.locale,
+    deviation: deviationLine(
+      t.picture, panels, t.locale, allGaps(shownTraces(seen.data)).length,
+    ),
     footLeft: [recording.name, sampleText(recording, t.locale)].filter(Boolean).join(DOT),
     footRight: pictureStamp(t),
   };
@@ -220,15 +230,25 @@ function analysisPicture(t, recording, pinned) {
 
 // Changes whenever the panels to draw may have.
 function panelsKey() {
-  return JSON.stringify([chosenPanels(), dismissedPanels()]);
+  return JSON.stringify([chosenPanels(), dismissedPanels(), state.shelf.pull]);
 }
 
 // What the head of the charts of `recording` needs: the title, the size, the chosen
 // panels and what its controls do.
+// The pull of this recording that is shown by itself, or null for all of it.
+function shownPull(name) {
+  const { pull } = state.shelf;
+  const data = state.results.analysis;
+  const count = data && data.name === name && data.pulls ? data.pulls.length : 0;
+  return pull && pull.name === name && pull.index < count ? pull.index : null;
+}
+
 function chartControls(t, recording, large) {
   const job = {
     key: ["analysis", recording.name, panelsKey()].join("|"), view: "analysis",
     recording: recording.name, t: t.analysis, pinned: null,
+    // the number of the one pull that is shown, for the name of its picture
+    pull: shownPull(recording.name) === null ? null : shownPull(recording.name) + 1,
   };
   // the charts stay as they are, with their cursor: only what is said around them changes
   job.redraw = () => {
@@ -245,6 +265,19 @@ function chartControls(t, recording, large) {
       recordingPanels(t.analysis, state.results.analysis), chosenPanels(), dismissedPanels(),
     ),
     resize: () => setLarge(!large),
+    pull: shownPull(recording.name),
+    setPull: (index) => {
+      // the charts are built anew: focus goes back to where the step came from
+      const active = document.activeElement;
+      const from = [".pull-next", ".pull-prev"].find((one) => active && active.matches(one));
+      state.shelf.pull = index === null ? null : { name: recording.name, index };
+      mountShelf();
+      const inside = active && Boolean(active.closest("figure.sd-trace"));
+      const step = (one) => byId("result").querySelector(`${one}:not(:disabled)`);
+      // at the last pull its button is switched off: the other one takes the focus
+      const focus = (from && step(from)) || step(".pull-prev") || step(".pull-next");
+      if (focus && inside) focus.focus();
+    },
     picture: pictureOf(job.key),
     pictureActions: pictureActions(t.picture, job),
     savePicture: (pinned) => {
@@ -390,6 +423,12 @@ async function analyse(name) {
   }
   if (error) shelf.error = { name, text: error };
   else state.results.analysis = data;
+  // the core notes the same for the next start
+  const listed = recordingNamed(name);
+  if (listed && data && data.pulls && listed.pulls !== data.pulls.length) {
+    listed.pulls = data.pulls.length;
+    drawShelf(true);
+  }
   shelf.lang = lang;
   shelf.version += 1;
   drawSide();

@@ -168,8 +168,7 @@ App:
   whole content area, a row of what the cursor is over, and the list of marked
   stretches, which moves the cursor when clicked. The arrow keys move the cursor a
   sample, with Shift a second. Esc or the icon puts the screen back. Nothing is dimmed
-  or switched off: the navigation and the connection bar stay. A recording holds no
-  pulls, so there is no stepping between pulls.
+  or switched off: the navigation and the connection bar stay.
 - Live values have a Table | Chart switch, as the design system's `ScreenUzivo` sets
   out; the table is the usual view and the choice is kept. The chart reads the
   engine's values again and again at the recording rate through the recording loop
@@ -183,13 +182,21 @@ App:
   waits for it to end.
 - The analysis finds the pulls of a recording (`sonda-core/src/pulls.rs`): the
   accelerator pedal at 90 % or more for at least 2 seconds, where a lift shorter
-  than 0.5 s, as in a gear change, does not end the pull, and rows a second or more
-  apart are not one pull. The limits are Sonda's own and are constants in that file.
+  than 0.5 s, as in a gear change, does not end the pull, and pedal readings more
+  than 2 s apart are not one pull. The limits are Sonda's own and are constants in that file.
   The report holds the pulls as seconds from and to, or null for a recording without
   the pedal. On the one real drive at hand the pedal reads 91 % when fully pressed,
   so the limit has little room under it; the power estimate takes full throttle as
-  90 % of the furthest the pedal went instead. The window does not show the pulls
-  yet.
+  90 % of the furthest the pedal went instead.
+- The window shows the pulls (`ui/pulls.js`). The summary counts them and says in
+  how many a deviation is; a recording without one says "0 full-throttle pulls" and
+  is told as before. The head of the charts steps from the whole recording through
+  each pull, a band above the panels marks full throttle, and a pull is drawn with a
+  second before and after it and its seconds counted from its start. The deviation
+  list names the pull of each row, and a click opens that pull. A picture of one pull
+  is titled "Pull n of m" and its file name ends in `_p` and the pull's number. A row
+  of the recordings list says how many pulls an analysis found; the list's cache
+  file keeps that count.
 - Dates in English name the month and put the day first ("22 Dec 2026"), on the
   screen, in a picture and in print; Croatian keeps "22. 12. 2026.". File names keep
   their stamp.
@@ -213,8 +220,8 @@ App:
   recording was noted with, hidden while "Hide VIN" is on, and none for a recording
   from before the note: the car connected now may be another. The live one has the
   VIN of the connection as it is shown.
-  Sonda has no pulls to step through, so a picture is of the whole recording and its
-  title is the recording's date. After a save a row under the chart shows the file,
+  A picture is of what is shown: the whole recording, titled with its date, or one
+  pull. After a save a row under the chart shows the file,
   "Show in folder" and "Copy image" (the page's own clipboard call, not seen working
   on any system yet; where the window has no such call, or it failed once, the button
   is not shown); it goes when the panels, the recording or the live chart change.
@@ -315,7 +322,7 @@ App:
   the choice is a setting. The saved files always hold everything. Under 760 px the
   table stacks.
 - Analysis additions: a summary above the charts gives the number of marked
-  deviations, in how many values, and the largest; it counts no pulls yet. The
+  deviations, in how many values, and the largest. The
   deviations are a list under the charts (beside them in the large view), each with
   its value, its seconds and its percent, and a click puts the cursor there. The row
   of figures under the cursor is shown only while there is a cursor. A value axis has
