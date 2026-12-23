@@ -172,8 +172,8 @@ App:
 - `recording.js` is the Recording screen while a recording runs, as the design
   system's `ScreenSnimanje` sets out: the duration counted from the first row (it
   goes on through an outage), the rows, and the read rate as the mean of the last
-  ten seconds, outages left out, beside the rate asked for; then up to eight values as tiles with
-  their last half minute, and folded away the names of everything recorded and of
+  ten seconds, outages left out, beside the rate asked for; then up to eight values
+  as tiles with their last half minute, and folded away the names of everything recorded and of
   what the car does not give. The core chooses the tiles (`analysis::tile_values`:
   a fixed order, the next of the list in place of a value the car lacks) and the
   names (`pids::named`), and a recording sends every row to the window as it does
@@ -182,9 +182,16 @@ App:
   to stop it; when it ends the screen says that it is saved, with its duration and
   rows and the way to its charts. A tile is marked stale once its value is two
   seconds later than its own pace, since slow values are read only on some rows.
-  The narrow top bar carries the same mark in place of the connection's state. A
-  window loaded again during a recording has the duration and the rows, but no
-  tiles.
+  While the read rate is under 3.5 rows a second, the least the power estimate
+  needs, the screen says so under the rate, and the saved confirmation says it of
+  the whole recording. While nothing is recorded the only action is to start, and
+  the screen offers the newest kept recording with the way to its charts. In a
+  narrow window the top bar keeps the connection's state; the bar under it says
+  that a recording runs and for how long, and that the car is simulated when it is,
+  with a button to stop it on every screen but Recording. A window loaded again
+  during a recording asks the core what it has (`is_recording`: the event that
+  opened the recording, its newest row and the number of rows, kept in
+  `commands::Seen`) and shows the tiles at once.
 - The content security policy allows only the app's own files and the bridge to Rust.
   Object prototypes are frozen (`freezePrototype`). Settings read from storage are
   untrusted: only known keys of the right type are kept.

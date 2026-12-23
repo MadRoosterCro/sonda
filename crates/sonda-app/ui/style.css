@@ -160,6 +160,8 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 /* The tooltip's pointer stays on its element when the bubble is moved off the
    window's edge. */
 .sd-tip::after { left: var(--tip-arrow, 50%); }
+/* A mark under a figure of a recording is as wide as its words. */
+.sd-rec .sd-status { align-self: flex-start; justify-self: start; }
 /* The state of a recording beside the title of its screen. */
 #view-state { margin-left: var(--space-3); vertical-align: middle; }
 #view-state:empty { display: none; }

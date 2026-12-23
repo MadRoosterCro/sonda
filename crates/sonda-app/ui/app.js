@@ -22,7 +22,7 @@ const AGE_TICK_MS = 500;
 // controls of the screen that keep the focus while it is drawn anew.
 const REC_CHIP_ID = "rec-chip";
 const REC_FOCUS_IDS = ["rec-show", "rec-list-head"];
-const REC_TOP_ID = "rec-chip-top";
+const REC_BAR_STOP_ID = "rec-bar-stop";
 const IS_MAC = document.documentElement.classList.contains("is-mac");
 const MOD = IS_MAC ? "\u2318" : "Ctrl+";
 
@@ -65,6 +65,8 @@ function newRecording() {
   return {
     active: false, stopping: false, offline: false, last: null, message: null, link: null,
     path: null, awake: null, hz: null, columns: [], rows: 0,
+    // whether the car it records is the simulated one, as set when it started
+    sim: false,
     // the tiles of the screen, and the names of what is recorded and what is not
     tiles: [], given: [], absent: [], listOpen: false,
     // what the rows said so far, and how long the recording was once it ended
@@ -158,7 +160,9 @@ const ACTIONS = {
     {
       label: (t) => t.stop,
       run: stopRecording,
-      disabled: () => !state.rec.active || state.rec.stopping,
+      // while it does not record there is nothing to stop
+      hidden: () => !state.rec.active,
+      disabled: () => state.rec.stopping,
       kind: () => "danger",
     },
   ],
@@ -188,20 +192,35 @@ function showResult(nodes) {
 function drawConnection() {
   const parts = renderConnection(strings(), state.conn, state.settings.sim);
   const chip = recordChip(strings().record, state.rec, Date.now());
-  // the narrow top bar repeats the state of the connection, the first part, and
-  // while a recording runs says that in its place
-  const top = (chip || parts[0]).cloneNode(true);
   if (chip) {
-    top.id = REC_TOP_ID;
     chip.id = REC_CHIP_ID;
     parts.splice(1, 0, chip);
   }
-  byId("topbar-conn").replaceChildren(top);
+  // the narrow top bar repeats the state of the connection, the first part
+  byId("topbar-conn").replaceChildren(parts[0].cloneNode(true));
   byId("conn").replaceChildren(...parts);
-  // a narrow window says that the car is made up in a bar of its own
-  const [name, rest] = strings().simBar;
-  byId("simbar").replaceChildren(`${name} `, el("span", "", `${DOT.trim()} ${rest}`));
-  byId("simbar").hidden = !state.settings.sim;
+  drawNarrowBar();
+}
+
+// The bar under the top bar of a narrow window: a recording that runs, with the way
+// to stop it from any other screen, or else that the car is made up.
+function drawNarrowBar() {
+  const t = strings();
+  const bar = byId("simbar");
+  const said = recBarText(t.record, state.rec, Date.now());
+  bar.classList.toggle("sd-simbar--rec", said !== null);
+  bar.hidden = said === null && !state.settings.sim;
+  if (said === null) {
+    const [name, rest] = t.simBar;
+    bar.replaceChildren(`${name} `, el("span", "", `${DOT.trim()} ${rest}`));
+    return;
+  }
+  // the words are the first child: the tick writes the clock into them
+  bar.replaceChildren(said);
+  if (state.view === "record") return;
+  const stop = smallButton("danger", t.record.stopShort, stopRecording, null, REC_BAR_STOP_ID);
+  stop.disabled = state.rec.stopping;
+  bar.append(stop);
 }
 
 // Opens or closes the navigation of a narrow window.
@@ -369,7 +388,9 @@ function showView(view) {
   const kind = emptyKind(view);
   if (kind === "off") {
     const off = empty(t.off.title, t.off[view], openView(t.off.open, "check"), false);
-    return showResult([...lead, off]);
+    // a kept recording opens without a car
+    const last = view === "record" ? lastAction(t) : null;
+    return showResult([...lead, off, ...(last ? [recLast(t.record, last)] : [])]);
   }
   if (view === "record") return drawRecording();
   if (view === "pids" && showLiveChart(t)) return;
@@ -844,12 +865,23 @@ function showLiveChart(t) {
 function analyseAction(t) {
   const name = recordedName(state.rec.path);
   if (state.rec.last !== "finished" || !state.recordings.includes(name)) return null;
-  const open = () => {
-    pickRecording(name);
-    selectView("analysis");
-    if (state.view === "analysis") openRecording(name);
-  };
-  return { label: t.record.openInAnalysis, run: open };
+  return { label: t.record.openInAnalysis, run: () => openInAnalysis(name) };
+}
+
+// Goes to the charts of one recording.
+function openInAnalysis(name) {
+  pickRecording(name);
+  selectView("analysis");
+  if (state.view === "analysis") openRecording(name);
+}
+
+// The newest kept recording as the Recording screen shows it while none runs.
+function lastAction(t) {
+  const last = lastRecording(state.library.recordings, state.library.live);
+  if (!last) return null;
+  const title = shortTitleText(t.shelf, last.start, t.locale);
+  const open = () => openInAnalysis(last.name);
+  return { title, duration: durationText(last.durationS), open };
 }
 
 function drawRecording() {
@@ -862,6 +894,7 @@ function drawRecording() {
   const about = {
     locale: t.locale, hz: rec.hz || state.settings.hz, now: Date.now(),
     showInFolder: t.showInFolder, show: showRecorded, analyse: analyseAction(t),
+    last: lastAction(t),
     listOpen: rec.listOpen,
     onList: (open) => {
       rec.listOpen = open;
@@ -893,17 +926,20 @@ function tickRecording() {
   if (!state.rec.active) return;
   const chip = recordChip(strings().record, state.rec, Date.now());
   // in place, so nothing else in the bar is drawn anew
-  for (const shown of [byId(REC_CHIP_ID), byId(REC_TOP_ID)]) {
-    if (!shown || !chip) continue;
+  const shown = byId(REC_CHIP_ID);
+  if (shown && chip) {
     shown.className = chip.className;
     shown.textContent = chip.textContent;
   }
+  const said = recBarText(strings().record, state.rec, Date.now());
+  const words = byId("simbar").firstChild;
+  if (words && said !== null) words.nodeValue = said;
   if (state.view === "record") drawRecording();
 }
 
 async function startRecording() {
   if (state.busy || state.rec.active) return;
-  state.rec = { ...newRecording(), active: true };
+  state.rec = { ...newRecording(), active: true, sim: state.settings.sim };
   drawConnection();
   drawRecording();
   try {
@@ -921,6 +957,7 @@ async function startRecording() {
 // The core notices a stop between steps, so show at once that it was heard.
 function stopRecording() {
   state.rec.stopping = true;
+  drawNarrowBar();
   drawRecording();
   invoke("stop_recording", {}).catch(() => {});
 }
@@ -958,6 +995,21 @@ function onRecordEvent(event) {
   if (!rec.active && state.view === "pids") showView("pids");
 }
 
+// A window loaded while a recording runs takes up what the core has of it: how it
+// opened, its newest row and the number of rows.
+function resumeRecording(running) {
+  const rec = state.rec;
+  rec.awake = running.awake === true;
+  rec.sim = running.sim === true;
+  if (RATES.includes(running.hz)) rec.hz = running.hz;
+  // as the events came: how it opened, then the newest word on the connection
+  for (const event of [running.opening, running.link]) {
+    if (event) onRecordEvent(event);
+  }
+  if (Number.isFinite(running.rows)) rec.rows = running.rows;
+  if (running.row) rowTaken(rec.taken, rec.tiles, running.row, Date.now());
+}
+
 function listenForRecording() {
   const events = window.__TAURI__ && window.__TAURI__.event;
   if (!events) return;
@@ -969,11 +1021,11 @@ function listenForRecording() {
   events.listen("open-settings", () => selectView("prefs"));
   invoke("is_recording", {}).then((running) => {
     state.rec.active = Boolean(running) && running.active === true;
-    if (state.rec.active) state.rec.awake = running.awake === true;
-    if (state.rec.active && RATES.includes(running.hz)) state.rec.hz = running.hz;
+    if (state.rec.active) resumeRecording(running);
     drawConnection();
     drawRecording();
-  });
+    // without an answer the screen stays as it is until the next event says more
+  }).catch(() => {});
 }
 
 function drawIpHint(isError) {

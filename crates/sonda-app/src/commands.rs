@@ -425,6 +425,50 @@ fn event_json(event: Event) -> Value {
     }
 }
 
+/// What a running recording has said so far that a window loaded anew needs to show
+/// it: whether the car is simulated, the event that opened it, the newest word on its
+/// connection, its newest row, and how many rows there were.
+#[derive(Default)]
+pub struct Seen {
+    sim: bool,
+    opening: Option<Value>,
+    link: Option<Value>,
+    row: Option<Value>,
+    rows: u64,
+}
+
+impl Seen {
+    /// Of a recording that starts now, from a simulated car or a real one.
+    pub fn starting(sim: bool) -> Seen {
+        Seen {
+            sim,
+            ..Seen::default()
+        }
+    }
+
+    pub fn take(&mut self, event: &Value) {
+        match event["kind"].as_str() {
+            Some("recording") => self.opening = Some(event.clone()),
+            Some("connected" | "no_connection") => self.link = Some(event.clone()),
+            Some("row") => {
+                self.rows += 1;
+                self.row = Some(event.clone());
+            }
+            _ => {}
+        }
+    }
+
+    pub fn json(&self) -> Value {
+        json!({
+            "sim": self.sim,
+            "opening": self.opening,
+            "link": self.link,
+            "row": self.row,
+            "rows": self.rows,
+        })
+    }
+}
+
 /// Records to a CSV in `out` until `stop` is set, at `hz` rows a second at most;
 /// with `dense` only the key values are read on every row. Progress goes to `emit`;
 /// the returned value is the last event: `finished`, `nothing` or `failed`.
@@ -445,7 +489,6 @@ pub fn record(
     plan.dense = dense;
     // the screen shows the values as they come
     plan.rows = true;
-    // the screen shows the values as they come
     driven(&options, &plan, stop, emit)
 }
 
@@ -987,6 +1030,31 @@ mod tests {
             None
         );
         assert_eq!(recording_name(&json!({ "kind": "recording" })), None);
+    }
+
+    #[test]
+    fn a_window_loaded_anew_is_told_what_the_recording_has_said() {
+        let mut kept = Seen::starting(true);
+        let fresh = json!({ "sim": true, "opening": null, "link": null, "row": null, "rows": 0 });
+        assert_eq!(kept.json(), fresh);
+        assert_eq!(Seen::starting(false).json()["sim"], false);
+        let open = json!({ "kind": "recording", "path": "/a/drive.csv", "tiles": [] });
+        let events = [
+            open.clone(),
+            json!({ "kind": "connected", "link": "ENET" }),
+            json!({ "kind": "row", "t": 0.2, "values": [1] }),
+            json!({ "kind": "status", "rows": 7 }),
+            json!({ "kind": "row", "t": 0.4, "values": [2] }),
+        ];
+        events.iter().for_each(|event| kept.take(event));
+        let told = kept.json();
+        assert_eq!(told["opening"], open);
+        assert_eq!(told["link"]["kind"], "connected");
+        // the newest row, and the rows counted and not read from a status
+        assert_eq!(told["row"]["t"], 0.4);
+        assert_eq!(told["rows"], 2);
+        kept.take(&json!({ "kind": "no_connection", "message": "x" }));
+        assert_eq!(kept.json()["link"]["kind"], "no_connection");
     }
 
     #[test]

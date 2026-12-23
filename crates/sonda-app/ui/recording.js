@@ -14,6 +14,8 @@ const OUTAGE_S = 2;
 // over most of a window of rows without an outage.
 const SLOW_SHARE = 0.8;
 const SLOW_NEEDS_S = 8;
+// Under this many rows a second the analysis does not estimate power.
+const POWER_NEEDS_HZ = 3.5;
 // A tile draws the last half minute of its value.
 const SPARK_SPAN_S = 30;
 // The drawing box of that line, as the design system's Readout has it: 200 wide,
@@ -23,13 +25,19 @@ const SPARK = { width: 200, top: 4, bottom: 24, dot: 2.5, box: "0 -2 204 30" };
 // What a recording has taken in from its rows: when they came, and each tile's
 // newest figures and its line.
 function newRows() {
-  return { first: null, times: [], latest: {}, lines: {} };
+  // `steps` and `span` are of the whole recording, outages left out
+  return { first: null, times: [], latest: {}, lines: {}, steps: 0, span: 0 };
 }
 
 // Takes one row in. `now` is the clock of this computer in milliseconds; the row's
 // own seconds count from the start of the recording.
 function rowTaken(rows, tiles, row, now) {
   if (rows.first === null) rows.first = now - row.t * MS_PER_SECOND;
+  const step = rows.times.length ? row.t - rows.times[rows.times.length - 1] : null;
+  if (step !== null && step <= OUTAGE_S) {
+    rows.steps += 1;
+    rows.span += step;
+  }
   rows.times = [...rows.times, row.t].filter((time) => time > row.t - RATE_WINDOW_S);
   for (const tile of tiles) {
     const actual = row.values[tile.actual];
@@ -67,6 +75,32 @@ function slowerThanAsked(rows, hz) {
   const rate = readRate(rows);
   const span = rowSteps(rows).reduce((sum, step) => sum + step, 0);
   return rate !== null && span >= SLOW_NEEDS_S && rate < hz * SLOW_SHARE;
+}
+
+// Whether a rate, in rows a second, is too low for the power estimate. A rate that
+// is not known yet is not.
+function tooSlowForPower(rate) {
+  return rate !== null && rate < POWER_NEEDS_HZ;
+}
+
+// Rows a second over the whole recording, outages left out as in the rate of the
+// last seconds, or null while there is too little to say.
+function meanRate(rows) {
+  return rows.span < RATE_NEEDS_S ? null : rows.steps / rows.span;
+}
+
+// The newest recording that is kept and not being written, or null.
+function lastRecording(list, live) {
+  const kept = list.filter((recording) => recording.name !== live && recording.start);
+  return kept.reduce((last, next) => (last && last.start >= next.start ? last : next), null);
+}
+
+// What the bar of a narrow window says while a recording runs, or null: the state
+// and the clock, and that the car is made up when it is.
+function recBarText(t, rec, now) {
+  const state = barState(t, rec, now);
+  if (!state) return null;
+  return rec.sim ? `${state[1]}${DOT}${t.simulated}` : state[1];
 }
 
 // How late a tile's value is, in milliseconds past its usual pace, or 0.
@@ -111,7 +145,7 @@ function sparkline(line) {
 }
 
 // One figure of the pane: its name over its value, with a unit and a line under it
-// when it has them.
+// when it has them. `under` is what stands beneath the value, as a list.
 function recFigure(label, value, unit, under, large) {
   const node = el("div");
   const figure = el("span", "sd-readout__value", value);
@@ -119,8 +153,7 @@ function recFigure(label, value, unit, under, large) {
   const line = el("span");
   line.append(figure);
   if (unit) line.append(el("span", "sd-readout__unit", unit));
-  node.append(el("span", "sd-readout__label", label), line);
-  if (under) node.append(under);
+  node.append(el("span", "sd-readout__label", label), line, ...under);
   return node;
 }
 
@@ -132,20 +165,25 @@ function refLine(word, figure, more) {
   return node;
 }
 
+// The mark and the line that say a rate is too low for the power estimate.
+function slowForPower(t, locale) {
+  const why = t.tooSlowWhy(formatNumber(POWER_NEEDS_HZ, locale));
+  return [status("caution", t.tooSlow), el("span", "sd-readout__ref", why)];
+}
+
 // The pane of the three figures read from the wheel, and the file under them.
 function recPane(t, rec, about) {
   const { locale, hz, now } = about;
   const seconds = recordedSeconds(rec.taken, now);
   const rate = readRate(rec.taken);
   const slow = slowerThanAsked(rec.taken, hz) ? `${DOT}${t.cantFaster}` : "";
+  const under = [refLine(t.requested, formatNumber(hz, locale), slow)];
+  if (tooSlowForPower(rate)) under.push(...slowForPower(t, locale));
   const figures = el("div", "sd-rec");
   figures.append(
-    recFigure(t.duration, seconds === null ? DASH : clockText(seconds), "", null, true),
-    recFigure(t.rows, formatNumber(rec.rows, locale), "", null, false),
-    recFigure(
-      t.readRate, formatNumber(rate, locale), t.rowsPerSecond,
-      refLine(t.requested, formatNumber(hz, locale), slow), false,
-    ),
+    recFigure(t.duration, seconds === null ? DASH : clockText(seconds), "", [], true),
+    recFigure(t.rows, formatNumber(rec.rows, locale), "", [], false),
+    recFigure(t.readRate, formatNumber(rate, locale), t.rowsPerSecond, under, false),
   );
   const pane = el("section", "sd-pane");
   pane.append(figures);
@@ -240,20 +278,42 @@ function recordedName(path) {
 }
 
 // A recording that ended well: that it is kept, how long and how many rows it is,
-// and the way to its charts.
+// the way to its charts, and that it was too slow for the power estimate when so.
 function recSaved(t, rec, about) {
   const proof = [
     [t.duration, clockText(rec.seconds || 0)],
     [t.rows, formatNumber(rec.rows, about.locale)],
   ];
-  return confirmBlock(true, t.saved, code(recordedName(rec.path), false), about.analyse, proof);
+  const detail = el("div");
+  detail.append(code(recordedName(rec.path), false));
+  if (tooSlowForPower(meanRate(rec.taken))) {
+    const warning = el("div");
+    warning.append(...slowForPower(t, about.locale));
+    detail.append(warning);
+  }
+  return confirmBlock(true, t.saved, detail, about.analyse, proof);
+}
+
+// The row of the newest recording that is kept: when it was, how long it is, and the
+// way to its charts. `last` holds its `title`, `duration` and `open`.
+function recLast(t, last) {
+  const row = el("div", "sd-rec__file");
+  const said = el("span", "sd-code sd-code--muted");
+  said.append(`${t.lastRecording}${DOT}${last.title}${DOT}${last.duration}`);
+  row.append(said, smallButton("ghost", t.openInAnalysis, last.open, null, "rec-last"));
+  const pane = el("section", "sd-pane");
+  pane.append(row);
+  return pane;
 }
 
 // `about` carries what the screen needs beside the recording: the language, the rate
 // asked for, the clock, and what its buttons do.
 function renderRecord(t, rec, about) {
   if (rec.last === "finished" && about.analyse) return [recSaved(t, rec, about)];
-  if (!rec.active) return [panel(panelHead(recordMessage(t, rec), null))];
+  if (!rec.active) {
+    const idle = [panel(panelHead(recordMessage(t, rec), null))];
+    return about.last ? [...idle, recLast(t, about.last)] : idle;
+  }
   const nodes = [recPane(t, rec, about)];
   if (rec.offline || !rec.link) nodes.push(el("p", "note", recordMessage(t, rec)));
   if (rec.tiles.length) {

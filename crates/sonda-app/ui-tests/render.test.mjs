@@ -372,6 +372,37 @@ test("the recording's states read as the design system words them", () => {
   assert.equal(t.listHead(25), "Snima se 25 veličina");
 });
 
+test("a rate under what the power estimate needs is said, and a made-up car in the bar", () => {
+  const slow = ui("tooSlowForPower");
+  assert.equal(slow(3.4), true);
+  assert.equal(slow(3.5), false);
+  assert.equal(slow(null), false);
+  // the whole recording is judged with its outage left out, as the last seconds are
+  const rows = ui("newRows")();
+  assert.equal(ui("meanRate")(rows), null);
+  for (const time of [0, 0.5, 1, 1.5, 61.5, 62, 62.5]) {
+    ui("rowTaken")(rows, [], { t: time, values: [] }, 1000000 + time * 1000);
+  }
+  assert.equal(ui("meanRate")(rows), 2);
+  const t = ui("STRINGS").hr.record;
+  assert.equal(t.tooSlowWhy("3,5"), "Ispod 3,5 redaka/s Analiza neće procijeniti snagu.");
+  const live = { active: true, link: "ENET", offline: false, taken: rowsUntil(192, 1) };
+  const bar = (rec) => ui("recBarText")(t, rec, 1000000 + 192400);
+  assert.equal(bar(live), "Snima \u00b7 03:12");
+  assert.equal(bar({ ...live, sim: true }), "Snima \u00b7 03:12 \u00b7 simulirani auto");
+  assert.equal(bar({ ...live, sim: true, active: false }), null);
+});
+
+test("the last recording is the newest one that is kept and not being written", () => {
+  const at = (name, day) => ({ name, start: new Date(2026, 11, day) });
+  const list = [at("a", 21), at("c", 23), at("b", 22), { name: "odd", start: null }];
+  const last = ui("lastRecording");
+  assert.equal(last(list, null).name, "c");
+  assert.equal(last(list, "c").name, "b");
+  assert.equal(last([], null), null);
+  assert.equal(last([at("c", 23)], "c"), null);
+});
+
 test("a fault shows the stored distance only when the core read one", () => {
   const t = ui("STRINGS").en.faults;
   const text = (fault) => ui("storedText")(t, fault, "en-GB");

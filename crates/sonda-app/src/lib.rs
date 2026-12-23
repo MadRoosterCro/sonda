@@ -58,6 +58,8 @@ struct Recording {
     hz: Arc<AtomicU64>,
     /// The file name of the recording that is being written.
     live: Arc<Mutex<Option<String>>>,
+    /// What the recording that is running has said, for a window loaded anew.
+    seen: Arc<Mutex<commands::Seen>>,
 }
 
 /// The one line to the car. Whoever reads from the car holds it for as long as it
@@ -464,6 +466,10 @@ fn start_recording(
     state.active.store(true, Ordering::SeqCst);
     state.stop.store(false, Ordering::SeqCst);
     let (stop, active, live) = (state.stop.clone(), state.active.clone(), state.live.clone());
+    let seen = state.seen.clone();
+    if let Ok(mut seen) = seen.lock() {
+        *seen = commands::Seen::starting(request.sim);
+    }
     let mut awake = Awake::start();
     let kept_awake = awake.is_on();
     state.awake.store(kept_awake, Ordering::SeqCst);
@@ -479,6 +485,9 @@ fn start_recording(
         let mut emit = |event: Value| {
             if let Some(name) = commands::recording_name(&event) {
                 name_live(Some(name));
+            }
+            if let Ok(mut seen) = seen.lock() {
+                seen.take(&event);
             }
             let _ = app.emit(RECORD_EVENT, event);
         };
@@ -527,13 +536,19 @@ fn stop_recording(state: State<Recording>) {
     state.stop.store(true, Ordering::SeqCst);
 }
 
-/// Whether a recording runs, whether the computer is kept awake for it, and its rate.
+/// Whether a recording runs, whether the computer is kept awake for it, its rate, and
+/// what it has said so far: how it opened, its newest row and the number of rows.
 #[tauri::command]
 fn is_recording(state: State<Recording>) -> Value {
     let active = state.active.load(Ordering::SeqCst);
     let awake = active && state.awake.load(Ordering::SeqCst);
     let hz = f64::from_bits(state.hz.load(Ordering::SeqCst));
-    serde_json::json!({ "active": active, "awake": awake, "hz": hz })
+    let seen = state.seen.lock().map(|seen| seen.json()).ok();
+    let mut told = serde_json::json!({ "active": active, "awake": awake, "hz": hz });
+    if let (true, Some(Value::Object(seen))) = (active, seen) {
+        told.as_object_mut().expect("an object").extend(seen);
+    }
+    told
 }
 
 // The window's own colour before the page draws, so a dark system shows no white
