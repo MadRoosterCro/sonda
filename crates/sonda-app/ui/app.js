@@ -515,13 +515,17 @@ async function run(view, action) {
   const loader = startLoader(view, action);
   let [data, error] = [null, null];
   try {
-    data = await invoke(action.command, { request: request(), ...action.args() });
+    const asked = request();
+    data = await invoke(action.command, { request: asked, ...action.args() });
+    if (data) data.lang = asked.lang;
   } catch (problem) {
     error = String(problem);
   }
   await endLoader(loader);
   setBusy(null, null);
   finishRun(view, action, generation, data, error);
+  // the language may have been changed while the car was read
+  rewordResults();
   drawTabs();
   drawActions();
   // the live chart waited for this read to end, whichever screen started it
@@ -1007,6 +1011,7 @@ function onRecordEvent(event) {
     rec.last = event.kind;
     // as long as its rows reach: the time of the last one
     rec.seconds = rec.taken.times[rec.taken.times.length - 1] || 0;
+    rewordResults();
     loadRecordings(recordedName(rec.path));
   }
   // the file being written shows in the list, marked, from the moment it exists
@@ -1170,6 +1175,41 @@ function draw() {
   drawActions();
 }
 
+// The reads whose answer holds words in the language it was read in.
+const WORDED_RESULTS = ["faults", "versions", "pids"];
+
+// A read on hand that is not in the language of the window, if there is one.
+function otherLanguageRead() {
+  const worded = (view) => state.results[view] && state.results[view].lang;
+  return WORDED_RESULTS.find((view) => worded(view) && worded(view) !== state.settings.lang);
+}
+
+let rewording = false;
+
+// Has what was read worded in the language chosen now. The car is not read again.
+// One read at a time, and the app refuses while the car is being read: the core
+// words in one language at a time. It is asked again when that read ends.
+async function rewordResults() {
+  if (rewording) return;
+  rewording = true;
+  for (let view = otherLanguageRead(); view; view = otherLanguageRead()) {
+    const data = state.results[view];
+    const asked = request();
+    const { report, signals, missing } = data;
+    let worded = null;
+    try {
+      worded = await invoke("reword", { request: asked, data: { report, signals, missing } });
+    } catch {
+      break;
+    }
+    // a newer read is in the language it was asked in
+    if (state.results[view] !== data) continue;
+    Object.assign(data, worded, { lang: asked.lang });
+    if (state.view === view) showView(view);
+  }
+  rewording = false;
+}
+
 function changeSetting(key, value) {
   if (key !== "lang") {
     state.generation += 1;
@@ -1179,6 +1219,7 @@ function changeSetting(key, value) {
   state.settings[key] = value;
   saveSettings();
   if (key !== "lang") state.adapters = [];
+  else rewordResults();
   selectView(state.view);
 }
 

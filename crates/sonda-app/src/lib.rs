@@ -328,6 +328,18 @@ fn show_saved(app: AppHandle, request: Request, name: String) -> Result<(), Stri
     shown(&path, true)
 }
 
+/// Said to the window alone when the words of a read cannot be changed yet.
+const WORDING_WAITS: &str = "a read is running";
+
+/// What a read returned, worded in the language now asked for. The car is not read.
+/// The line is held meanwhile and a running read is not disturbed: the core words
+/// in one language at a time, and that read is still using its own.
+#[tauri::command(async)]
+fn reword(line: State<CarLine>, request: Request, data: Value) -> Result<Value, String> {
+    let _held = line.take().ok_or(WORDING_WAITS)?;
+    Ok(commands::reword(&request.lang, data))
+}
+
 /// Tries again to save what the last read of `kind` could not. Nothing is read from
 /// the car. Answers which files are saved now and, if it failed again, why.
 #[tauri::command(async)]
@@ -635,6 +647,7 @@ pub fn run() {
             read_versions,
             read_pids,
             save_again,
+            reword,
             save_elsewhere,
             save_picture,
             save_picture_elsewhere,

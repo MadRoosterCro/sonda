@@ -441,6 +441,13 @@ App:
   memory by kind of read, so trying again never reads the car, and the window can only
   ask for them to be saved, not send content to write. Numbers, percentages and dates
   in the window go through `Intl` in the language of the interface.
+- Language of a read: the names of modules, what a fault's status says and the names
+  of live values come from the core in the language of the read. When the language
+  is changed, the window asks for the faults, the software and the values on screen
+  to be worded again (`reword`): a module by its address, a status by its flags, a
+  value by its number. The car is not read and the saved files stay as they were.
+  While the car is being read or recorded the words wait: the core has one language
+  at a time, so the window asks again when that read ends, one result at a time.
 - Faults are listed by module, as the design system's `ScreenGreske` sets out: a row
   per module that opens and closes, modules with active faults first, then stored,
   then historic; modules without faults share one closed row, and a module that did

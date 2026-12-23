@@ -13,7 +13,7 @@ use sonda_core::drive::{self, Event, Plan};
 use sonda_core::files::{output_path, save};
 use sonda_core::i18n::{detect_lang, set_lang, tr};
 use sonda_core::net::local_interfaces;
-use sonda_core::pids::{round2, Pid};
+use sonda_core::pids::{by_pid, round2, Pid};
 use sonda_core::progress::{Progress, SCAN_LAST};
 use sonda_core::record::{find_engine, missing, probe, Signal};
 
@@ -169,6 +169,46 @@ pub fn busy_text(lang: &str) -> String {
         "nešto drugo upravo čita iz auta; pokušaj ponovno za trenutak",
     )
     .into()
+}
+
+fn list_mut<'a>(data: &'a mut Value, at: &str) -> impl Iterator<Item = &'a mut Value> {
+    let list = data.pointer_mut(at).and_then(Value::as_array_mut);
+    list.into_iter().flatten()
+}
+
+fn hex_byte(value: &Value) -> Option<u8> {
+    u8::from_str_radix(value.as_str()?, 16).ok()
+}
+
+fn reword_module(module: &mut Value) {
+    let address = module["address"]
+        .as_u64()
+        .and_then(|a| u8::try_from(a).ok());
+    if let Some(address) = address {
+        module["name"] = json!(module_name(address));
+    }
+    for fault in list_mut(module, "/faults") {
+        if let Some(status) = hex_byte(&fault["status"]) {
+            fault["status_text"] = json!(faults::describe_status(status));
+        }
+    }
+}
+
+/// Words what a read returned in another language. Nothing is read from the car:
+/// a module is named by its address, a status by its flags, a value by its number.
+pub fn reword(lang: &str, mut data: Value) -> Value {
+    set_lang(detect_lang(Some(lang)));
+    for module in list_mut(&mut data, "/report/modules") {
+        reword_module(module);
+    }
+    for list in ["/signals", "/missing"] {
+        for value in list_mut(&mut data, list) {
+            if let Some(pid) = hex_byte(&value["pid"]).and_then(by_pid) {
+                value["label"] = json!(pid.label());
+            }
+        }
+    }
+    data
 }
 
 /// Tries once more to save what an earlier read could not. `left` is the `unsaved`
@@ -716,6 +756,43 @@ mod tests {
             lang: lang.into(),
             ip: None,
         }
+    }
+
+    // Takes the words out of a read, as if they were in a language no one knows.
+    fn unworded(mut data: Value) -> Value {
+        for module in list_mut(&mut data, "/report/modules") {
+            module["name"] = json!("?");
+            for fault in list_mut(module, "/faults") {
+                fault["status_text"] = json!(["?"]);
+            }
+        }
+        for list in ["/signals", "/missing"] {
+            for value in list_mut(&mut data, list) {
+                value["label"] = json!("?");
+            }
+        }
+        data
+    }
+
+    // The language is one setting for the whole process and the tests run side by
+    // side in English, so the words are put back in English here.
+    #[test]
+    fn a_read_is_worded_again_from_its_numbers_without_the_car() {
+        let out = Out::new("reword");
+        let request = sim(false, "en");
+        let reads = [
+            read_faults(&request, &out.0, &mut |_| true).unwrap(),
+            read_versions(&request, true, &out.0, &mut |_| true).unwrap(),
+            read_pids(&request, Ok(&out.0)).unwrap(),
+        ];
+        for read in reads {
+            let blank = unworded(read.clone());
+            assert_ne!(blank, read);
+            assert_eq!(reword("en", blank), read);
+        }
+        // what is not a read comes back as it was
+        let other = json!({ "engine": null, "report": { "modules": [{ "address": "x" }] } });
+        assert_eq!(reword("en", other.clone()), other);
     }
 
     #[test]
