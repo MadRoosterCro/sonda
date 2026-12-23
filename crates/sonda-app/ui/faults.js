@@ -58,6 +58,43 @@ function faultGroups(modules, filter) {
   };
 }
 
+// The engine module. Its silence has a warning of its own, which names it.
+const ENGINE_MODULE = 0x12;
+
+// What a read that is not the whole car says of its modules: how many answered,
+// beside the count of the last read when there was one, and which gave no answer.
+// Beside the engine's own warning the engine is not listed again, and with no other
+// module missing nothing is added to it.
+function partialRows(t, note, locale, engineSaid) {
+  if (!note) return [];
+  const figure = (value) => formatNumber(value, locale);
+  const silent = note.silent.filter((one) => !engineSaid || one.address !== ENGINE_MODULE);
+  if (!silent.length) return [];
+  const answered = figure(note.answered);
+  const counts = note.before === null ? t.answered(answered)
+    : t.answeredOf(answered, figure(note.before));
+  const names = silent.map((one) => one.name).join(", ");
+  return [counts, t.noAnswer(figure(silent.length), names)];
+}
+
+// Said above the list of a read that is not the whole car, until the faults are read
+// again. `again` reads them. The engine's silence is said by its own warning.
+function partialNotice(t, reply, locale, again) {
+  const note = reply.report.incomplete;
+  if (!note || reply.engineSilent === true) return null;
+  const node = el("div", "sd-notice sd-notice--caution sd-notice--block");
+  node.setAttribute("role", "status");
+  const text = el("div");
+  text.append(el("div", "sd-notice__t", note.dropped ? t.dropped : t.partial));
+  for (const row of [...partialRows(t, note, locale, false), t.partialFollows]) {
+    text.append(el("div", "sd-notice__d", row));
+  }
+  const acts = el("div", "sd-notice__actions");
+  acts.append(smallButton("secondary", again.label, again.run, null, "faults-again"));
+  node.append(shelfIcon("caution"), text, acts);
+  return node;
+}
+
 // The figures on the filter and in the empty state: all faults, and each kind.
 function faultTotals(modules) {
   const [active, stored, historic] = kindCounts(modules.flatMap((module) => module.faults));
@@ -329,7 +366,7 @@ function faultTable(t, rows) {
 }
 
 // The filter above the list, with how many faults each choice shows.
-function faultFilter(t, totals, chosen, locale, choose) {
+function faultFilter(t, totals, chosen, [locale, partial], choose) {
   const bar = el("div", "sd-toolbar");
   const seg = segmentGroup(t.filter, false);
   for (const filter of FAULT_FILTERS) {
@@ -339,6 +376,8 @@ function faultFilter(t, totals, chosen, locale, choose) {
     seg.append(segment(id, label, filter === chosen, pick));
   }
   bar.append(seg);
+  // beside the counts, so it is seen with the warning out of sight too
+  if (partial) bar.append(el("span", "sd-faults__partial", t.partialMark));
   return bar;
 }
 
@@ -370,5 +409,6 @@ function faultList(t, reply, common, view, on) {
   if (saved) pane.append(saved);
   // said once under the list, whatever it shows
   const pointer = el("p", "sd-note", t.pointer);
-  return [faultFilter(t, totals, filter, common.locale, on.filter), pane, pointer];
+  const about = [common.locale, Boolean(reply.report.incomplete)];
+  return [faultFilter(t, totals, filter, about, on.filter), pane, pointer];
 }

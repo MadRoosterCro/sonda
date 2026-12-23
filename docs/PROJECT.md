@@ -447,6 +447,25 @@ App:
   memory by kind of read, so trying again never reads the car, and the window can only
   ask for them to be saved, not send content to write. Numbers, percentages and dates
   in the window go through `Intl` in the language of the interface.
+- A fault read that is not the whole car says so. When the connection drops after
+  a module gave its faults, the core keeps what it has and marks the modules it
+  did not reach as `unreached`; a module that had given its codes keeps them, with
+  the stored data it lacks said to be lost. When no module gave its faults the
+  error stands as before, and `sonda faults` ends as a failure after saving what it
+  has. Only a connection the system reports as broken is told this way; what a
+  pulled cable looks like was not tried on a car yet. The app
+  compares the read with the newest saved one of the same car and writes
+  `incomplete` into the report when the connection dropped or a module that gave
+  its faults last time did not now: `dropped`, how many `answered` now and `before`,
+  and the `silent` modules. A partial read stays compared with the whole car: the
+  modules it lists as missing count as known the next time.
+  The JSON file holds it, the text report says it in its
+  first lines and the table in its last row. The screen shows it as the design
+  system's ScreenGreskeNepotpuno sets out: a notice above the filter with "Read
+  again", the word "incomplete" beside the counts, and its own words when no fault
+  was found. A silent engine keeps its own warning, which then lists the other
+  missing modules. With the chassis number hidden there is no earlier read to
+  compare with, so only a dropped connection is noticed.
 - Language of a read: the names of modules, what a fault's status says and the names
   of live values come from the core in the language of the read. When the language
   is changed, the window asks for the faults, the software and the values on screen

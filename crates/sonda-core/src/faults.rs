@@ -139,7 +139,15 @@ pub fn stored_km(request: &[u8], reply: &[u8]) -> Option<u32> {
     (km != NO_KM).then_some(km)
 }
 
-fn raw(car: &mut Car, address: u8, request: &[u8]) -> Result<Value> {
+/// Said of a fault's stored data that was not read because the connection dropped.
+const DETAIL_LOST: &str = "the connection dropped";
+
+/// One kind of stored data of a fault. A connection that drops here is noted in
+/// `lost` and the data is said to be unavailable; from then on the car is not asked.
+fn raw(car: &mut Car, address: u8, request: &[u8], lost: &mut Option<Error>) -> Result<Value> {
+    if lost.is_some() {
+        return Ok(json!({ "unavailable": DETAIL_LOST }));
+    }
     match car.request(address, request, Duration::from_secs(2)) {
         Ok(reply) if request[1] == 0x04 => Ok(json!({
             "raw": hex(&reply.data), "km": stored_km(request, &reply.data),
@@ -147,12 +155,25 @@ fn raw(car: &mut Car, address: u8, request: &[u8]) -> Result<Value> {
         Ok(reply) => Ok(json!({ "raw": hex(&reply.data) })),
         Err(Error::NoResponse(_)) => Ok(json!({ "unavailable": "no response" })),
         Err(e @ Error::Negative { .. }) => Ok(json!({ "unavailable": e.to_string() })),
+        Err(e @ Error::Link(_)) => {
+            *lost = Some(e);
+            Ok(json!({ "unavailable": DETAIL_LOST }))
+        }
         Err(e) => Err(e),
     }
 }
 
 /// Reads the fault memory of one module.
 pub fn read_module(car: &mut Car, address: u8) -> Result<Value> {
+    let mut lost = None;
+    let module = module_while(car, address, &mut lost)?;
+    lost.map_or(Ok(module), Err)
+}
+
+/// The fault memory of one module. A connection that drops after the module gave
+/// its codes is noted in `lost`, and the codes are kept without the stored data
+/// that was not read yet.
+fn module_while(car: &mut Car, address: u8, lost: &mut Option<Error>) -> Result<Value> {
     let mut module = json!({ "address": address, "name": module_name(address), "faults": [] });
     let mut answer = None;
     for mask in [MASK, 0x0C] {
@@ -187,8 +208,8 @@ pub fn read_module(car: &mut Car, address: u8) -> Result<Value> {
             "kind": Kind::of(status).id(),
             "status_text": describe_status(status),
             "lamp": lamp(status),
-            "freeze_frame": raw(car, address, &[0x19, 0x04, c[0], c[1], c[2], 0xFF])?,
-            "extended_data": raw(car, address, &[0x19, 0x06, c[0], c[1], c[2], 0xFF])?,
+            "freeze_frame": raw(car, address, &[0x19, 0x04, c[0], c[1], c[2], 0xFF], lost)?,
+            "extended_data": raw(car, address, &[0x19, 0x06, c[0], c[1], c[2], 0xFF], lost)?,
         }));
     }
     module["faults"] = json!(faults);
@@ -200,10 +221,25 @@ pub fn read_module(car: &mut Car, address: u8) -> Result<Value> {
 /// `progress` gets every step and returns whether to go on. When it says no before
 /// a module is read, the read ends with [`Error::Stopped`] and nothing more is asked
 /// of the car. What it answers to a finished module is not looked at.
+///
+/// When the connection drops after a module gave its faults, the read does not fail:
+/// the modules it did not reach come back marked `unreached`, and the car is not
+/// asked again. When no module gave its faults the connection's error is returned.
 pub fn read_all(car: &mut Car, mut progress: impl FnMut(Progress) -> bool) -> Result<Vec<Value>> {
     let addresses = scan_reported(car, &mut progress)?;
-    read_each(&addresses, &mut progress, |address| {
-        let module = read_module(car, address)?;
+    let mut lost = None;
+    let modules = read_each(&addresses, &mut progress, |address| {
+        let read = match lost {
+            Some(_) => Ok(unreached(address)),
+            None => module_while(car, address, &mut lost),
+        };
+        let module = match read {
+            Err(error @ Error::Link(_)) => {
+                lost = Some(error);
+                unreached(address)
+            }
+            other => other?,
+        };
         let summary = match module.get("note").and_then(Value::as_str) {
             Some(note) => note.to_string(),
             None => format!(
@@ -213,6 +249,22 @@ pub fn read_all(car: &mut Car, mut progress: impl FnMut(Progress) -> bool) -> Re
             ),
         };
         Ok((module, summary))
+    })?;
+    match lost {
+        Some(error) if modules.iter().all(|module| !module["note"].is_null()) => Err(error),
+        _ => Ok(modules),
+    }
+}
+
+/// Said of a module the read did not get to.
+const UNREACHED: &str = "the connection dropped before this module was read";
+
+/// A module the read did not get to. It is not called silent: it was never asked,
+/// so an engine among these is not said to be off.
+fn unreached(address: u8) -> Value {
+    json!({
+        "address": address, "name": module_name(address), "faults": [],
+        "note": UNREACHED, "unreached": true,
     })
 }
 
@@ -276,9 +328,11 @@ pub fn collect(
     options: &Options,
     progress: impl FnMut(Progress) -> bool,
 ) -> Result<Value> {
+    // asked first: after a connection that dropped it could not be
+    let vin = session.best_vin()?;
     let mut modules = read_all(&mut session.car, progress)?;
     describe(&mut modules);
-    let vin = session.best_vin()?;
+    let dropped = modules.iter().any(|module| module["unreached"] == true);
     Ok(json!({
         "time": crate::clock::iso_seconds(),
         "vin": options.vin(vin.as_deref()),
@@ -286,6 +340,7 @@ pub fn collect(
         "simulation": options.sim,
         "total_faults": count(&modules),
         "engine_silent": engine_silent(&modules),
+        "dropped": dropped,
         "modules": modules,
     }))
 }
@@ -420,10 +475,46 @@ fn notes() -> [&'static str; 5] {
     ]
 }
 
+/// What a report says when it is not the whole car, as `incomplete` tells it: that
+/// the read is partial or the connection dropped, how many modules answered now and
+/// the last time, which gave no answer, and what follows from that.
+fn incomplete_lines(note: &Value) -> Vec<String> {
+    if !note.is_object() {
+        return Vec::new();
+    }
+    let title = match note["dropped"] == true {
+        true => tr(
+            "The connection dropped during the read",
+            "Veza je pukla usred čitanja",
+        ),
+        false => tr("The read is incomplete", "Čitanje nije potpuno"),
+    };
+    let answered = tr("Modules that answered", "Moduli koji su odgovorili");
+    let mut counts = format!("{answered}: {}", note["answered"]);
+    if let Some(before) = note["before"].as_u64() {
+        counts += &format!(" \u{b7} {}: {before}", tr("last time", "prošli put"));
+    }
+    let silent = list(note, "silent");
+    let names: Vec<&str> = silent.iter().map(|module| text(module, "name")).collect();
+    let none = tr("No answer", "Bez odgovora");
+    let follows = tr(
+        "Faults from those modules were not read, so the list below may be incomplete.",
+        "Greške tih modula nisu pročitane, pa popis ispod može biti nepotpun.",
+    );
+    vec![
+        title.to_string(),
+        counts,
+        format!("{none} ({}): {}", names.len(), names.join(", ")),
+        follows.to_string(),
+        String::new(),
+    ]
+}
+
 /// A readable text report of the value built by the `faults` command.
 pub fn report(result: &Value) -> String {
     let modules = list(result, "modules");
     let mut lines = header_lines(result, &modules);
+    lines.extend(incomplete_lines(&result["incomplete"]));
     if result["engine_silent"] == true {
         let warning = tr(
             "INCOMPLETE: the engine module did not answer. On G-series cars the engine, \
@@ -577,6 +668,149 @@ mod tests {
                 "{without:?}"
             );
         }
+    }
+
+    /// The simulated car over a link that breaks at the first fault request of the
+    /// kind `at.1` to the module `at.0`, and gives no answer to fault requests to
+    /// `mute`. `refused` counts what it was asked once broken.
+    struct Breaking {
+        sim: crate::sim::SimLink,
+        at: (u8, u8),
+        mute: Option<u8>,
+        refused: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl crate::transport::Link for Breaking {
+        fn name(&self) -> &'static str {
+            "breaking"
+        }
+        fn send(&mut self, target: u8, data: &[u8]) -> Result<()> {
+            use std::sync::atomic::Ordering::SeqCst;
+            let faults = data[0] == 0x19;
+            let breaks = faults && (target, data[1]) == self.at;
+            if self.refused.load(SeqCst) > 0 || breaks {
+                self.refused.fetch_add(1, SeqCst);
+                return Err(Error::Link("gone".into()));
+            }
+            match faults && self.mute == Some(target) {
+                true => Ok(()),
+                false => self.sim.send(target, data),
+            }
+        }
+        fn recv(&mut self, timeout: Duration) -> Result<(u8, Vec<u8>)> {
+            self.sim.recv(timeout)
+        }
+    }
+
+    // What a read over such a link returns, and how often the link was asked once
+    // it had broken.
+    fn read_until_broken(at: (u8, u8), mute: Option<u8>) -> (Result<Vec<Value>>, usize) {
+        let sim = crate::sim::SimLink::new();
+        let refused = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let link = Breaking {
+            sim,
+            at,
+            mute,
+            refused: refused.clone(),
+        };
+        let read = read_all(&mut Car::new(Box::new(link)), |_| true);
+        (read, refused.load(std::sync::atomic::Ordering::SeqCst))
+    }
+
+    fn whole_read() -> Vec<Value> {
+        let mut car = Car::new(Box::new(crate::sim::SimLink::new()));
+        read_all(&mut car, |_| true).unwrap()
+    }
+
+    const LIST: u8 = 0x02;
+    const EXTENDED: u8 = 0x06;
+
+    #[test]
+    fn a_connection_that_drops_keeps_what_was_read_and_marks_the_rest() {
+        let whole = whole_read();
+        let address = |module: &Value| module["address"].as_u64().unwrap() as u8;
+        assert_eq!(address(&whole[1]), crate::transport::ENGINE);
+        let (partial, refused) = read_until_broken((address(&whole[2]), LIST), None);
+        let partial = partial.unwrap();
+        // the request that failed is the last one sent
+        assert_eq!(refused, 1);
+        // the modules before the break are as in a whole read
+        assert_eq!(partial[..2], whole[..2]);
+        assert_eq!(partial.len(), whole.len());
+        for module in &partial[2..] {
+            assert_eq!(module["unreached"], true);
+            assert_eq!(module["note"], UNREACHED);
+            assert_eq!(module["faults"], json!([]));
+        }
+        // an engine the read did not get to is not an engine that is off
+        let (partial, _) = read_until_broken((crate::transport::ENGINE, LIST), None);
+        let partial = partial.unwrap();
+        assert_eq!(partial[1]["unreached"], true);
+        assert!(!engine_silent(&partial));
+    }
+
+    #[test]
+    fn a_module_that_gave_its_codes_keeps_them_when_the_connection_drops() {
+        let whole = whole_read();
+        let (partial, refused) = read_until_broken((crate::transport::ENGINE, EXTENDED), None);
+        let partial = partial.unwrap();
+        assert_eq!(refused, 1);
+        let lost = json!({ "unavailable": DETAIL_LOST });
+        let (now, then) = (&partial[1]["faults"], &whole[1]["faults"]);
+        assert_eq!(now.as_array().unwrap().len(), 2);
+        assert!(partial[1]["note"].is_null() && partial[1]["unreached"].is_null());
+        // what was read before the break stands; the rest is said to be lost
+        assert_eq!(now[0]["code"], then[0]["code"]);
+        assert_eq!(now[0]["freeze_frame"], then[0]["freeze_frame"]);
+        assert_eq!(now[0]["extended_data"], lost);
+        assert_eq!(now[1]["code"], then[1]["code"]);
+        assert_eq!(now[1]["freeze_frame"], lost);
+        assert_eq!(partial[2]["unreached"], true);
+        // one module read by itself still fails with the connection
+        let sim = crate::sim::SimLink::new();
+        let refused = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let at = (crate::transport::ENGINE, EXTENDED);
+        let link = Breaking {
+            sim,
+            at,
+            mute: None,
+            refused,
+        };
+        let alone = read_module(&mut Car::new(Box::new(link)), crate::transport::ENGINE);
+        assert_eq!(alone, Err(Error::Link("gone".into())));
+    }
+
+    #[test]
+    fn a_connection_that_drops_before_any_faults_were_given_is_an_error() {
+        let whole = whole_read();
+        let address = |module: &Value| module["address"].as_u64().unwrap() as u8;
+        let gone = Err(Error::Link("gone".into()));
+        assert_eq!(read_until_broken((address(&whole[0]), LIST), None).0, gone);
+        // a module that only gave no answer before the break is not a read either
+        let muted = read_until_broken((address(&whole[1]), LIST), Some(address(&whole[0])));
+        assert_eq!(muted.0, gone);
+    }
+
+    #[test]
+    fn a_report_that_is_not_the_whole_car_says_so_in_its_first_lines() {
+        let body = json!({ "address": 0x40, "name": "BDC", "faults": [] });
+        let silent =
+            json!([{ "address": 0x18, "name": "EGS" }, { "address": 0x29, "name": "DSC" }]);
+        let note = json!({ "dropped": false, "answered": 9, "before": 12, "silent": silent });
+        let partial = json!({ "modules": [body], "incomplete": note });
+        let said = report(&partial);
+        assert!(
+            said.contains("The read is incomplete\nModules that answered: 9 \u{b7} last time: 12")
+        );
+        assert!(said.contains("No answer (2): EGS, DSC\nFaults from those modules were not read"));
+        // a first read has no earlier count, and a dropped connection its own title
+        let mut first = partial.clone();
+        first["incomplete"]["before"] = Value::Null;
+        first["incomplete"]["dropped"] = json!(true);
+        let said = report(&first);
+        let dropped = "The connection dropped during the read\nModules that answered: 9\n";
+        assert!(said.contains(dropped));
+        assert!(!report(&json!({ "modules": [body] })).contains("Modules that answered"));
     }
 
     #[test]

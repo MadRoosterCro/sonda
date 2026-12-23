@@ -198,8 +198,10 @@ fn reword_module(module: &mut Value) {
 /// a module is named by its address, a status by its flags, a value by its number.
 pub fn reword(lang: &str, mut data: Value) -> Value {
     set_lang(detect_lang(Some(lang)));
-    for module in list_mut(&mut data, "/report/modules") {
-        reword_module(module);
+    for list in ["/report/modules", "/report/incomplete/silent"] {
+        for module in list_mut(&mut data, list) {
+            reword_module(module);
+        }
     }
     for list in ["/signals", "/missing"] {
         for value in list_mut(&mut data, list) {
@@ -283,6 +285,8 @@ pub fn read_faults(request: &Request, out: &Path, emit: &mut dyn FnMut(Value) ->
     let mut report =
         faults::collect(&mut session, &options, |step| emit(progress_json(&step))).map_err(text)?;
     let before = history::last_read(out, &report);
+    // the files say it too when the read is not the whole car
+    history::mark_incomplete(&mut report, before.as_ref());
     let files = [
         (file_named("faults", options.sim, "json"), pretty(&report)),
         (
@@ -760,6 +764,9 @@ mod tests {
 
     // Takes the words out of a read, as if they were in a language no one knows.
     fn unworded(mut data: Value) -> Value {
+        for module in list_mut(&mut data, "/report/incomplete/silent") {
+            module["name"] = json!("?");
+        }
         for module in list_mut(&mut data, "/report/modules") {
             module["name"] = json!("?");
             for fault in list_mut(module, "/faults") {

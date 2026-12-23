@@ -1134,6 +1134,31 @@ test("a deviation belongs to the pull it touches, or to none", () => {
   assert.equal(ui("findingPercent")(entry2(-38), "hr").replace(/\u00a0/g, " "), "\u221238 %");
 });
 
+test("a read that is not the whole car names the modules that gave no answer", () => {
+  const t = ui("STRINGS").hr.faults;
+  const silent = [
+    { address: 0x12, name: "DME/DDE (motor)" }, { address: 0x18, name: "EGS (mjenjač)" },
+  ];
+  const note = { dropped: false, answered: 1234, before: 12, silent };
+  const rows = (given, engineSaid) => (
+    plain(ui("partialRows")(t, given, "hr", engineSaid)).map((row) => row.replace(/\u00a0/g, " "))
+  );
+  assert.deepEqual(rows(note, false), [
+    "Moduli koji su odgovorili: 1.234 \u00b7 prošli put: 12",
+    "Bez odgovora (2): DME/DDE (motor), EGS (mjenjač)",
+  ]);
+  // a first read has no earlier count
+  assert.equal(rows({ ...note, before: null }, false)[0], "Moduli koji su odgovorili: 1.234");
+  // beside the engine's own warning the engine is not named again
+  assert.equal(rows(note, true)[1], "Bez odgovora (1): EGS (mjenjač)");
+  assert.deepEqual(rows({ ...note, silent: silent.slice(0, 1) }, true), []);
+  assert.deepEqual(rows(undefined, false), []);
+  const en = ui("STRINGS").en.faults;
+  assert.deepEqual(plain(ui("partialRows")(en, { ...note, answered: 9 }, "en", true)), [
+    "Modules that answered: 9 \u00b7 last time: 12", "No answer (1): EGS (mjenjač)",
+  ]);
+});
+
 const DROP_T = () => ui("STRINGS").hr.analysis.drop;
 const fallen = (at, falls, held = []) => ({ state: "drop", at, falls, held });
 const unchecked = (why) => ({ state: "unchecked", why });

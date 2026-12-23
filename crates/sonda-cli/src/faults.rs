@@ -50,5 +50,15 @@ pub fn run(ctx: &Ctx) -> Result<ExitCode> {
         );
         return Ok(ExitCode::FAILURE);
     }
+    if result["dropped"] == true {
+        println!(
+            "{}",
+            tr(
+                "The connection dropped during the read. The report is incomplete.",
+                "Veza je pukla usred čitanja. Izvještaj je nepotpun.",
+            )
+        );
+        return Ok(ExitCode::FAILURE);
+    }
     Ok(ExitCode::SUCCESS)
 }

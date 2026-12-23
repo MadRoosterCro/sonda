@@ -155,7 +155,8 @@ function bullets(items) {
 function incompleteNote(common, reply) {
   if (reply.engineSilent !== true) return null;
   const head = panelHead(common.engineSilent, status("caution", common.incomplete));
-  return panel(head, el("p", "note", common.engineSilentText));
+  const body = [common.engineSilentText, ...(common.others || [])];
+  return panel(head, ...body.map((row) => el("p", "note", row)));
 }
 
 // The name of a file from its whole path, whichever way the system writes paths.
@@ -434,17 +435,23 @@ function renderFaults(t, reply, common, actions) {
     return [incompleteNote(common, reply), none].filter(Boolean);
   }
   const silent = data.modules.some((module) => module.note) || reply.engineSilent === true;
+  const partial = partialNotice(t, reply, common.locale, actions.again);
   if (!data.total_faults && !silent) {
     const time = clockTime(data.time, common.locale);
     const clean = t.clean(data.modules.length);
     const text = time ? `${clean} ${t.readAt(time)}` : clean;
-    const none = empty(t.cleanTitle, text, actions.again, true);
-    const parts = [saveNotice(common, reply, actions), none, savedPane(common, reply, actions)];
-    return parts.filter(Boolean);
+    // with modules missing, only those that answered are known to have none
+    const none = partial ? empty(t.cleanPartial, time ? t.readAt(time) : "", null, true)
+      : empty(t.cleanTitle, text, actions.again, true);
+    const saved = savedPane(common, reply, actions);
+    return [saveNotice(common, reply, actions), partial, none, saved].filter(Boolean);
   }
+  // the engine's warning names the other modules that are missing with it
+  const others = partialRows(t, data.incomplete, common.locale, true);
   return [
     saveNotice(common, reply, actions),
-    incompleteNote(common, reply),
+    partial,
+    incompleteNote({ ...common, others }, reply),
     ...faultList(t, reply, common, actions.view, actions),
   ].filter(Boolean);
 }

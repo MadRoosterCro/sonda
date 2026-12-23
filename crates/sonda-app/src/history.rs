@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 
-use sonda_core::uds::vin_shown;
+use sonda_core::uds::{module_name, vin_shown};
 
 use crate::commands::stamp;
 
@@ -19,10 +19,13 @@ const MAX_REPORT_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_REPORTS: usize = 200;
 
 /// What an earlier report held: the modules that were read, and their faults by
-/// module address and code.
+/// module address and code. `known` are those modules and the ones that report
+/// itself said were missing, so a second partial read is still compared with the
+/// whole car.
 #[derive(Default)]
 pub struct Seen {
     modules: HashSet<u64>,
+    known: HashSet<u64>,
     faults: HashSet<(u64, String)>,
 }
 
@@ -37,12 +40,17 @@ fn seen_in(report: &Value) -> Seen {
             continue;
         }
         seen.modules.insert(address);
+        seen.known.insert(address);
         for fault in module["faults"].as_array().into_iter().flatten() {
             if let Some(code) = fault["code"].as_str() {
                 seen.faults.insert((address, code.to_string()));
             }
         }
     }
+    let missing = report["incomplete"]["silent"].as_array();
+    let missing = missing.into_iter().flatten();
+    seen.known
+        .extend(missing.filter_map(|module| module["address"].as_u64()));
     seen
 }
 
@@ -152,6 +160,44 @@ pub fn mark_changed(report: &mut Value, earlier: &[Value]) {
     }
 }
 
+// The address of a module that gave its faults, and of any other its address alone.
+fn address_of(module: &Value) -> Option<(u64, bool)> {
+    Some((module["address"].as_u64()?, module["note"].is_null()))
+}
+
+/// Writes `incomplete` into a fault report that is not the whole car: the connection
+/// dropped, or a module that gave its faults in the read before, `seen`, did not now.
+/// It holds `dropped`, how many modules `answered` now and `before` (null without an
+/// earlier read), and the `silent` ones by address with their names: those of
+/// before that are missing now, and those the read did not reach.
+pub fn mark_incomplete(report: &mut Value, seen: Option<&Seen>) {
+    let modules: Vec<(u64, bool)> = modules_of(report).filter_map(address_of).collect();
+    let answered = |address: &u64| modules.contains(&(*address, true));
+    let unreached = |module: &&Value| module["unreached"] == true;
+    let mut silent: Vec<u64> = modules_of(report)
+        .filter(unreached)
+        .filter_map(|module| module["address"].as_u64())
+        .collect();
+    let dropped = !silent.is_empty();
+    let before = seen.map(|seen| &seen.known);
+    silent.extend(before.into_iter().flatten().filter(|a| !answered(a)));
+    silent.sort_unstable();
+    silent.dedup();
+    if silent.is_empty() {
+        return;
+    }
+    let named = |address: &u64| {
+        let name = u8::try_from(*address).map(module_name).unwrap_or_default();
+        json!({ "address": address, "name": name })
+    };
+    report["incomplete"] = json!({
+        "dropped": dropped,
+        "answered": modules.iter().filter(|module| module.1).count(),
+        "before": before.map(HashSet::len),
+        "silent": silent.iter().map(named).collect::<Vec<Value>>(),
+    });
+}
+
 /// Sets `new` on the faults of every module that `seen` had read: true when the
 /// fault was not there. Faults of a module it had not read stay unmarked.
 pub fn mark_new(report: &mut Value, seen: &Seen) {
@@ -191,6 +237,74 @@ mod tests {
 
     fn report(modules: Value) -> Value {
         json!({ "modules": modules })
+    }
+
+    fn fault_module(address: u64, note: Option<&str>) -> Value {
+        json!({ "address": address, "faults": [], "note": note })
+    }
+
+    #[test]
+    fn a_read_is_incomplete_when_a_module_of_the_last_read_is_missing_or_unreached() {
+        let before = seen_in(&report(json!([
+            fault_module(16, None),
+            fault_module(18, None),
+            fault_module(41, None),
+            fault_module(96, Some("no response to the fault read")),
+        ])));
+        // the same modules again: nothing is noted, with or without an earlier read
+        let mut whole = report(json!([
+            fault_module(16, None),
+            fault_module(18, None),
+            fault_module(41, None),
+        ]));
+        mark_incomplete(&mut whole, Some(&before));
+        mark_incomplete(&mut whole, None);
+        assert!(whole.get("incomplete").is_none());
+        // one is gone and one answers the scan only: both gave their faults before
+        let mut partial = report(json!([
+            fault_module(16, None),
+            fault_module(41, Some("no response to the fault read")),
+            fault_module(96, Some("no response to the fault read")),
+        ]));
+        mark_incomplete(&mut partial, Some(&before));
+        assert_eq!(
+            partial["incomplete"],
+            json!({
+                "dropped": false, "answered": 1, "before": 3,
+                "silent": [
+                    { "address": 18, "name": module_name(18) },
+                    { "address": 41, "name": module_name(41) },
+                ],
+            })
+        );
+        // read again with the same module missing: the read before was partial too,
+        // and what it lacked is still counted
+        let again = seen_in(&partial);
+        let mut second = report(json!([fault_module(16, None), fault_module(41, None)]));
+        mark_incomplete(&mut second, Some(&again));
+        assert_eq!(second["incomplete"]["before"], 3);
+        assert_eq!(
+            second["incomplete"]["silent"],
+            json!([
+                { "address": 18, "name": module_name(18) },
+            ])
+        );
+        // a first read knows of no module that is missing
+        let mut first = report(partial["modules"].clone());
+        mark_incomplete(&mut first, None);
+        assert!(first.get("incomplete").is_none());
+        // a dropped connection is told on a first read too, with what it did not reach
+        let mut unreached = fault_module(18, Some("dropped"));
+        unreached["unreached"] = json!(true);
+        let mut dropped = report(json!([fault_module(16, None), unreached]));
+        mark_incomplete(&mut dropped, None);
+        assert_eq!(
+            dropped["incomplete"],
+            json!({
+                "dropped": true, "answered": 1, "before": null,
+                "silent": [{ "address": 18, "name": module_name(18) }],
+            })
+        );
     }
 
     #[test]

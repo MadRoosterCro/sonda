@@ -65,6 +65,8 @@ const HEX_MARK: &str = "0x";
 const PART_GAP: &str = "; ";
 const INCOMPLETE: &str =
     "INCOMPLETE: the engine module did not answer, so this read does not cover the whole car";
+const MODULES_MISSING: &str =
+    "INCOMPLETE: some modules did not answer, so this read does not cover the whole car";
 /// Put before such a cell, so it is shown as the text it is.
 const TEXT_MARK: char = '\'';
 
@@ -152,14 +154,20 @@ fn heading(style: Style, columns: &[&str]) -> String {
     format!("{BYTE_ORDER_MARK}{}", line(style, columns))
 }
 
-// A last row that says the read is not the whole car, when the engine was silent.
+// A last row that says the read is not the whole car: the engine was silent, or the
+// report notes that modules are missing.
 fn incomplete_row(style: Style, report: &Value, head: &[String], columns: usize) -> String {
-    if report["engine_silent"] != true {
-        return String::new();
-    }
+    let said = match (
+        report["engine_silent"] == true,
+        report["incomplete"].is_null(),
+    ) {
+        (true, _) => INCOMPLETE,
+        (false, false) => MODULES_MISSING,
+        (false, true) => return String::new(),
+    };
     let mut cells = head.to_vec();
     cells.resize(columns - 1, String::new());
-    cells.push(INCOMPLETE.to_string());
+    cells.push(said.to_string());
     line(style, &cells)
 }
 
@@ -388,6 +396,15 @@ mod tests {
         }
         let whole = json!({ "time": "t", "vin": "v", "engine_silent": false, "modules": [] });
         assert_eq!(rows(&faults(Style::Point, &whole)).len(), 1);
+        // a read noted as missing modules says it in the same way
+        let mut partial = whole.clone();
+        partial["incomplete"] = json!({ "dropped": true });
+        let table = faults(Style::Point, &partial);
+        assert!(rows(&table).last().unwrap().contains(MODULES_MISSING));
+        // the engine's silence is the stronger thing to say
+        partial["engine_silent"] = json!(true);
+        let table = faults(Style::Point, &partial);
+        assert!(rows(&table).last().unwrap().contains(INCOMPLETE));
     }
 
     #[test]

@@ -10,6 +10,7 @@ const SHELF_ICONS = {
   undo: [["path", { d: "M4 9h10a5 5 0 0 1 0 10H8M4 9l4-4M4 9l4 4" }]],
   close: [["path", { d: "M6 6l12 12M18 6L6 18" }]],
   warning: [["path", { d: "M12 4 2.5 20h19zM12 10v4M12 17h.01" }]],
+  caution: [["path", { d: "M12 3l9 9-9 9-9-9zM12 8v5M12 16h.01" }]],
   search: [["circle", { cx: 11, cy: 11, r: 6 }], ["path", { d: "M20 20l-4-4" }]],
   print: [["path", { d: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z" }]],
   expand: [["path", { d: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" }]],

@@ -190,9 +190,16 @@ function printFaults(t, reply) {
   });
   const p = t.print;
   const silent = sorted.silent.map((module) => module.name).join(", ");
+  const note = reply.report.incomplete;
+  const engine = reply.engineSilent === true;
+  // as on the screen: the engine's silence under its own words, the rest under theirs
+  const partial = note && !engine ? [note.dropped ? t.faults.dropped : t.faults.partial] : [];
+  const told = [...partial, ...partialRows(t.faults, note, t.locale, engine)];
+  if (partial.length) told.push(t.faults.partialFollows);
   return printSection(
     title,
-    reply.engineSilent ? el("div", "", `${t.incomplete}. ${t.engineSilent}`) : null,
+    engine ? el("div", "", `${t.incomplete}. ${t.engineSilent}`) : null,
+    ...told.map((row) => el("div", "", row)),
     rows.length ? printTable([p.code, p.module, p.description, p.state], rows, [0]) : null,
     silent ? el("div", "", `${t.faults.silent}: ${silent}`) : null,
   );
