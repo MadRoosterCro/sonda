@@ -8,6 +8,8 @@ const PULL_LEAD_S = 1;
 // The band of full throttle above the panels: its drawing box, stretched to the
 // width of the plot.
 const BAND_BOX = [1000, 8];
+// The keys that step through the pulls, as the buttons' tooltips name them.
+const PULL_KEYS = { prev: "PageUp", next: "PageDown", whole: "Home" };
 
 function overlaps(gap, pull) {
   return gap.from <= pull.to && gap.to >= pull.from;
@@ -73,7 +75,8 @@ function pullsSaid(t, gaps, pulls, locale) {
 function pullNav(t, pulls, shown, go) {
   const step = (forward, label, icon) => {
     const next = pullStep(pulls.length, shown, forward);
-    const node = iconButton(label, label, icon, () => go(next));
+    const title = `${label} (${PULL_KEYS[icon]})`;
+    const node = iconButton(label, title, icon, () => go(next));
     node.disabled = next === shown;
     node.classList.add(forward ? "pull-next" : "pull-prev");
     return node;

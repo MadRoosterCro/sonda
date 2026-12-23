@@ -163,8 +163,10 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 .pull-band svg { display: block; width: 100%; height: var(--space-2); }
 .pull-band--open rect { cursor: pointer; }
 .pull-place { white-space: nowrap; }
-/* the read row keeps its room without a cursor, so the charts do not move under the mouse */
-.sd-readrow.is-idle { visibility: hidden; }
+/* a deviation stays on one line: its name is cut short before its seconds part */
+.dev-where { display: flex; gap: var(--space-1); min-width: 0; white-space: nowrap; }
+.dev-name { overflow: hidden; text-overflow: ellipsis; }
+.dev-range { flex: none; }
 .sd-trace .u-hz .u-cursor-x { border-right: 1px solid var(--line-strong); }
 .skeletons { display: grid; gap: var(--space-2); }
 

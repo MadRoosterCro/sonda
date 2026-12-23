@@ -11,6 +11,8 @@ const PICTURE = {
   metaSize: 13, metaLine: 18, textSize: 14, textLine: 20,
   // a panel: its name, the room under it, its chart, the room to the next
   nameSize: 12, nameLine: 16, nameRoom: 4, panelGap: 8,
+  // the band of full throttle over the first panel, and how solid `.state` is
+  bandHeight: 8, bandOpacity: 0.35,
   // the foot: its rule, the room above the text, the text
   footRule: 1, footRoom: 10, footSize: 12, footLine: 16,
 };
@@ -60,10 +62,12 @@ function hatchPattern(color, ratio) {
 }
 
 // How tall the picture is and where each part starts, from what it holds.
-function pictureLayout(panels, withDeviation) {
+function pictureLayout(panels, withDeviation, withBand) {
   const m = PICTURE;
   const head = m.pad;
-  const headEnd = head + m.titleLine + m.subLine + m.headRoom + m.headRule;
+  const band = head + m.titleLine + m.subLine + m.headRoom + m.headRule + m.gap;
+  const bandRoom = m.nameLine + m.nameRoom + m.bandHeight + m.panelGap;
+  const headEnd = band - m.gap + (withBand ? bandRoom : 0);
   // every panel but the last has no time axis under it
   const panel = m.nameLine + m.nameRoom + panelHeight({ timed: false });
   const first = headEnd + m.gap;
@@ -74,7 +78,7 @@ function pictureLayout(panels, withDeviation) {
   const deviation = withDeviation ? chartsEnd + m.gap : null;
   const foot = (withDeviation ? deviation + m.textLine : chartsEnd) + m.gap;
   const height = foot + m.footRule + m.footRoom + m.footLine + m.pad;
-  return { head, tops, deviation, foot, height };
+  return { head, band: withBand ? band : null, tops, deviation, foot, height };
 }
 
 // A name as it stands inside a sentence: with a small first letter, unless it is an
@@ -228,7 +232,8 @@ async function drawPicture(t, about) {
   const m = PICTURE;
   const colors = lightColors();
   await pictureFonts(about, colors);
-  const layout = pictureLayout(about.panels.length, Boolean(about.deviation));
+  const banded = Boolean(about.full && about.full.length);
+  const layout = pictureLayout(about.panels.length, Boolean(about.deviation), banded);
   const canvas = document.createElement("canvas");
   canvas.width = m.width * m.density;
   canvas.height = layout.height * m.density;
@@ -248,6 +253,7 @@ async function drawPicture(t, about) {
     },
   };
   const name = `600 ${m.nameSize}px ${colors.font}`;
+  if (banded) drawBand(ctx, t, about, layout.band, [view.room, name, colors.muted]);
   for (const [index, panel] of about.panels.entries()) {
     const top = layout.tops[index];
     pictureText(ctx, panelTitle(t, panel), m.pad, top + m.nameLine / 2, name, colors.muted);
@@ -260,6 +266,25 @@ async function drawPicture(t, about) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(PNG))), PNG);
   });
+}
+
+// The band of full throttle over the first panel, as wide as the plots under it.
+function drawBand(ctx, t, about, top, [room, font, color]) {
+  const m = PICTURE;
+  pictureText(ctx, t.fullThrottle, m.pad, top + m.nameLine / 2, font, color);
+  const left = m.pad + AXIS_ROOM;
+  const wide = m.width - m.pad - room - left;
+  const [from, to] = about.span;
+  const place = (at) => left + (Math.min(Math.max(at, from), to) - from) / (to - from) * wide;
+  ctx.save();
+  ctx.globalAlpha = m.bandOpacity;
+  ctx.fillStyle = color;
+  for (const stretch of about.full) {
+    const x = place(stretch.from);
+    const y = top + m.nameLine + m.nameRoom;
+    ctx.fillRect(x, y, Math.max(place(stretch.to) - x, 1), m.bandHeight);
+  }
+  ctx.restore();
 }
 
 // "Deviation:" in bold, then where and how far.

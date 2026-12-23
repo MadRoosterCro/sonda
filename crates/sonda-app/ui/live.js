@@ -187,14 +187,11 @@ function renderLive(t, live, view, on) {
   const { pane, cells } = pickList(t, live, view.locale, on.toggle);
   const traces = live.values.filter((value) => live.picks.includes(value.id)).map(liveTrace);
   const figure = el("figure", "sd-trace");
-  const readrow = el("div", "sd-readrow");
-  const show = (time) => {
-    showReadRow(readrow, view.chart, traces, time, view.locale);
-  };
-  const shown = { locale: view.locale, span: [-view.span, 0], nowLabel: t.now };
-  const { panels, charts } = stackedPanels(view.chart, traces.map(soloPanel), shown, show);
-  show(null);
-  figure.append(liveHead(t, live, view, on), readrow, panels);
+  // a setpoint is named with its figure under the cursor, which takes more room
+  const room = traces.some((trace) => trace.setpoint) ? NAME_ROOM : LABEL_ROOM;
+  const shown = { locale: view.locale, span: [-view.span, 0], nowLabel: t.now, room };
+  const { panels, charts } = stackedPanels(view.chart, traces.map(soloPanel), shown, () => {});
+  figure.append(liveHead(t, live, view, on), panels);
   framePicture(figure, view.common, view.saved, on.pictureActions);
   const side = el("div", "live-side");
   side.append(figure);

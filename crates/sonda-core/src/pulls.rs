@@ -3,9 +3,13 @@
 //! The limits are Sonda's own, not BMW's. They are in one place so that they can be
 //! tuned against real recordings.
 
-/// The pedal counts as fully pressed from here up, in percent. The pedal's value
-/// does not reach 100 on every car, so this is under it.
-pub const PULL_PEDAL_PCT: f64 = 90.0;
+/// The pedal counts as fully pressed from this share of the highest reading in the
+/// recording. A floored pedal does not read 100 percent on every car: the one car
+/// tried reads 91.
+pub const PULL_PEDAL_SHARE: f64 = 0.9;
+/// A recording whose highest pedal reading is under this, in percent, was never at
+/// full throttle and has no pulls.
+pub const PULL_PEDAL_FLOOR_PCT: f64 = 70.0;
 /// A pull lasts at least this long, in seconds.
 pub const PULL_MIN_S: f64 = 2.0;
 /// The pedal let go for less than this, as in a gear change, does not end a pull.
@@ -57,12 +61,17 @@ impl Run {
 /// the order of the recording. A pull at the end of the recording ends with it.
 pub fn find(pedal: &[(f64, f64)]) -> Vec<Pull> {
     let mut found = Vec::new();
+    let most = pedal.iter().map(|row| row.1).fold(f64::MIN, f64::max);
+    if most < PULL_PEDAL_FLOOR_PCT {
+        return found;
+    }
+    let limit = most * PULL_PEDAL_SHARE;
     let mut open: Option<Run> = None;
     for &(at, pct) in pedal {
         if open.as_ref().is_some_and(|run| run.over_by(at)) {
             found.extend(open.take().and_then(|run| run.pull()));
         }
-        let full = pct >= PULL_PEDAL_PCT;
+        let full = pct >= limit;
         match open.as_mut() {
             Some(run) if full => (run.to, run.lifted, run.seen) = (at, None, at),
             Some(run) => (run.lifted, run.seen) = (run.lifted.or(Some(at)), at),
@@ -113,11 +122,38 @@ mod tests {
     }
 
     #[test]
+    fn full_throttle_is_measured_against_the_furthest_the_pedal_went() {
+        // a car whose floored pedal reads 78: 72 is over nine tenths of it, 69 is not
+        let floored = |pct: f64| {
+            rows(
+                10.0,
+                move |t| if (2.0..6.0).contains(&t) { pct } else { 78.0 },
+            )
+        };
+        let held = |t: f64| if (2.0..6.0).contains(&t) { 78.0 } else { 20.0 };
+        assert_eq!(spans(&rows(10.0, held)), [(2.0, 5.8)]);
+        assert_eq!(spans(&floored(72.0)), [(0.0, 10.0)]);
+        assert_eq!(spans(&floored(69.0)), [(0.0, 1.8), (6.0, 10.0)]);
+        // a pedal that never passes 40 percent was not at full throttle at all
+        assert!(find(&rows(30.0, |t| if t > 5.0 { 40.0 } else { 10.0 })).is_empty());
+        assert!(find(&rows(30.0, |_| 69.9)).is_empty());
+        assert_eq!(spans(&rows(30.0, |_| 70.0)).len(), 1);
+    }
+
+    #[test]
     fn one_pull_runs_from_its_first_full_row_to_its_last() {
         let pedal = |t: f64| if (5.0..=9.0).contains(&t) { 91.0 } else { 20.0 };
         assert_eq!(spans(&rows(20.0, pedal)), [(5.0, 9.0)]);
         // exactly at the limit is full, just under it is not
-        let edge = |t: f64| if (5.0..=9.0).contains(&t) { 90.0 } else { 89.9 };
+        // (nine tenths of the highest reading, 100)
+        let top = |t: f64, low: f64| if t > 19.0 { 100.0 } else { low };
+        let edge = |t: f64| {
+            if (5.0..=9.0).contains(&t) {
+                90.0
+            } else {
+                top(t, 89.9)
+            }
+        };
         assert_eq!(spans(&rows(20.0, edge)), [(5.0, 9.0)]);
         // held from the row at 5.0 until the one at 7.0 is under the limit: 2 s
         let short = |t: f64| if (4.9..6.9).contains(&t) { 95.0 } else { 0.0 };

@@ -1,12 +1,5 @@
 // Interface text in both languages. Text that comes from the core is already translated.
 
-// The Croatian names of the compared values after "na", by the value's id: the name
-// the core gives is in the nominative, which cannot stand there.
-const HR_ON_VALUE = {
-  boost: "tlaku punjenja", rail: "tlaku u railu", torque: "momentu", egr: "EGR-u",
-  vgt: "lopaticama turba",
-};
-
 const STRINGS = {
   en: {
     ipHint: "Leave empty to find the car automatically.",
@@ -180,11 +173,11 @@ const STRINGS = {
       pullWords: (rule) => (rule === "one" ? "full-throttle pull" : "full-throttle pulls"),
       deviationIn: (pulls) => `deviation in ${pulls}`,
       noPulls: "0 full-throttle pulls",
-      pullRule: "A pull is the accelerator pedal at 90% or more for at least 2 seconds. These are Sonda's limits, not BMW's.",
+      pullRule: "A pull is the accelerator pedal near the top of its travel (90% of the highest reading in the recording) for at least 2 seconds. These are Sonda's limits, not BMW's.",
       deviationWords: (rule) => (rule === "one" ? "deviation" : "deviations"),
       valueWords: (rule) => (rule === "one" ? "value" : "values"),
       across: (values) => `across ${values}`,
-      largestOn: (percent, value) => `largest ${percent} on ${value.name}`,
+      largest: (name, percent) => `largest: ${name} ${percent}`,
       cleanSome: (n, all) => `Compared for the ${n} of ${all} values the car gives a setpoint for. The others show actual only.`,
       noSetpoint: "Nothing to compare: the car gave no setpoint for these values.",
       rule: "A stretch is marked when actual is more than 15 % from the setpoint for at least 1 second, and by more than a small fixed amount. Those limits are Sonda's own, not BMW's. A mark is a place to look, not a diagnosis.",
@@ -510,11 +503,11 @@ const STRINGS = {
       pullWords: (rule) => (rule === "few" ? "vuče punim gasom" : "vuča punim gasom"),
       deviationIn: (pulls) => `u ${pulls} odstupanje`,
       noPulls: "0 vuča punim gasom",
-      pullRule: "Vuča je papučica gasa na 90 % ili više barem 2 sekunde. To su granice Sonde, nisu BMW-ove.",
+      pullRule: "Vuča je papučica gasa pri vrhu hoda (90 % najvećeg očitanja u snimci) barem 2 sekunde. To su granice Sonde, nisu BMW-ove.",
       deviationWords: (rule) => (rule === "one" ? "odstupanje" : "odstupanja"),
       valueWords: (rule) => ({ one: "veličini", few: "veličine" }[rule] || "veličina"),
       across: (values) => `na ${values}`,
-      largestOn: (percent, value) => `najveće ${percent} na ${HR_ON_VALUE[value.id] || value.name}`,
+      largest: (name, percent) => `najveće: ${name} ${percent}`,
       cleanSome: (n, all) => `Uspoređeno kod ${n} od ${all} veličina za koje auto daje zadano. Ostale pokazuju samo stvarno.`,
       noSetpoint: "Nema usporedbe: auto za ove veličine nije dao zadano.",
       rule: "Dio se označava kad je stvarno više od 15 % udaljeno od zadanog barem 1 sekundu, i to za više od malog fiksnog iznosa. Te su granice Sondine, nisu BMW-ove. Oznaka je mjesto koje treba pogledati, a ne dijagnoza.",

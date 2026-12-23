@@ -45,6 +45,9 @@ test("durations, sizes and counts are written as the design system shows them", 
   const duration = ui("durationText");
   assert.equal(duration(42), "0 min 42 s");
   assert.equal(duration(724), "12 min 04 s");
+  // whole minutes without their zero seconds
+  assert.equal(duration(60), "1 min");
+  assert.equal(duration(1200), "20 min");
   assert.equal(duration(4324), "1 h 12 min");
   assert.equal(duration(null), "\u2014");
   const size = ui("sizeText");

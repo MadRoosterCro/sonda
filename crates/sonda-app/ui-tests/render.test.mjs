@@ -72,21 +72,6 @@ test("a day from the core is written in the language's own way", () => {
   assert.equal(said.engine, null);
 });
 
-test("a reading is taken only from a sample as near as its neighbours are", () => {
-  const at = ui("sampleAt");
-  const times = [40, 40.2, 40.4, 52];
-  assert.equal(at(times, 40.25), 1);
-  // far past the end, or before the start, there is nothing to read
-  assert.equal(at(times, 90), -1);
-  assert.equal(at(times, 10), -1);
-  // inside a long hole the nearer end is still a neighbour's reach away
-  assert.equal(at(times, 50), 3);
-  assert.equal(at([0, 10, 10.2], 4), 0);
-  assert.equal(at([], 1), -1);
-  assert.equal(at([5], 5), 0);
-  assert.equal(at([5], 5.1), -1);
-});
-
 test("the arrow keys step along every moment any panel has", () => {
   const traces = [{ t: [40, 41] }, { t: [0, 41, 90] }];
   assert.deepEqual(plain(ui("allTimes")(traces)), [0, 40, 41, 90]);
@@ -142,13 +127,13 @@ test("the summary counts deviations and values, and names the largest", () => {
   const calm = { id: "rail", label: "Tlak u railu", setpoint: [1], gaps: [] };
   assert.deepEqual(told(hr, [boost, egr, rpm], "hr"), {
     count: 1, said: "vuča punim gasom, u 1 odstupanje",
-    detail: "najveće \u221261 % na tlaku punjenja",
+    detail: "najveće: tlak punjenja \u221261 %",
   });
   // without a pull, or without a pedal to know them by, the recording is told whole
   for (const none of [[], null]) {
     assert.deepEqual(told(hr, [boost, egr, rpm], "hr", none), {
       count: 3, said: "odstupanja na 2 veličine",
-      detail: "0 vuča punim gasom \u00b7 najveće \u221261 % na tlaku punjenja",
+      detail: "0 vuča punim gasom \u00b7 najveće: tlak punjenja \u221261 %",
     });
   }
   // nothing to compare: the pulls are counted all the same
@@ -160,14 +145,14 @@ test("the summary counts deviations and values, and names the largest", () => {
   const pulls = [{ from: 0, to: 2 }, { from: 10, to: 14 }, { from: 20, to: 30 }];
   assert.deepEqual(told(en, [{ ...boost, label: "Boost pressure" }], "en", pulls), {
     count: 3, said: "full-throttle pulls, deviation in 1",
-    detail: "largest \u221261% on boost pressure",
+    detail: "largest: boost pressure \u221261%",
   });
   assert.deepEqual(counted(hr, [egr, calm], "hr"), {
-    count: 1, said: "odstupanje na 1 veličini", detail: "najveće +38 % na EGR-u",
+    count: 1, said: "odstupanje na 1 veličini", detail: "najveće: EGR +38 %",
   });
   const english = { ...boost, label: "Boost pressure" };
   assert.deepEqual(counted(en, [english, calm], "en"), {
-    count: 2, said: "deviations across 1 value", detail: "largest \u221261% on boost pressure",
+    count: 2, said: "deviations across 1 value", detail: "largest: boost pressure \u221261%",
   });
   // nothing found, where everything or only a part could be compared, or nothing
   assert.deepEqual(counted(hr, [calm], "hr"), { count: 0, said: "Nema odstupanja", detail: "" });
@@ -191,13 +176,29 @@ test("a value axis has from three to five round figures", () => {
   assert.deepEqual(plain(figures(5, 5)), [5]);
 });
 
-test("the read row is empty without a cursor and names the setpoint at one", () => {
-  const t = ui("STRINGS").en.analysis;
-  const trace = {
-    label: "Boost pressure", unit: "kPa", t: [0, 1], actual: [100, 150], setpoint: [110, 160],
-  };
-  assert.equal(ui("readChips")(t, [trace], null, "en").length, 0);
-  assert.equal(t.setpoint, "Setpoint");
+test("a line's name carries its figure under the cursor, and the setpoint is named so", () => {
+  const read = ui("readText");
+  assert.equal(ui("STRINGS").en.analysis.setpoint, "Setpoint");
+  // without a figure only the name; the setpoint has no unit and a live line no name
+  assert.equal(read("Boost pressure", null, "en", "kPa"), "Boost pressure");
+  assert.equal(read("Tlak punjenja", 185.24, "hr", "kPa"), "Tlak punjenja 185,2 kPa");
+  assert.equal(read("Zadano", 280, "hr", ""), "Zadano 280");
+  assert.equal(read("", 1850, "en", "rpm"), "1,850 rpm");
+  // a value read less often is read from its nearest row, while that is near enough
+  const near = ui("valueNear");
+  const times = [0, 0.5, 1, 1.5, 6, 9];
+  const values = [10, undefined, undefined, 40, undefined, undefined];
+  assert.equal(near(times, values, 0), 10);
+  assert.equal(near(times, values, 1), 10);
+  assert.equal(near(times, values, 2), 40);
+  assert.equal(near(times, values, 4), null);
+  assert.equal(near(times, values, null), null);
+  assert.equal(near(times, null, 1), null);
+  // the room for it is measured with the longest figure the line can show
+  const widest = ui("widestRead");
+  assert.equal(widest("EGR", [3, 12.5, 99], "en", "%"), "EGR 99.9 %");
+  assert.equal(widest("Torque", [-120, 80], "en", "Nm"), "Torque -120.9 Nm");
+  assert.equal(widest("Torque", [null], "en", "Nm"), "Torque");
 });
 
 test("the power panel says the figure, the share, or why there is none", () => {
@@ -609,6 +610,12 @@ test("a picture grows with its panels and has room for a deviation only when the
   assert.equal(four.tops[1] - four.tops[0], panel + m.panelGap);
   assert.equal(four.height - one.height, 3 * (panel + m.panelGap));
   assert.equal(one.deviation, null);
+  // a pull has the band of full throttle over its first panel, and is taller by it
+  const banded = layout(1, false, true);
+  const band = m.nameLine + m.nameRoom + m.bandHeight + m.panelGap;
+  assert.equal(one.band, null);
+  assert.equal(banded.tops[0] - banded.band, band);
+  assert.equal(banded.height - one.height, band);
   const told = layout(1, true);
   assert.equal(told.deviation, one.tops[0] + panel + axis + m.gap);
   assert.equal(told.height - one.height, m.textLine + m.gap);
@@ -685,7 +692,7 @@ test("a deviation belongs to the pull it touches, or to none", () => {
   // its row names the pull and counts the seconds from the pull's start
   const t = ui("STRINGS").hr.analysis;
   const entry = { trace: { label: "Tlak punjenja" }, gap: { from: 21.5, to: 24 }, pull: 1 };
-  const place = (one) => ui("gapPlace")(t, one, pulls, "hr");
-  assert.equal(place(entry), "vuča 2 \u00b7 Tlak punjenja \u00b7 1,5\u20134 s");
-  assert.equal(place({ ...entry, pull: -1 }), "Tlak punjenja \u00b7 21,5\u201324 s");
+  const place = (one) => plain(ui("gapPlace")(t, one, pulls, "hr"));
+  assert.deepEqual(place(entry), ["vuča 2 \u00b7 Tlak punjenja", "1,5\u20134 s"]);
+  assert.deepEqual(place({ ...entry, pull: -1 }), ["Tlak punjenja", "21,5\u201324 s"]);
 });

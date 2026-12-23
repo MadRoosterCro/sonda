@@ -165,7 +165,7 @@ App:
   Every deviation is also written as text under the chart, whichever panels are drawn.
   The icon button in the head (and the F key, or a double click) makes the charts
   large, as the design system's `ScreenGrafVeliki` sets out: the panels over the
-  whole content area, a row of what the cursor is over, and the list of marked
+  whole content area, the figures under the cursor by the lines, and the list of marked
   stretches, which moves the cursor when clicked. The arrow keys move the cursor a
   sample, with Shift a second. Esc or the icon puts the screen back. Nothing is dimmed
   or switched off: the navigation and the connection bar stay.
@@ -181,21 +181,23 @@ App:
   another read starts; it does not run during a recording, and starting a recording
   waits for it to end.
 - The analysis finds the pulls of a recording (`sonda-core/src/pulls.rs`): the
-  accelerator pedal at 90 % or more for at least 2 seconds, where a lift shorter
+  accelerator pedal at nine tenths or more of the highest reading in the recording
+  for at least 2 seconds (a recording whose highest reading is under 70 % has no
+  pulls), where a lift shorter
   than 0.5 s, as in a gear change, does not end the pull, and pedal readings more
   than 2 s apart are not one pull. The limits are Sonda's own and are constants in that file.
   The report holds the pulls as seconds from and to, or null for a recording without
   the pedal. On the one real drive at hand the pedal reads 91 % when fully pressed,
-  so the limit has little room under it; the power estimate takes full throttle as
-  90 % of the furthest the pedal went instead.
+  which is why the limit is a share of the highest reading and not a fixed percent.
 - The window shows the pulls (`ui/pulls.js`). The summary counts them and says in
   how many a deviation is; a recording without one says "0 full-throttle pulls" and
   is told as before. The head of the charts steps from the whole recording through
-  each pull, a band above the panels marks full throttle, and a pull is drawn with a
+  each pull (PageUp, PageDown, and Home for the whole), a band above the panels and
+  on the picture of a pull marks full throttle, and a pull is drawn with a
   second before and after it and its seconds counted from its start. The deviation
   list names the pull of each row, and a click opens that pull. A picture of one pull
   is titled "Pull n of m" and its file name ends in `_p` and the pull's number. A row
-  of the recordings list says how many pulls an analysis found; the list's cache
+  of the recordings list says after its duration how many pulls an analysis found; the list's cache
   file keeps that count.
 - Dates in English name the month and put the day first ("22 Dec 2026"), on the
   screen, in a picture and in print; Croatian keeps "22. 12. 2026.". File names keep
@@ -324,8 +326,11 @@ App:
 - Analysis additions: a summary above the charts gives the number of marked
   deviations, in how many values, and the largest. The
   deviations are a list under the charts (beside them in the large view), each with
-  its value, its seconds and its percent, and a click puts the cursor there. The row
-  of figures under the cursor is shown only while there is a cursor. A value axis has
+  its value, its seconds and its percent, and a click puts the cursor there. There is
+  no row of figures over the charts: while the cursor is set, the names at the ends
+  of the lines carry the figures there and a plate on the time axis the moment, in
+  the analysis and in the live chart. The room for the names is as wide as the
+  longest figure needs, so the charts keep their width. A value axis has
   three to five figures in round steps. The names of the values come from the core in
   the language asked for, so a change of language reads the open recording again;
   the commanded figure is called "Setpoint" in English. While choosing recordings,

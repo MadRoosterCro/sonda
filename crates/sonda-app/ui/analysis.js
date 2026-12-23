@@ -187,11 +187,7 @@ function dismissedPanels() {
 // How long the shown stretch is: in seconds while it is under a minute.
 function lengthText(span) {
   const seconds = Math.round(span[1] - span[0]);
-  if (seconds < SECONDS_PER_MINUTE) return `${seconds} s`;
-  const minutes = seconds / SECONDS_PER_MINUTE;
-  // whole minutes are said without their zero seconds
-  const whole = Number.isInteger(minutes) && minutes < MINUTES_PER_HOUR;
-  return whole ? `${minutes} min` : durationText(seconds);
+  return seconds < SECONDS_PER_MINUTE ? `${seconds} s` : durationText(seconds);
 }
 
 function analysisPicture(t, recording, pinned) {
@@ -220,6 +216,8 @@ function analysisPicture(t, recording, pinned) {
     // only what the recording itself says: the car now connected may be another
     vin: whole.vin ? `${t.conn.vin} ${whole.vin}` : null,
     panels, span: seen.span, pinned, locale: t.locale,
+    // the band of full throttle goes with a pull, which is drawn with a second around it
+    full: at === null ? null : seen.full,
     deviation: deviationLine(
       t.picture, panels, t.locale, allGaps(shownTraces(seen.data)).length,
     ),
@@ -241,6 +239,38 @@ function shownPull(name) {
   const data = state.results.analysis;
   const count = data && data.name === name && data.pulls ? data.pulls.length : 0;
   return pull && pull.name === name && pull.index < count ? pull.index : null;
+}
+
+// Shows one pull of the recording, or all of it for null.
+function showPull(name, index) {
+  // the charts are built anew: focus goes back to where the step came from
+  const active = document.activeElement;
+  const from = [".pull-next", ".pull-prev"].find((one) => active && active.matches(one));
+  const panels = active && active.matches(".trace-panels");
+  state.shelf.pull = index === null ? null : { name, index };
+  mountShelf();
+  const inside = active && Boolean(active.closest("figure.sd-trace"));
+  const step = (one) => byId("result").querySelector(`${one}:not(:disabled)`);
+  // at the last pull its button is switched off: the other one takes the focus
+  const button = (from && step(from)) || step(".pull-prev") || step(".pull-next");
+  const focus = panels ? step(".trace-panels") : button;
+  if (focus && inside) focus.focus();
+}
+
+// The keys that step through the pulls of the open recording. Answers whether the
+// key made a step. In the list and wherever else the keys scroll, they are left be.
+function pullKey(event) {
+  const { key, target } = event;
+  const charts = target instanceof Element && target.closest("figure.sd-trace");
+  if (!charts && target !== document.body) return false;
+  const data = state.results.analysis;
+  const name = state.recording;
+  const count = data && data.name === name && data.pulls ? data.pulls.length : 0;
+  if (!count || !Object.values(PULL_KEYS).includes(key) || !sizeControl()) return false;
+  const shown = shownPull(name);
+  const next = key === PULL_KEYS.whole ? null : pullStep(count, shown, key === PULL_KEYS.next);
+  if (next !== shown) showPull(name, next);
+  return next !== shown;
 }
 
 function chartControls(t, recording, large) {
@@ -266,18 +296,7 @@ function chartControls(t, recording, large) {
     ),
     resize: () => setLarge(!large),
     pull: shownPull(recording.name),
-    setPull: (index) => {
-      // the charts are built anew: focus goes back to where the step came from
-      const active = document.activeElement;
-      const from = [".pull-next", ".pull-prev"].find((one) => active && active.matches(one));
-      state.shelf.pull = index === null ? null : { name: recording.name, index };
-      mountShelf();
-      const inside = active && Boolean(active.closest("figure.sd-trace"));
-      const step = (one) => byId("result").querySelector(`${one}:not(:disabled)`);
-      // at the last pull its button is switched off: the other one takes the focus
-      const focus = (from && step(from)) || step(".pull-prev") || step(".pull-next");
-      if (focus && inside) focus.focus();
-    },
+    setPull: (index) => showPull(recording.name, index),
     picture: pictureOf(job.key),
     pictureActions: pictureActions(t.picture, job),
     savePicture: (pinned) => {
@@ -840,6 +859,7 @@ function shelfKey(event) {
   let taken = false;
   const plain = !held && !event.altKey && !typing;
   if (event.key === "Escape") taken = escapeShelf();
+  else if (plain && !event.shiftKey && pullKey(event)) taken = true;
   else if (key === "f" && plain && !shelf.large && sizeControl()) {
     setLarge(true);
     taken = true;

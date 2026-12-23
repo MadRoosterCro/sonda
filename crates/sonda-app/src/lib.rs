@@ -36,7 +36,9 @@ const MAX_LABEL_CHARS: usize = 40;
 /// The file in the app's own cache folder that holds the figures of recordings.
 /// Where a reply carries the files it could not save.
 const UNSAVED_KEY: &str = "unsaved";
-const FIGURES_FILE: &str = "recordings.json";
+/// The cache of the recordings list. Its number goes up when a figure in it is
+/// worked out by another rule, so that figures of the old rule are not shown.
+const FIGURES_FILE: &str = "recordings-2.json";
 /// Far more recordings than one request of the window can name in earnest.
 const MAX_NAMES: usize = 2000;
 

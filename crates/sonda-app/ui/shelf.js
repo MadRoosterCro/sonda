@@ -64,7 +64,11 @@ function rowTime(t, recording, view) {
   const dated = view.sort === "longest" && start;
   const node = el("div", "sd-item__t", dated ? `${shortDate(start, view.locale)} ${time}` : time);
   const length = view.live ? t.liveLength : durationText(recording.durationS);
-  node.append(el("span", "sd-item__dur", `\u00b7 ${length}`));
+  // the pulls are known once the recording was analysed
+  const pulls = view.live || recording.pulls === null
+    ? []
+    : [counted(t.pullCountWords, recording.pulls, view.locale)];
+  node.append(el("span", "sd-item__dur", `\u00b7 ${[length, ...pulls].join(DOT)}`));
   if (view.live) node.append(status("live", t.live));
   else if (recording.sim) node.append(status("caution", t.simulated));
   return node;
@@ -82,10 +86,6 @@ function rowMeta(t, recording, view) {
   const meta = el("div", "sd-item__meta");
   const size = view.live ? DASH : sizeText(recording.size, view.locale);
   meta.append(rowsText(t, recording.rows, view.locale), el("br"), size);
-  // known once the recording was analysed
-  if (recording.pulls !== null) {
-    meta.append(el("br"), counted(t.pullCountWords, recording.pulls, view.locale));
-  }
   return meta;
 }
 

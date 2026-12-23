@@ -121,6 +121,10 @@ function durationText(seconds) {
   const whole = Math.round(seconds);
   const minutes = Math.floor(whole / SECONDS_PER_MINUTE);
   const rest = String(whole % SECONDS_PER_MINUTE).padStart(2, "0");
+  // whole minutes are said without their zero seconds
+  if (minutes < MINUTES_PER_HOUR && minutes && whole % SECONDS_PER_MINUTE === 0) {
+    return `${minutes} min`;
+  }
   if (minutes < MINUTES_PER_HOUR) return `${minutes} min ${rest} s`;
   const left = String(minutes % MINUTES_PER_HOUR).padStart(2, "0");
   return `${Math.floor(minutes / MINUTES_PER_HOUR)} h ${left} min`;

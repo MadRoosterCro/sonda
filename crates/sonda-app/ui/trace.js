@@ -38,7 +38,20 @@ const CHART_TOP_ROOM = 8;
 const CURSOR_POINT_RADIUS = 4;
 const CURSOR_POINT_WIDTH = 2;
 const SYNC_KEY = "sonda-traces";
+// The width of the surface-coloured edge around the percent of a deviation.
+const PERCENT_HALO = 4;
 const LABEL_ROOM = 76;
+// A reading stands for the rows around it for this long, in seconds: the core holds
+// a value asked less often than the others as long.
+const READ_HOLD_S = 2;
+// From the end of a line to its name.
+const LABEL_LEAD = 8;
+// The decimal the widest reading is measured with, and the room left after it.
+const WIDEST_DECIMAL = 0.9;
+const READ_SPARE = 6;
+// The plate with the cursor's moment on the time axis: its height and side padding.
+const PLATE_HEIGHT = 18;
+const PLATE_PAD = 5;
 // The room beside a panel of several values, whose lines are named in full.
 const NAME_ROOM = 128;
 // The least room between the names of two lines that end close together.
@@ -167,11 +180,76 @@ function lineName(t, trace) {
   return trace.estimate ? t.powerEstimate : t.actual;
 }
 
+// The row of a chart the cursor is at, or null without a cursor.
+function cursorIndex(plot) {
+  return Number.isInteger(plot.cursor.idx) ? plot.cursor.idx : null;
+}
+
+// The figure of a line at row `index` of the times its panel shares, or null. A
+// value read less often than the others has no figure at most rows: the nearest
+// one stands for it, while it is no further than a reading holds.
+function valueNear(times, values, index) {
+  if (index === null || !values) return null;
+  const near = (step) => {
+    let at = index;
+    while (at >= 0 && at < values.length && isMissing(values[at])) at += step;
+    const within = at >= 0 && at < values.length;
+    return within && Math.abs(times[at] - times[index]) <= READ_HOLD_S ? at : null;
+  };
+  const found = [near(-1), near(1)].filter((at) => at !== null);
+  if (!found.length) return null;
+  const off = (at) => Math.abs(times[at] - times[index]);
+  return values[found.reduce((best, at) => (off(at) < off(best) ? at : best))];
+}
+
+// What a line says where it ends: its name, and with a figure under the cursor
+// that figure too.
+function readText(name, value, locale, unit) {
+  if (value === null) return name;
+  return [name, formatNumber(value, locale), unit].filter(Boolean).join(" ");
+}
+
+// The longest that `readText` can get for these values: the furthest figures with a
+// decimal.
+function widestRead(name, values, locale, unit) {
+  const known = (values || []).filter((value) => !isMissing(value));
+  if (!known.length) return name;
+  const long = (value) => Math.trunc(value) + (value < 0 ? -WIDEST_DECIMAL : WIDEST_DECIMAL);
+  // a long recording has more values than a call takes as arguments
+  const least = known.reduce((a, b) => Math.min(a, b));
+  const most = known.reduce((a, b) => Math.max(a, b));
+  const texts = [least, most].map((value) => readText(name, long(value), locale, unit));
+  return texts[0].length > texts[1].length ? texts[0] : texts[1];
+}
+
+// The moment under the cursor, on a small plate over the time axis.
+function drawMoment(plot, time, colors, locale) {
+  const { ctx, bbox } = plot;
+  const ratio = colors.ratio;
+  const text = `${formatNumber(time, locale)} s`;
+  ctx.save();
+  ctx.font = `600 ${AXIS_FONT_PX * ratio}px ${colors.font}`;
+  const [pad, tall] = [PLATE_PAD * ratio, PLATE_HEIGHT * ratio];
+  const wide = ctx.measureText(text).width + 2 * pad;
+  const middle = plot.valToPos(time, "x", true);
+  const left = Math.min(Math.max(middle - wide / 2, bbox.left), bbox.left + bbox.width - wide);
+  const top = bbox.top + bbox.height + AXIS_GAP * ratio;
+  ctx.fillStyle = colors.ink;
+  ctx.fillRect(left, top, wide, tall);
+  ctx.fillStyle = colors.surface;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, left + wide / 2, top + tall / 2);
+  ctx.restore();
+}
+
 // Names the lines where they end, in place of a legend. Close ends are moved apart.
+// Under the cursor the names carry the figures there.
 function drawLabels(plot, t, trace, colors, locale) {
+  const index = cursorIndex(plot);
   const ratio = colors.ratio;
   const ctx = plot.ctx;
-  const x = plot.bbox.left + plot.bbox.width + 8 * ratio;
+  const x = plot.bbox.left + plot.bbox.width + LABEL_LEAD * ratio;
   const at = (values) => {
     const value = values ? lastValue(values) : null;
     return value === null ? null : plot.valToPos(value, "y", true);
@@ -191,9 +269,12 @@ function drawLabels(plot, t, trace, colors, locale) {
   ctx.textBaseline = "middle";
   // a live line is named by its newest figure, a recorded one by what it is
   const newest = `${formatNumber(lastValue(trace.actual), locale)} ${trace.unit}`;
+  const name = trace.live ? "" : lineName(t, trace);
+  const figure = (values) => valueNear(trace.t, values, index);
+  const read = readText(name, figure(trace.actual), locale, trace.unit);
   for (const [y, text, weight, color] of [
-    [commanded, t.setpoint, 400, colors.muted],
-    [actual, trace.live ? newest : lineName(t, trace), 600, colors.ink],
+    [commanded, readText(t.setpoint, figure(trace.setpoint), locale, ""), 400, colors.muted],
+    [actual, read || newest, 600, colors.ink],
   ]) {
     if (y === null) continue;
     ctx.font = `${weight} ${12 * ratio}px ${colors.font}`;
@@ -231,8 +312,9 @@ function spreadPlaces(places, room) {
 }
 
 // Names each line of a panel of several values where it ends, in its own colour and
-// with its own mark.
-function drawNames(plot, lines, colors) {
+// with its own mark, and with its figure under the cursor.
+function drawNames(plot, lines, colors, locale) {
+  const at = cursorIndex(plot);
   const ratio = colors.ratio;
   const ctx = plot.ctx;
   const strokes = lineStrokes(colors);
@@ -251,7 +333,8 @@ function drawNames(plot, lines, colors) {
     ctx.beginPath();
     END_MARKS[index](ctx, lastX(plot, line), ends[index], END_MARK_RADIUS * ratio);
     ctx.fill();
-    ctx.fillText(line.label, plot.bbox.left + plot.bbox.width + 8 * ratio, places[index]);
+    const text = readText(line.label, valueNear(line.t, line.actual, at), locale, line.unit);
+    ctx.fillText(text, plot.bbox.left + plot.bbox.width + LABEL_LEAD * ratio, places[index]);
   });
   ctx.restore();
 }
@@ -290,8 +373,14 @@ function drawGaps(plot, trace, colors, locale) {
       const index = samples.reduce((best, next) => (off(next) < off(best) ? next : best));
       y = plot.valToPos((trace.actual[index] + trace.setpoint[index]) / 2, "y", true);
     }
+    // the figure stands on the surface's colour, so the hatch does not run through it
+    const [text, x] = [percentText(gap.percent, locale), plot.valToPos(middle, "x", true)];
+    ctx.lineJoin = "round";
+    ctx.lineWidth = PERCENT_HALO * ratio;
+    ctx.strokeStyle = colors.surface;
+    ctx.strokeText(text, x, y);
     ctx.fillStyle = colors.danger;
-    ctx.fillText(percentText(gap.percent, locale), plot.valToPos(middle, "x", true), y);
+    ctx.fillText(text, x, y);
   }
   ctx.restore();
 }
@@ -433,14 +522,23 @@ function chartOptions(t, lines, view, onIndex) {
   const slots = lineSlots(lines);
   const drawn = slots.map((slot) => slot.actual);
   const pinned = view.still ? view.still.pinned : null;
+  const read = { index: null };
   const hooks = {
-    setCursor: [(plot) => onIndex(Number.isInteger(plot.cursor.idx) ? plot.cursor.idx : null)],
+    // the names by the lines read the row under the cursor, so they are drawn again
+    setCursor: [(plot) => {
+      const index = cursorIndex(plot);
+      if (index !== read.index) plot.redraw(false);
+      read.index = index;
+      onIndex(index);
+    }],
     draw: [(plot) => {
       for (const line of lines.filter((one) => one.setpoint)) {
         drawGaps(plot, line, colors, locale);
       }
-      if (lines.length > 1) drawNames(plot, lines, colors);
+      if (lines.length > 1) drawNames(plot, lines, colors, locale);
       else drawLabels(plot, t, lines[0], colors, locale);
+      const index = cursorIndex(plot);
+      if (index !== null && timedPanel(view)) drawMoment(plot, lines[0].t[index], colors, locale);
       if (Number.isFinite(pinned)) drawPinned(plot, lines, pinned, colors);
     }],
   };
@@ -488,14 +586,6 @@ function sweepCharts() {
   liveCharts = liveCharts.filter((entry) => entry.holder.isConnected);
 }
 
-function gapList(t, trace, locale) {
-  const seconds = (v) => formatNumber(Math.round(v * 10) / 10, locale);
-  return trace.gaps.map((gap) => {
-    const off = percentText(gap.percent, locale);
-    return el("p", "note", t.gap(off, seconds(gap.from), seconds(gap.to)));
-  });
-}
-
 // A small button with only an icon: it makes the charts large, or small again.
 function sizeButton(t, kind, run) {
   const label = kind === "expand" ? t.enlarge : t.shrink;
@@ -525,39 +615,6 @@ function chartHolder(t, panel, view, onTime) {
   return { holder, chart };
 }
 
-// What the cursor is over, one chip for each line of each panel, after the time.
-// The row of figures under the cursor. Without a cursor there is nothing to read and
-// nothing is seen, but the row keeps its room: charts that moved down as the mouse
-// came over them would slip from under it.
-function showReadRow(readrow, t, traces, time, locale) {
-  const idle = time === null;
-  const first = traces.length && traces[0].t.length ? traces[0].t[0] : 0;
-  readrow.classList.toggle("is-idle", idle);
-  readrow.setAttribute("aria-hidden", String(idle));
-  readrow.replaceChildren(...readChips(t, traces, idle ? first : time, locale));
-}
-
-function readChips(t, traces, time, locale) {
-  if (time === null) return [];
-  const chip = (name, text) => {
-    const node = el("span", "sd-chip");
-    node.append(el("b", "", name), text);
-    return node;
-  };
-  const chips = [chip("T", `${formatNumber(time, locale)} s`)];
-  for (const trace of traces) {
-    const index = sampleAt(trace.t, time);
-    const value = (values) => {
-      const found = index < 0 || !values ? null : values[index];
-      return found === null ? DASH : `${formatNumber(found, locale)} ${trace.unit}`;
-    };
-    chips.push(chip(trace.label, value(trace.actual)));
-    const asked = `${trace.label} \u00b7 ${t.setpoint}`;
-    if (trace.setpoint) chips.push(chip(asked, value(trace.setpoint)));
-  }
-  return chips;
-}
-
 // The sample of a sorted list of times that is closest to `time`.
 function nearestIndex(times, time) {
   let best = 0;
@@ -565,16 +622,6 @@ function nearestIndex(times, time) {
     if (Math.abs(at - time) < Math.abs(times[best] - time)) best = index;
   });
   return best;
-}
-
-// The sample a reading at `time` may be taken from, or -1: each trace has its own
-// times, and a sample further away than its neighbours are is not a reading of it.
-function sampleAt(times, time) {
-  if (!times.length) return -1;
-  const index = nearestIndex(times, time);
-  const apart = (a, b) => (a < 0 || b >= times.length ? 0 : times[b] - times[a]);
-  const reach = Math.max(apart(index - 1, index), apart(index, index + 1));
-  return Math.abs(times[index] - time) <= reach ? index : -1;
 }
 
 // Every moment any panel has a sample for, in order: what the arrow keys step along.
@@ -599,7 +646,7 @@ function steppedTime(times, time, forward, long) {
 }
 
 // The list of marked stretches beside the large charts. A click goes to one.
-// A deviation as its row says it: the pull it is in, the value, and its seconds,
+// A deviation as its row says it: the pull it is in and the value, then its seconds,
 // counted from the pull's start when it is in one.
 function gapPlace(t, entry, pulls, locale) {
   const tenth = (value) => formatNumber(Math.round(value * 10) / 10, locale);
@@ -607,9 +654,17 @@ function gapPlace(t, entry, pulls, locale) {
   const pull = pulls[entry.pull];
   const from = pull ? pull.from : 0;
   const range = `${tenth(gap.from - from)}\u2013${tenth(gap.to - from)} s`;
-  const where = [trace.label, range];
-  if (pull) where.unshift(t.pullNamed(entry.pull + 1));
-  return where.join(DOT);
+  const name = pull ? [t.pullNamed(entry.pull + 1), trace.label].join(DOT) : trace.label;
+  return [name, range];
+}
+
+// The middle of a row: the name gives way when the row is narrow, the seconds stay
+// whole.
+function gapWhere([name, range]) {
+  const where = el("span", "dev-where");
+  where.append(el("span", "dev-name", name), el("span", "dev-range", `\u00b7 ${range}`));
+  where.title = `${name}${DOT}${range}`;
+  return where;
 }
 
 // `gaps` are the deviations of the whole recording, each with the index of its
@@ -628,7 +683,7 @@ function gapPane(t, gaps, pulls, locale, goTo) {
     if (goTo) item.tabIndex = 0;
     item.append(
       el("span", "sd-devlist__n", String(index + 1)),
-      el("span", "", gapPlace(t, entry, pulls, locale)),
+      gapWhere(gapPlace(t, entry, pulls, locale)),
       el("span", "sd-devlist__v", percentText(entry.gap.percent, locale)),
     );
     list.append(item);
@@ -663,11 +718,27 @@ function nameRoom(shown) {
   return shown.some(named) ? NAME_ROOM : LABEL_ROOM;
 }
 
+// The same room on screen, where the names also carry the figures under the cursor:
+// wide enough for the longest of them, so the charts never change their width.
+function readRoom(t, shown, locale) {
+  const ctx = document.createElement("canvas").getContext("2d");
+  ctx.font = `600 ${AXIS_FONT_PX}px ${chartColors().font}`;
+  const texts = shown.flatMap((panel) => panel.traces.flatMap((trace) => {
+    if (panel.traces.length > 1) return [widestRead(trace.label, trace.actual, locale, trace.unit)];
+    return [
+      widestRead(lineName(t, trace), trace.actual, locale, trace.unit),
+      widestRead(t.setpoint, trace.setpoint, locale, ""),
+    ];
+  }));
+  const widest = Math.max(...texts.map((text) => ctx.measureText(text).width));
+  return Math.max(nameRoom(shown), Math.ceil(widest) + LABEL_LEAD + READ_SPARE);
+}
+
 // The charts of several panels one under another on one time axis. `onTime` hears
 // the moment under the cursor, or null when the cursor leaves.
 function stackedPanels(t, shown, view, onTime) {
   const panels = el("div", "trace-panels");
-  const roomy = { ...view, room: nameRoom(shown) };
+  const roomy = { ...view, room: view.room || nameRoom(shown) };
   const charts = shown.map((panel, index) => {
     const timed = index === shown.length - 1;
     const { holder, chart } = chartHolder(t, panel, { ...roomy, timed }, onTime);
@@ -686,7 +757,7 @@ function cursorTo(cursor, at) {
     chart.plot.setCursor({ left, top: chart.plot.over.clientHeight / 2 }, true, false);
   }
   cursor.pinned = at;
-  cursor.show(at);
+  cursor.time = at;
 }
 
 // The arrow keys step the cursor through the rows of the large charts.
@@ -742,8 +813,8 @@ function panelFigure(t, data, common, chart) {
   const seen = chartView(data, chart);
   const all = recordingPanels(t, seen.data);
   const shown = drawnPanels(all, chart.shown, chart.large ? PANEL_MAX : PANELS_SMALL);
-  const traces = shown.flatMap((panel) => panel.traces);
   const view = { locale: common.locale, span: seen.span };
+  if (shown.length) view.room = readRoom(t, shown, common.locale);
   const figure = el("figure", chart.large ? "sd-trace sd-trace--expanded" : "sd-trace");
   const head = chartHead(t, data, chart);
   const size = sizeButton(t, chart.large ? "collapse" : "expand", chart.resize);
@@ -755,21 +826,24 @@ function panelFigure(t, data, common, chart) {
     if (gaps.length) figure.append(gapPane(t, gaps, pulls, common.locale, null));
     return figure;
   }
-  const readrow = el("div", "sd-readrow");
   const cursor = { time: null, pinned: null };
   const save = () => chart.savePicture(cursor.pinned);
   head.append(pictureButton(common.picture, chart.large, save, false), size);
-  cursor.show = (at) => {
-    cursor.time = at;
-    showReadRow(readrow, t, traces, at, common.locale);
+  // the keys step on from where the cursor is, or from where they left it
+  const onTime = (at) => {
+    cursor.time = at === null ? cursor.pinned : at;
+    // the mouse left: the cursor goes back to where the keys or the list put it
+    if (at !== null || cursor.pinned === null || cursor.back) return;
+    cursor.back = true;
+    queueMicrotask(() => {
+      cursor.back = false;
+      cursorTo(cursor, cursor.pinned);
+    });
   };
-  // where the keys or the list put the cursor stays read when the mouse is away
-  const onTime = (at) => cursor.show(at === null ? cursor.pinned : at);
   Object.assign(cursor, stackedPanels(t, shown, view, onTime));
-  cursor.show(null);
   if (seen.full.length) {
     const open = chart.pull === null ? chart.setPull : null;
-    const room = [AXIS_ROOM, nameRoom(shown)];
+    const room = [AXIS_ROOM, view.room];
     cursor.panels.prepend(...pullBand(t, seen.full, seen.span, room, open));
   }
   const body = el("div", "trace-wide");
@@ -785,7 +859,7 @@ function panelFigure(t, data, common, chart) {
     return cursorTo(cursor, (within(entry.gap.from) + within(entry.gap.to)) / 2);
   };
   if (gaps.length) body.append(gapPane(t, gaps, pulls, common.locale, goTo));
-  figure.append(head, readrow, body);
+  figure.append(head, body);
   framePicture(figure, common, chart.picture, chart.pictureActions);
   return figure;
 }
@@ -843,13 +917,12 @@ function deviationsSaid(t, traces, locale) {
   if (!gaps.length) return { count: 0, said: t.noDeviations, detail: partly };
   const values = traces.filter((trace) => trace.gaps.length).length;
   const worst = gaps.reduce((a, b) => (Math.abs(b.gap.percent) > Math.abs(a.gap.percent) ? b : a));
-  const { id, label } = worst.trace;
   const across = t.across(counted(t.valueWords, values, locale));
   return {
     count: gaps.length,
     said: `${formOf(t.deviationWords, gaps.length, locale)} ${across}`,
-    detail: t.largestOn(
-      percentText(worst.gap.percent, locale), { id, name: midSentence(label, locale) },
+    detail: t.largest(
+      midSentence(worst.trace.label, locale), percentText(worst.gap.percent, locale),
     ),
   };
 }
