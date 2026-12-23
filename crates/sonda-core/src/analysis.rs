@@ -128,7 +128,36 @@ const TRACES: &[Trace] = &[
         "pedal_d_pct",
     ),
     single("map", "Intake pressure", "Tlak u usisu", "kPa", "map_kpa"),
+    single("maf", "Air flow", "Protok zraka", "g/s", "maf_gs"),
 ];
+
+/// The panels a recording is charted in, in the order they are offered, and the
+/// traces of each. Traces share a panel only when they share a unit.
+const PANELS: &[(&str, &[&str])] = &[
+    ("boost", &["boost"]),
+    ("torque", &["torque"]),
+    ("rail", &["rail"]),
+    ("rpm", &["rpm"]),
+    ("positions", &["pedal", "egr", "vgt"]),
+    ("air", &["maf"]),
+    ("speed", &["speed"]),
+];
+
+fn trace_named(id: &str) -> Option<&'static Trace> {
+    TRACES.iter().find(|trace| trace.id == id)
+}
+
+// Every panel with its unit and its traces, whether a recording has them or not.
+fn panels_json() -> Value {
+    let panels = PANELS.iter().map(|(id, traces)| {
+        let unit = traces
+            .first()
+            .and_then(|id| trace_named(id))
+            .map(|t| t.unit);
+        json!({ "id": id, "unit": unit, "traces": traces })
+    });
+    Value::Array(panels.collect())
+}
 
 /// One row of a trace: time, actual, commanded.
 type Point = (f64, f64, Option<f64>);
@@ -322,12 +351,35 @@ pub fn analyse(csv: &str) -> Result<Value> {
         "rows": table.rows.len(),
         "duration_s": last.unwrap_or(0.0),
         "traces": traces,
+        "panels": panels_json(),
     }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_traces_of_a_panel_exist_and_share_one_unit() {
+        for (panel, traces) in PANELS {
+            let units: Vec<&str> = traces
+                .iter()
+                .map(|id| {
+                    trace_named(id)
+                        .unwrap_or_else(|| panic!("{panel}: {id}"))
+                        .unit
+                })
+                .collect();
+            assert!(units.windows(2).all(|pair| pair[0] == pair[1]), "{panel}");
+        }
+        let panels = panels_json();
+        assert_eq!(
+            panels[0],
+            json!({ "id": "boost", "unit": "kPa", "traces": ["boost"] })
+        );
+        assert_eq!(panels[4]["traces"], json!(["pedal", "egr", "vgt"]));
+        assert_eq!(panels.as_array().unwrap().len(), PANELS.len());
+    }
 
     /// Ten rows a second: commanded 200, actual as given by `actual(t)`.
     fn recording(actual: impl Fn(f64) -> f64, seconds: u32) -> String {

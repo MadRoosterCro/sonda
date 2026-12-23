@@ -8,6 +8,7 @@ const [tidyIp, validIp, cleanSettings] = ["tidyIp", "validIp", "cleanSettings"].
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 const NO_CAR = { massKg: null, ratedKw: null, car: null };
+const FIRST_PANELS = ["boost", "torque", "rail", "rpm"];
 
 test("an address is four plain numbers up to 255, or empty for automatic", () => {
   assert.equal(validIp(""), true);
@@ -30,6 +31,7 @@ test("stored settings keep only known keys of the right kind", () => {
   assert.deepEqual(plain(cleanSettings(stored)), {
     sim: false, hideVin: true, lang: "hr", ip: "10.0.0.1", theme: "dark", hz: 5, dense: false,
     ...NO_CAR, faultFilter: "all", liveView: "table", liveWindow: 120,
+    panels: FIRST_PANELS,
   });
   assert.equal(cleanSettings({ faultFilter: "active" }).faultFilter, "active");
   assert.equal(cleanSettings({ faultFilter: "odd" }).faultFilter, "all");
@@ -38,6 +40,7 @@ test("stored settings keep only known keys of the right kind", () => {
 test("stored settings that make no sense fall back to the defaults", () => {
   const base = { sim: false, hideVin: false, lang: "en", ip: "", theme: "system", hz: 5 };
   base.dense = false;
+  base.panels = FIRST_PANELS;
   const defaults = { ...base, ...NO_CAR, faultFilter: "all", liveView: "table", liveWindow: 120 };
   assert.deepEqual(plain(cleanSettings(null)), defaults);
   assert.deepEqual(plain(cleanSettings("text")), defaults);
@@ -158,4 +161,14 @@ test("the live view and its window are kept only when they are known ones", () =
   assert.equal(clean({ liveView: "pie", liveWindow: 45 }).liveView, "table");
   assert.equal(clean({ liveView: "pie", liveWindow: 45 }).liveWindow, 120);
   assert.equal(clean(null).liveWindow, 120);
+});
+
+test("a stored choice of panels keeps known ones, once, in the fixed order, four at most", () => {
+  assert.deepEqual(plain(ui("panelsOf")(null)), FIRST_PANELS);
+  assert.deepEqual(plain(ui("panelsOf")("boost")), FIRST_PANELS);
+  assert.deepEqual(plain(ui("panelsOf")(["speed", "x", "boost", "boost"])), ["boost", "speed"]);
+  assert.deepEqual(plain(ui("panelsOf")([])), []);
+  const all = ["speed", "air", "positions", "rpm", "rail"];
+  assert.deepEqual(plain(ui("panelsOf")(all)), ["rail", "rpm", "positions", "air"]);
+  assert.deepEqual(plain(ui("cleanSettings")({ panels: ["air"] }).panels), ["air"]);
 });

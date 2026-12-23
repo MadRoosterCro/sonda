@@ -138,19 +138,31 @@ App:
   change them there, not here. `ui/style.css` holds layout only: no colour, radius,
   shadow or motion of its own. `ui/theme.js` sets light or dark from the system or from
   the Theme setting and runs the design system's theme transition. `ui/trace.js` draws
-  the charts with uPlot, as the design system asks: one panel per value on a shared
-  time axis, a cursor that moves through all panels, and a deviation as the fill
-  between commanded and actual. Colours are read from the tokens and the charts are
-  redrawn when the theme changes. There is no state band above the panels, because a
-  recording holds no gear or full-throttle state to show there.
-  Each panel has an icon button (and the F key, or a double click) that makes the
-  charts large, as the design system's `ScreenGrafVeliki` sets out: all panels over the
+  the charts with uPlot, as the design system asks: panels on a shared time axis, a
+  cursor that moves through all of them, and a deviation as the fill between commanded
+  and actual. Colours are read from the tokens and the charts are redrawn when the
+  theme changes. There is no state band above the panels, because a recording holds
+  no gear or full-throttle state to show there.
+  A recording is charted in seven panels of a fixed order, which the core names
+  (`PANELS` in `analysis.rs`): boost pressure, torque, rail pressure, engine speed,
+  positions (pedal, EGR and turbo vanes, which share percent), air flow and speed.
+  Values share a panel only when they share a unit; the second and third line of a
+  panel have their own colour and end mark, and are named where they end. At most four
+  panels are chosen, the first four until the user chooses otherwise in the "Panels"
+  menu in the head of the chart (`ui/panels.js`, the design system's `PanelPicker`);
+  the choice is a setting and holds for every recording. A panel the recording has no
+  values for is offered but cannot be ticked. The screen draws the first two chosen
+  panels and the large view all of them. Torque is charted in percent, as the car gives
+  it. The intake pressure is in no panel and is charted only live. The estimate of
+  power is a chart of its own above the panels, and the first panel of the large view.
+  Every deviation is also written as text under the chart, whichever panels are drawn.
+  The icon button in the head (and the F key, or a double click) makes the charts
+  large, as the design system's `ScreenGrafVeliki` sets out: the panels over the
   whole content area, a row of what the cursor is over, and the list of marked
   stretches, which moves the cursor when clicked. The arrow keys move the cursor a
   sample, with Shift a second. Esc or the icon puts the screen back. Nothing is dimmed
   or switched off: the navigation and the connection bar stay. A recording holds no
-  pulls, so there is no stepping between pulls. Panels are not merged by unit and
-  their number is not capped at four yet.
+  pulls, so there is no stepping between pulls.
 - Live values have a Table | Chart switch, as the design system's `ScreenUzivo` sets
   out; the table is the usual view and the choice is kept. The chart reads the
   engine's values again and again at the recording rate through the recording loop

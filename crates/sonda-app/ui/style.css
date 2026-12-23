@@ -145,6 +145,16 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 .live-side .sd-trace__head { flex-wrap: wrap; }
 .trace-wide { display: grid; gap: var(--space-4); align-items: start; min-width: 0; }
 .trace-panels { display: grid; gap: var(--space-2); min-width: 0; }
+/* the menu of panels hangs under its button, inside the window whatever its width */
+.panel-picker { position: relative; flex: none; }
+.panel-picker .sd-menu {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 3;
+  max-width: calc(100vw - 2 * var(--space-4));
+}
+.panel-picker .sd-menu[hidden] { display: none; }
 @media (min-width: 1000px) {
   .trace-wide:has(.sd-pane) { grid-template-columns: minmax(0, 1fr) 250px; }
 }

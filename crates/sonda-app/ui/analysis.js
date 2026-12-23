@@ -113,7 +113,7 @@ function sideParts(t, recording) {
     node.classList.add("shelf-flat");
     parts.push(node);
   } else if (data && data.name === recording.name) {
-    parts.push(...renderAnalysis(t.analysis, data, t, () => setLarge(true)));
+    parts.push(...renderAnalysis(t.analysis, data, t, chartControls(t, recording, false)));
   } else if (shelf.slow) {
     parts.push(skeleton());
   }
@@ -132,7 +132,7 @@ function drawSide() {
   const data = state.results.analysis;
   const ready = Boolean(recording && data && data.name === recording.name);
   const key = JSON.stringify(
-    [t.locale, recording, shelf.slow, shelf.error, ready ? shelf.version : null],
+    [t.locale, recording, shelf.slow, shelf.error, ready ? shelf.version : null, chosenPanels()],
   );
   if (key === nodes.sideKey) return;
   nodes.sideKey = key;
@@ -161,10 +161,33 @@ function buildShelf() {
 // list. Nothing is covered or switched off: the navigation works as before.
 function setLarge(large) {
   state.shelf.large = large;
+  panelMenu.open = false;
   mountShelf();
   const target = state.shelf.large ? ".trace-panels" : ".chart-size";
   const focus = byId("result").querySelector(target);
   if (focus) focus.focus();
+}
+
+function chosenPanels() {
+  return panelsOf(state.settings.panels);
+}
+
+// What the head of the charts of `recording` needs: the title, the size, the chosen
+// panels and what its controls do.
+function chartControls(t, recording, large) {
+  return {
+    title: titleText(t.shelf, startOf(recording.name), t.locale),
+    large,
+    picks: chosenPanels(),
+    resize: () => setLarge(!large),
+    choose: (picks, focusId) => {
+      state.settings.panels = picks;
+      saveSettings();
+      mountShelf();
+      const focus = byId(focusId) || byId("panels-open");
+      if (focus) focus.focus();
+    },
+  };
 }
 
 // The open recording, when its charts are the ones that were worked out.
@@ -183,13 +206,13 @@ function sizeControl() {
 
 function mountLarge(open) {
   const t = strings();
-  const key = [open.name, state.shelf.version, state.settings.lang].join("|");
+  const key = [open.name, state.shelf.version, state.settings.lang, chosenPanels()].join("|");
   const shown = byId("result").querySelector(".sd-trace--expanded");
   // drawn already: the cursor and the place in the list of deviations are kept
   if (shown && key === shelfNodes.largeKey) return;
   shelfNodes.largeKey = key;
-  const title = titleText(t.shelf, startOf(open.name), t.locale);
-  const figure = renderLarge(t.analysis, state.results.analysis, t, title, () => setLarge(false));
+  const chart = chartControls(t, open, true);
+  const figure = panelFigure(t.analysis, state.results.analysis, t, chart);
   shelfNodes.sideKey = null;
   showResult([figure]);
 }

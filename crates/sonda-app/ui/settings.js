@@ -11,6 +11,17 @@ const LIVE_VIEWS = ["table", "chart"];
 const LIVE_WINDOWS = [30, 120, 600];
 const LIVE_WINDOW = 120;
 
+// The panels of the analysis chart in their fixed order, as the core names them, how
+// many can be shown at once, and the first ones, which are shown until chosen otherwise.
+const PANEL_IDS = ["boost", "torque", "rail", "rpm", "positions", "air", "speed"];
+const PANEL_MAX = 4;
+
+// A stored choice of panels made safe: known ones, once each, in the fixed order.
+function panelsOf(value) {
+  if (!Array.isArray(value)) return PANEL_IDS.slice(0, PANEL_MAX);
+  return PANEL_IDS.filter((id) => value.includes(id)).slice(0, PANEL_MAX);
+}
+
 function liveViewOf(value) {
   return LIVE_VIEWS.includes(value) ? value : LIVE_VIEWS[0];
 }
@@ -96,6 +107,7 @@ function cleanSettings(raw) {
   settings.faultFilter = "all";
   settings.liveView = liveViewOf(null);
   settings.liveWindow = liveWindowOf(null);
+  settings.panels = panelsOf(null);
   if (!raw || typeof raw !== "object") return settings;
   if (typeof raw.sim === "boolean") settings.sim = raw.sim;
   if (typeof raw.hideVin === "boolean") settings.hideVin = raw.hideVin;
@@ -113,5 +125,6 @@ function cleanSettings(raw) {
   if (raw.faultFilter === "active") settings.faultFilter = raw.faultFilter;
   settings.liveView = liveViewOf(raw.liveView);
   settings.liveWindow = liveWindowOf(raw.liveWindow);
+  settings.panels = panelsOf(raw.panels);
   return settings;
 }

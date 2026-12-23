@@ -337,14 +337,17 @@ function showView(view) {
   const t = strings();
   if (view === "check") return showConnection();
   if (view === "analysis") return mountShelf();
-  if (state.loading && state.busyView === view) return showResult([skeleton()]);
+  // Live values say what they are under any state of the screen
+  const lead = view === "pids" ? [liveIntro(liveText(t))] : [];
+  if (state.loading && state.busyView === view) return showResult([...lead, skeleton()]);
   const kind = emptyKind(view);
   if (kind === "off") {
-    return showResult([empty(t.off.title, t.off[view], openView(t.off.open, "check"), false)]);
+    const off = empty(t.off.title, t.off[view], openView(t.off.open, "check"), false);
+    return showResult([...lead, off]);
   }
   if (view === "record") return drawRecording();
   if (view === "pids" && showLiveChart(t)) return;
-  const bar = view === "pids" ? [liveSwitch(t), liveIntro(t.pids.text)] : [];
+  const bar = view === "pids" ? [liveSwitch(t), ...lead] : [];
   const data = state.results[view];
   if (data === undefined) return showResult(bar);
   const actions = {
@@ -640,6 +643,10 @@ function liveIntro(text) {
   return el("p", "sd-intro", text);
 }
 
+function liveText(t) {
+  return liveChartChosen() ? t.pids.chartText : t.pids.text;
+}
+
 function liveSwitch(t) {
   const choose = (view) => {
     state.settings.liveView = view;
@@ -750,7 +757,7 @@ function showLiveChart(t) {
   }
   const live = state.live;
   const bar = liveSwitch(t);
-  const intro = liveIntro(t.pids.chartText);
+  const intro = liveIntro(liveText(t));
   if (state.rec.active) {
     return showResult([bar, intro, el("p", "note", t.whileRecording)]) || true;
   }
@@ -1065,6 +1072,7 @@ function bindWindow() {
   window.addEventListener("focus", () => root.classList.remove("is-inactive"));
   document.addEventListener("keydown", onKey);
   bindMenu();
+  bindPanelMenu();
   readVersion();
   byId("progress-stop").addEventListener("click", stopRead);
 }

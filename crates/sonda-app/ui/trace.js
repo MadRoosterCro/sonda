@@ -14,6 +14,8 @@ const LONG_STEP_S = 1;
 const END_MARK_RADIUS = 3.5;
 const SYNC_KEY = "sonda-traces";
 const LABEL_ROOM = 76;
+// The room beside a panel of several values, whose lines are named in full.
+const NAME_ROOM = 128;
 // The least room between the names of two lines that end close together.
 const LABEL_GAP = 14;
 // Charts on screen, so they can be redrawn in the other theme and let go afterwards.
@@ -35,11 +37,19 @@ function chartColors() {
     actual: read("--trace-actual"), setpoint: read("--trace-setpoint"), line: read("--line"),
     muted: read("--ink-muted"), ink: read("--ink"), danger: read("--danger"),
     tint: read("--danger-tint"), surface: read("--surface"), font: read("--font-sans"),
+    // the second and the third value of a panel that draws several
+    b: read("--trace-b"), c: read("--trace-c"),
   };
 }
 
 function percentText(percent, locale) {
   return formatPercent(percent / PERCENT, locale, true);
+}
+
+// No value: `null` where the value was asked for and not given, which breaks a line,
+// and `undefined` where only another value of the panel was read, which does not.
+function isMissing(value) {
+  return value === null || value === undefined;
 }
 
 // Two extra series that exist only inside a deviation: the higher and the lower of
@@ -48,21 +58,58 @@ function gapEdges(trace) {
   const inGap = (time) => trace.gaps.some((gap) => time >= gap.from && time <= gap.to);
   const edge = (pick) => trace.t.map((time, index) => {
     const [actual, commanded] = [trace.actual[index], trace.setpoint[index]];
-    if (actual === null || commanded === null || !inGap(time)) return null;
+    // a moment only another value was read at is passed through, inside a deviation too
+    if (actual === undefined && inGap(time)) return undefined;
+    if (isMissing(actual) || isMissing(commanded) || !inGap(time)) return null;
     return pick(actual, commanded);
   });
   return [edge(Math.max), edge(Math.min)];
 }
 
-function chartData(trace) {
-  const data = [trace.t, trace.actual];
-  if (trace.setpoint) data.push(trace.setpoint, ...gapEdges(trace));
-  return data;
+// The lines of a panel that draws several values on one list of times: every value
+// where it was read, and `undefined` where only another one was, which the chart
+// draws a line through. A `null` of the value itself stays a break in its line.
+function alignTraces(traces) {
+  if (traces.length === 1) return traces;
+  const times = allTimes(traces);
+  const place = new Map(times.map((time, index) => [time, index]));
+  const spread = (trace, values) => {
+    if (!values) return null;
+    const out = new Array(times.length).fill(undefined);
+    trace.t.forEach((time, index) => {
+      out[place.get(time)] = values[index];
+    });
+    return out;
+  };
+  return traces.map((trace) => ({
+    ...trace,
+    t: times,
+    actual: spread(trace, trace.actual),
+    setpoint: spread(trace, trace.setpoint),
+  }));
+}
+
+// Where the series of each line stand in the chart's data: the actual value, and for
+// a line with a commanded value that one and the two edges of its deviations.
+function lineSlots(lines) {
+  let next = 1;
+  return lines.map((line) => {
+    const slot = { actual: next, setpoint: line.setpoint ? next + 1 : null };
+    next += line.setpoint ? 4 : 1;
+    return slot;
+  });
+}
+
+function chartData(lines) {
+  const series = lines.flatMap((line) => (
+    line.setpoint ? [line.actual, line.setpoint, ...gapEdges(line)] : [line.actual]
+  ));
+  return [lines[0].t, ...series];
 }
 
 function lastValue(values) {
   for (let index = values.length - 1; index >= 0; index -= 1) {
-    if (values[index] !== null) return values[index];
+    if (!isMissing(values[index])) return values[index];
   }
   return null;
 }
@@ -81,7 +128,7 @@ function labelPlaces(actual, commanded, room) {
 // Where the actual line ends, across the chart.
 function lastX(plot, trace) {
   let index = trace.actual.length - 1;
-  while (index > 0 && trace.actual[index] === null) index -= 1;
+  while (index > 0 && isMissing(trace.actual[index])) index -= 1;
   return plot.valToPos(trace.t[index], "x", true);
 }
 
@@ -121,12 +168,65 @@ function drawLabels(plot, t, trace, colors, locale) {
   ctx.restore();
 }
 
+// The mark where a line ends: a circle for the first value of a panel, a square for
+// the second, a triangle for the third, so the lines are told apart without colour.
+const END_MARKS = [
+  (ctx, x, y, r) => ctx.arc(x, y, r, 0, 2 * Math.PI),
+  (ctx, x, y, r) => ctx.rect(x - r, y - r, 2 * r, 2 * r),
+  (ctx, x, y, r) => {
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + r, y + r);
+    ctx.lineTo(x - r, y + r);
+    ctx.closePath();
+  },
+];
+
+// Places down a chart with at least `room` between them, in the order given back.
+// `null` stays `null`.
+function spreadPlaces(places, room) {
+  const order = places.map((y, index) => ({ y, index })).filter((one) => one.y !== null);
+  order.sort((a, b) => a.y - b.y);
+  const out = places.map(() => null);
+  let last = -Infinity;
+  for (const one of order) {
+    last = Math.max(one.y, last + room);
+    out[one.index] = last;
+  }
+  return out;
+}
+
+// Names each line of a panel of several values where it ends, in its own colour and
+// with its own mark.
+function drawNames(plot, lines, colors) {
+  const ratio = window.devicePixelRatio || 1;
+  const ctx = plot.ctx;
+  const strokes = lineStrokes(colors);
+  const ends = lines.map((line) => {
+    const value = lastValue(line.actual);
+    return value === null ? null : plot.valToPos(value, "y", true);
+  });
+  const places = spreadPlaces(ends, LABEL_GAP * ratio);
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.font = `600 ${12 * ratio}px ${colors.font}`;
+  lines.forEach((line, index) => {
+    if (ends[index] === null) return;
+    ctx.fillStyle = strokes[index];
+    ctx.beginPath();
+    END_MARKS[index](ctx, lastX(plot, line), ends[index], END_MARK_RADIUS * ratio);
+    ctx.fill();
+    ctx.fillText(line.label, plot.bbox.left + plot.bbox.width + 8 * ratio, places[index]);
+  });
+  ctx.restore();
+}
+
 // The charted samples inside a deviation that have both values. A long recording is
 // thinned for drawing, so a short deviation can be left with one sample or none.
 function gapSamples(trace, gap) {
   const inside = [];
   trace.t.forEach((time, index) => {
-    const both = trace.actual[index] !== null && trace.setpoint[index] !== null;
+    const both = !isMissing(trace.actual[index]) && !isMissing(trace.setpoint[index]);
     if (both && time >= gap.from && time <= gap.to) inside.push(index);
   });
   return inside;
@@ -161,12 +261,25 @@ function drawGaps(plot, trace, colors, locale) {
   ctx.restore();
 }
 
-function chartSeries(trace, colors) {
+// The colour of each line of a panel, in the design system's order. Orange, blue,
+// purple and red are never lines: they mean the brand and states.
+function lineStrokes(colors) {
+  return [colors.actual, colors.b, colors.c];
+}
+
+// A dashed line always and only means the commanded value.
+function chartSeries(lines, colors) {
   const quiet = { stroke: "transparent", width: 0, points: { show: false } };
-  const series = [{}, { stroke: colors.actual, width: 2, points: { show: false } }];
-  if (!trace.setpoint) return series;
-  const dashed = { stroke: colors.setpoint, width: 1.5, dash: [6, 4], points: { show: false } };
-  return [...series, dashed, quiet, quiet];
+  const strokes = lineStrokes(colors);
+  const base = { points: { show: false } };
+  const series = [{}];
+  lines.forEach((line, index) => {
+    series.push({ ...base, stroke: strokes[index], width: 2 });
+    if (!line.setpoint) return;
+    const asked = index ? strokes[index] : colors.setpoint;
+    series.push({ ...base, stroke: asked, width: 1.5, dash: [6, 4] }, quiet, quiet);
+  });
+  return series;
 }
 
 // `nowLabel` names the right edge of a chart whose time is counted back from now.
@@ -190,31 +303,39 @@ function chartAxes(colors, locale, nowLabel) {
 
 // `view` holds the language, the chart width and the time span all panels share.
 // `onIndex` gets the sample under the cursor, or null when the cursor leaves.
-function chartOptions(t, trace, view, onIndex) {
+function chartOptions(t, lines, view, onIndex) {
   const { locale, width, span } = view;
   const colors = chartColors();
+  const slots = lineSlots(lines);
+  const drawn = slots.map((slot) => slot.actual);
   const hooks = {
     setCursor: [(plot) => onIndex(Number.isInteger(plot.cursor.idx) ? plot.cursor.idx : null)],
     draw: [(plot) => {
-      if (trace.setpoint) drawGaps(plot, trace, colors, locale);
-      drawLabels(plot, t, trace, colors, locale);
+      for (const line of lines.filter((one) => one.setpoint)) {
+        drawGaps(plot, line, colors, locale);
+      }
+      if (lines.length > 1) drawNames(plot, lines, colors);
+      else drawLabels(plot, t, lines[0], colors, locale);
     }],
   };
+  const bands = slots
+    .filter((slot) => slot.setpoint !== null)
+    .map((slot) => ({ series: [slot.setpoint + 1, slot.setpoint + 2], fill: colors.tint }));
   return {
-    width, height: CHART_HEIGHT, padding: [8, LABEL_ROOM, 0, 0],
+    width, height: CHART_HEIGHT, padding: [8, view.room || LABEL_ROOM, 0, 0],
     legend: { show: false },
     scales: { x: { time: false, range: span } },
     cursor: {
       y: false, drag: { x: false, y: false }, sync: { key: SYNC_KEY },
       points: {
-        // only the actual line gets a point under the cursor
-        size: (plot, index) => (index === 1 ? 8 : 0),
-        width: (plot, index) => (index === 1 ? 2 : 0),
+        // only the actual lines get a point under the cursor
+        size: (plot, index) => (drawn.includes(index) ? 8 : 0),
+        width: (plot, index) => (drawn.includes(index) ? 2 : 0),
         fill: colors.surface, stroke: colors.ink,
       },
     },
-    bands: trace.setpoint ? [{ series: [3, 4], fill: colors.tint }] : [],
-    series: chartSeries(trace, colors),
+    bands,
+    series: chartSeries(lines, colors),
     axes: chartAxes(colors, locale, view.nowLabel),
     hooks,
   };
@@ -274,14 +395,23 @@ function sizeButton(t, kind, run) {
   return node;
 }
 
-// The box a chart is drawn in, and the chart. `onIndex` hears of the cursor.
-function chartHolder(t, trace, view, onIndex) {
+// A trace as a panel of its own.
+function soloPanel(trace) {
+  return { label: trace.label, unit: trace.unit, traces: [trace] };
+}
+
+// The box the chart of a panel is drawn in, and the chart. `onTime` hears the moment
+// under the cursor, or null when the cursor leaves.
+function chartHolder(t, panel, view, onTime) {
+  const lines = alignTraces(panel.traces);
+  const marked = lines.reduce((sum, line) => sum + line.gaps.length, 0);
   const holder = el("div", "chart");
   holder.setAttribute("role", "img");
-  holder.setAttribute("aria-label", t.chartLabel(trace.label, trace.gaps.length));
+  holder.setAttribute("aria-label", t.chartLabel(panel.label, marked));
+  const onIndex = (index) => onTime(index === null ? null : lines[0].t[index]);
   const chart = mountChart(holder, (width) => {
-    const options = chartOptions(t, trace, { ...view, width }, onIndex);
-    return new uPlot(options, chartData(trace), holder);
+    const options = chartOptions(t, lines, { ...view, width }, onIndex);
+    return new uPlot(options, chartData(lines), holder);
   });
   return { holder, chart };
 }
@@ -294,10 +424,11 @@ function traceFigure(t, trace, view, expand) {
   const title = el("span", "sd-trace__title", `${trace.label} \u00b7 ${trace.unit}`);
   const flag = trace.gaps.length ? status("danger", t.deviates) : null;
   head.append(...[title, flag, sizeButton(t, "expand", expand)].filter(Boolean));
-  const onIndex = (index) => {
-    reading.textContent = index === null ? t.hover : readingText(t, trace, index, view.locale);
+  const onTime = (time) => {
+    const index = time === null ? -1 : trace.t.indexOf(time);
+    reading.textContent = index < 0 ? t.hover : readingText(t, trace, index, view.locale);
   };
-  const { holder } = chartHolder(t, trace, view, onIndex);
+  const { holder } = chartHolder(t, soloPanel(trace), view, onTime);
   holder.addEventListener("dblclick", expand);
   figure.append(head, reading, holder, ...gapList(t, trace, view.locale));
   return figure;
@@ -401,39 +532,26 @@ function gapPane(t, gaps, locale, goTo) {
   return pane;
 }
 
-// The charts of several traces one under another on one time axis. `onTime` hears
+// The charts of several panels one under another on one time axis. `onTime` hears
 // the moment under the cursor, or null when the cursor leaves.
-function stackedPanels(t, traces, view, onTime) {
+function stackedPanels(t, shown, view, onTime) {
   const panels = el("div", "trace-panels");
-  const charts = traces.map((trace) => {
-    const onIndex = (index) => onTime(index === null ? null : trace.t[index]);
-    const { holder, chart } = chartHolder(t, trace, view, onIndex);
-    panels.append(el("div", "label muted", `${trace.label} \u00b7 ${trace.unit}`), holder);
+  // one room for the names in every panel, so a moment stands at one place in all
+  const named = shown.some((panel) => panel.traces.length > 1);
+  const roomy = { ...view, room: named ? NAME_ROOM : LABEL_ROOM };
+  const charts = shown.map((panel) => {
+    const { holder, chart } = chartHolder(t, panel, roomy, onTime);
+    panels.append(el("div", "label muted", `${panel.label}${DOT}${panel.unit}`), holder);
     return chart;
   });
   return { panels, charts };
 }
 
-// The panels of a recording, large: over the whole content area, with what the
-// cursor is over, every panel on one time axis, and the list of marked stretches.
-// `title` names the recording and `collapse` puts the screen back.
-function renderLarge(t, data, common, title, collapse) {
-  const traces = shownTraces(data);
-  const view = { locale: common.locale, span: sharedSpan(traces) };
-  const figure = el("figure", "sd-trace sd-trace--expanded");
-  const head = el("div", "sd-trace__head");
-  head.append(el("span", "sd-trace__title", title), sizeButton(t, "collapse", collapse));
-  const readrow = el("div", "sd-readrow");
+// The keys that move the cursor through the large charts, and the list of marked
+// stretches beside them. Returns the pane of that list, or null when there is none.
+function largeControls(t, traces, locale, cursor) {
+  const { panels, charts, show } = cursor;
   const times = allTimes(traces);
-  let time = null;
-  // where the keys or the list put the cursor: it stays read when the mouse is away
-  let pinned = null;
-  const show = (at) => {
-    time = at;
-    readrow.replaceChildren(...readChips(t, traces, time, common.locale));
-  };
-  const onTime = (at) => show(at === null ? pinned : at);
-  const { panels, charts } = stackedPanels(t, traces, view, onTime);
   panels.tabIndex = 0;
   panels.setAttribute("role", "group");
   panels.setAttribute("aria-label", t.panelsLabel);
@@ -442,19 +560,52 @@ function renderLarge(t, data, common, title, collapse) {
       const left = chart.plot.valToPos(at, "x");
       chart.plot.setCursor({ left, top: chart.plot.over.clientHeight / 2 }, true, false);
     }
-    pinned = at;
+    cursor.pinned = at;
     show(at);
   };
   panels.addEventListener("keydown", (event) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    goTo(steppedTime(times, time, event.key === "ArrowRight", event.shiftKey));
+    goTo(steppedTime(times, cursor.time, event.key === "ArrowRight", event.shiftKey));
   });
-  show(null);
-  const body = el("div", "trace-wide");
   const gaps = allGaps(traces);
-  body.append(panels);
-  if (gaps.length) body.append(gapPane(t, gaps, common.locale, goTo));
+  return gaps.length ? gapPane(t, gaps, locale, goTo) : null;
+}
+
+// The chosen panels of a recording on one time axis, under a head with the choice of
+// panels and the button that changes the size. Small, on the screen, it draws the
+// first of them; large, over the whole content area, all of them, with the keys that
+// move the cursor and the list of marked stretches. `chart` holds the title, the
+// size, the chosen panels and what the controls do.
+function panelFigure(t, data, common, chart) {
+  const all = recordingPanels(t, data);
+  const chosen = drawnPanels(all, chart.picks, chart.large ? PANEL_MAX : PANELS_SMALL);
+  const power = chart.large && data.power && data.power.trace;
+  const shown = power ? [soloPanel(power), ...chosen] : chosen;
+  const traces = shown.flatMap((panel) => panel.traces);
+  const view = { locale: common.locale, span: sharedSpan(shownTraces(data)) };
+  const figure = el("figure", chart.large ? "sd-trace sd-trace--expanded" : "sd-trace");
+  const head = el("div", "sd-trace__head");
+  const size = sizeButton(t, chart.large ? "collapse" : "expand", chart.resize);
+  head.append(el("span", "sd-trace__title", chart.title), panelPicker(t, all, chart), size);
+  const readrow = el("div", "sd-readrow");
+  const cursor = { time: null, pinned: null };
+  cursor.show = (at) => {
+    cursor.time = at;
+    readrow.replaceChildren(...readChips(t, traces, at, common.locale));
+  };
+  // where the keys or the list put the cursor stays read when the mouse is away
+  const onTime = (at) => cursor.show(at === null ? cursor.pinned : at);
+  Object.assign(cursor, stackedPanels(t, shown, view, onTime));
+  cursor.show(null);
+  const body = el("div", "trace-wide");
+  body.append(cursor.panels);
+  if (chart.large) {
+    const pane = largeControls(t, shownTraces(data), common.locale, cursor);
+    if (pane) body.append(pane);
+  } else {
+    cursor.panels.addEventListener("dblclick", chart.resize);
+  }
   figure.append(head, readrow, body);
   return figure;
 }
@@ -479,8 +630,8 @@ function verdict(t, traces, flagged) {
   return compared === traces.length ? t.clean : t.cleanSome(compared, traces.length);
 }
 
-// `expand` makes the charts large.
-function renderAnalysis(t, data, common, expand) {
+// `chart` is what `panelFigure` takes: the title, the chosen panels, the controls.
+function renderAnalysis(t, data, common, chart) {
   const seconds = formatNumber(Math.round(data.duration_s), common.locale);
   const flagged = data.traces.filter((trace) => trace.gaps.length).length;
   // the figure is what the analysis counted: marked deviations, never a diagnosis
@@ -501,10 +652,13 @@ function renderAnalysis(t, data, common, expand) {
   const rule = el("p", "note", t.rule);
   const power = powerPanel(t, data, common.locale);
   if (!data.traces.length) return [summary, rule, power, panel(el("h3", "", t.noTraces))];
-  const traces = shownTraces(data);
-  const view = { locale: common.locale, span: sharedSpan(traces) };
-  const figures = traces.map((trace) => traceFigure(t, trace, view, expand));
-  return [summary, rule, power, ...figures];
+  const view = { locale: common.locale, span: sharedSpan(shownTraces(data)) };
+  const drawn = data.power && data.power.trace;
+  const estimate = drawn ? traceFigure(t, drawn, view, chart.resize) : null;
+  // every deviation again as text, whichever panels are drawn
+  const told = data.traces.flatMap((trace) => gapList(t, trace, common.locale));
+  return [summary, rule, power, estimate, panelFigure(t, data, common, chart), ...told]
+    .filter(Boolean);
 }
 
 // What the estimate says, or why there is none: a title, the share of the expected

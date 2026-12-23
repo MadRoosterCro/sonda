@@ -5,7 +5,7 @@ import { loadUi } from "./load.mjs";
 
 const FILES = [
   "strings.js", "settings.js", "render.js", "trace.js", "library.js", "faults.js", "print.js",
-  "live.js",
+  "live.js", "panels.js",
 ];
 const ui = loadUi(FILES);
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -367,4 +367,70 @@ test("the live chart shows the last stretch of time, counted back from now", () 
   assert.deepEqual(plain(ui("windowed")(one, 100, 20).t), []);
   // frozen at an earlier moment: what was read after it is not shown
   assert.deepEqual(plain(ui("windowed")(one, 20, 15).actual), [2, 3]);
+});
+
+test("values of one panel are put on one list of times, each where it was read", () => {
+  const pedal = { id: "pedal", t: [0, 1, 2], actual: [10, 20, 30], setpoint: null };
+  const egr = { id: "egr", t: [1, 3], actual: [5, 6], setpoint: [7, null] };
+  const [first, second] = plain(ui("alignTraces")([pedal, egr]));
+  assert.deepEqual(first.t, [0, 1, 2, 3]);
+  assert.deepEqual(first.actual, [10, 20, 30, null]);
+  // not read at that moment, which is not the same as asked for and not given
+  const aligned = ui("alignTraces")([pedal, egr]);
+  assert.equal(aligned[0].actual[3], undefined);
+  assert.equal(aligned[1].setpoint[3], null);
+  const gap = { ...aligned[1], setpoint: [undefined, 7, undefined, 9], gaps: [{ from: 1, to: 3 }] };
+  const [upper] = ui("gapEdges")(gap);
+  assert.deepEqual([upper[0], upper[1], upper[2], upper[3]], [null, 7, undefined, 9]);
+  assert.equal(ui("lastValue")([1, null, undefined]), 1);
+  assert.equal(first.setpoint, null);
+  assert.deepEqual(second.actual, [null, 5, null, 6]);
+  assert.deepEqual(second.setpoint, [null, 7, null, null]);
+  // a panel of one value is left as it is
+  assert.equal(ui("alignTraces")([egr])[0], egr);
+});
+
+test("each line of a panel knows where its series stand in the chart", () => {
+  const lines = [{ setpoint: null }, { setpoint: [] }, { setpoint: null }];
+  assert.deepEqual(plain(ui("lineSlots")(lines)), [
+    { actual: 1, setpoint: null }, { actual: 2, setpoint: 3 }, { actual: 6, setpoint: null },
+  ]);
+  const data = ui("chartData")([
+    { t: [0], actual: [1], setpoint: null, gaps: [] },
+    { t: [0], actual: [2], setpoint: [3], gaps: [] },
+  ]);
+  assert.deepEqual(plain(data), [[0], [1], [2], [3], [null], [null]]);
+});
+
+test("names of lines that end close together are moved apart, in their order", () => {
+  const spread = ui("spreadPlaces");
+  assert.deepEqual(plain(spread([10, 50, 90], 14)), [10, 50, 90]);
+  assert.deepEqual(plain(spread([50, 52, null, 20], 14)), [50, 64, null, 20]);
+  assert.deepEqual(plain(spread([52, 50, 51], 10)), [70, 50, 60]);
+});
+
+test("the chosen panels are drawn in their order, only where the recording has them", () => {
+  const t = ui("STRINGS").hr.analysis;
+  const data = {
+    panels: [
+      { id: "boost", unit: "kPa", traces: ["boost"] },
+      { id: "positions", unit: "%", traces: ["pedal", "egr", "vgt"] },
+      { id: "speed", unit: "km/h", traces: ["speed"] },
+    ],
+    traces: [{ id: "egr" }, { id: "boost" }, { id: "pedal" }],
+  };
+  const panels = ui("recordingPanels")(t, data);
+  assert.deepEqual(panels.map((panel) => panel.label), ["Tlak punjenja", "Položaji", "Brzina"]);
+  assert.deepEqual(plain(panels[1].traces), [{ id: "pedal" }, { id: "egr" }]);
+  const drawn = (picks, limit) => ui("drawnPanels")(panels, picks, limit).map((one) => one.id);
+  assert.deepEqual(drawn(["boost", "positions", "speed"], 4), ["boost", "positions"]);
+  assert.deepEqual(drawn(["positions", "boost"], 1), ["boost"]);
+  // a chosen panel the recording lacks keeps its place: no other is drawn for it
+  assert.deepEqual(drawn(["positions", "speed"], 2), ["positions"]);
+  const lacking = ui("recordingPanels")(t, { ...data, traces: [{ id: "egr" }] });
+  const first = ui("drawnPanels")(lacking, ["boost", "positions"], 1);
+  assert.deepEqual(plain(first), []);
+  const note = ui("panelNote");
+  assert.equal(note(t, panels[0]), "kPa \u00b7 stvarno i zadano");
+  assert.equal(note(t, panels[2]), "km/h \u00b7 nema u ovoj snimci");
 });

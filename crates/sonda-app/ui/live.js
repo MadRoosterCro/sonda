@@ -189,7 +189,7 @@ function renderLive(t, live, view, on) {
     readrow.replaceChildren(...readChips(view.chart, traces, time, view.locale));
   };
   const shown = { locale: view.locale, span: [-view.span, 0], nowLabel: t.now };
-  const { panels, charts } = stackedPanels(view.chart, traces, shown, show);
+  const { panels, charts } = stackedPanels(view.chart, traces.map(soloPanel), shown, show);
   show(null);
   figure.append(liveHead(t, live, view, on), readrow, panels);
   const side = el("div", "live-side");
@@ -214,6 +214,6 @@ function drawLive(live, span, locale) {
     Object.assign(trace, { t: seen.t, actual: seen.actual });
     if (trace.setpoint) trace.setpoint = seen.setpoint;
     const plot = live.nodes.charts[index].plot;
-    if (plot) plot.setData(chartData(trace));
+    if (plot) plot.setData(chartData([trace]));
   });
 }
