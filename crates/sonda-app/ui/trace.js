@@ -797,10 +797,10 @@ function findingPlace(t, entry, pulls, locale) {
   );
   if (entry.drop) {
     const label = t.panelNames[DROP_PANELS[worstFall(entry.drop).id]];
-    return [first(t.drop.short, `${tenth(entry.at - from)} s`), label];
+    return [first(t.drop.short, `${tenth(entry.at - from)}\u00a0s`), label];
   }
   const { trace, gap } = entry;
-  const range = `${tenth(gap.from - from)}\u2013${tenth(gap.to - from)} s`;
+  const range = `${tenth(gap.from - from)}\u2013${tenth(gap.to - from)}\u00a0s`;
   return [first(t.drop.deviation, range), trace.label];
 }
 
@@ -815,7 +815,7 @@ function findingPercent(entry, locale) {
 function findingWhere(entry, [first, name]) {
   const where = el("span", "sd-devlist__t");
   const lead = el("span");
-  lead.append(shapeMark(entry.drop ? "drop" : "dev"), ` ${first}`);
+  lead.append(shapeMark(entry.drop ? "drop" : "dev"), `\u00a0${first}`);
   where.append(lead, el("span", "sd-devlist__q", name));
   return where;
 }
@@ -1087,8 +1087,10 @@ function summaryOf(t, data, locale) {
   const gaps = allGaps(data.traces);
   // the car gave no setpoint: the deviation was not looked for
   const deviating = told.plain ? null : pulls.filter((pull) => gapsIn(gaps, pull).length).length;
-  // a deviation outside every pull is one all the same
-  const counts = { ...dropCounts(pulls), gaps: gaps.length };
+  // a deviation outside every pull is one all the same; `both` are the pulls with a
+  // drop that also have a deviation
+  const both = pulls.filter((pull) => hasDrop(pull) && gapsIn(gaps, pull).length).length;
+  const counts = { ...dropCounts(pulls), gaps: gaps.length, both };
   const said = summarySaid(t.drop, counts, deviating, missingValues(data.traces), locale);
   return {
     count: pulls.length,

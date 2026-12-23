@@ -174,7 +174,7 @@ const STRINGS = {
       panelsLabel: "Charts. The arrow keys move the cursor.",
       noDeviations: "No deviations",
       whole: "Whole recording", pullOf: (n, m) => `pull ${n} of ${m}`,
-      pullNamed: (n) => `pull ${n}`,
+      pullNamed: (n) => `pull\u00a0${n}`,
       prevPull: "Previous pull", nextPull: "Next pull", fullThrottle: "Full throttle",
       pullsHead: (count) => `Full-throttle pulls \u00b7 ${count}`,
       pullsHint: "Click a pull to open it",
@@ -189,13 +189,17 @@ const STRINGS = {
         unchecked: "drop at full throttle was not checked",
         deviationUnchecked: "deviation from setpoint was not checked",
         dropNoDeviation: "Values drop in the middle of full throttle and stay lower. Finding no deviation does not cancel the drop: these are two separate checks. Sonda does not know the cause.",
+        dropDeviationElsewhere: "Values drop in the middle of full throttle and stay lower. The deviation was found elsewhere in the recording, not in the pulls with a drop: these are two separate checks. Sonda does not know the cause.",
         nothing: "Sonda found no drop and no deviation in these pulls. That does not confirm the car is fine.",
+        nothingOne: "Sonda found no drop and no deviation in this pull. That does not confirm the car is fine.",
         sparsePulls: (rule, n) => (rule === "one"
           ? `In ${n} pull the readings are too sparse, so it was not checked for a drop.`
           : `In ${n} pulls the readings are too sparse, so they were not checked for a drop.`),
         allSparse: "The values were read too sparsely to check for a drop.",
-        inPulls: (n, all) => `Drop at full throttle in ${n} of ${all} pulls.`,
-        inChecked: (n, all) => `Drop at full throttle in ${n} of ${all} checked pulls.`,
+        inPulls: (rule, n, all) => `Drop at full throttle in ${n} of ${all} pulls.`,
+        inChecked: (rule, n, all) => `Drop at full throttle in ${n} of ${all} checked pulls.`,
+        inOnlyPull: "Drop at full throttle in the only pull.",
+        inOnlyChecked: "Drop at full throttle in the only checked pull.",
         shortPulls: (rule, n) => (rule === "one"
           ? `${n} pull is shorter than 4 s, so it was not checked for a drop.`
           : `${n} pulls are shorter than 4 s, so they were not checked for a drop.`),
@@ -574,7 +578,7 @@ const STRINGS = {
       panelsLabel: "Grafovi. Strelice pomiču kursor.",
       noDeviations: "Nema odstupanja",
       whole: "Cijela snimka", pullOf: (n, m) => `vuča ${n} od ${m}`,
-      pullNamed: (n) => `vuča ${n}`,
+      pullNamed: (n) => `vuča\u00a0${n}`,
       prevPull: "Prethodna vuča", nextPull: "Sljedeća vuča", fullThrottle: "Puni gas",
       pullsHead: (count) => `Vuče punim gasom \u00b7 ${count}`,
       pullsHint: "Klikni vuču da je otvoriš",
@@ -589,14 +593,20 @@ const STRINGS = {
         unchecked: "pad pod punim gasom nije provjeren",
         deviationUnchecked: "odstupanje od zadanog nije provjereno",
         dropNoDeviation: "Vrijednosti padnu usred punog gasa i ostanu niže. To što odstupanja nema ne poništava pad: to su dvije različite provjere. Uzrok Sonda ne zna.",
+        dropDeviationElsewhere: "Vrijednosti padnu usred punog gasa i ostanu niže. Odstupanje je nađeno drugdje u snimci, ne u vučama s padom: to su dvije različite provjere. Uzrok Sonda ne zna.",
         nothing: "U ovim vučama Sonda nije našla pad ni odstupanje. To nije potvrda da je auto ispravan.",
+        nothingOne: "U ovoj vuči Sonda nije našla pad ni odstupanje. To nije potvrda da je auto ispravan.",
         sparsePulls: (rule, n) => ({
           one: `${n} vuča ima prerijetka očitanja, pa pad u njoj nije provjeren.`,
           few: `${n} vuče imaju prerijetka očitanja, pa pad u njima nije provjeren.`,
         }[rule] || `${n} vuča ima prerijetka očitanja, pa pad u njima nije provjeren.`),
         allSparse: "Veličine su očitane prerijetko da bi se pad provjerio.",
-        inPulls: (n, all) => `Pad pod punim gasom u ${n} od ${all} vuča.`,
-        inChecked: (n, all) => `Pad pod punim gasom u ${n} od ${all} provjerenih vuča.`,
+        inPulls: (rule, n, all) => (
+          `Pad pod punim gasom u ${n} od ${all} ${rule === "other" ? "vuča" : "vuče"}.`),
+        inChecked: (rule, n, all) => `Pad pod punim gasom u ${n} od ${all} ${
+          rule === "other" ? "provjerenih vuča" : "provjerene vuče"}.`,
+        inOnlyPull: "Pad pod punim gasom u jedinoj vuči.",
+        inOnlyChecked: "Pad pod punim gasom u jedinoj provjerenoj vuči.",
         shortPulls: (rule, n) => ({
           one: `${n} vuča je kraća od 4 s, pa pad u njoj nije provjeren.`,
           few: `${n} vuče su kraće od 4 s, pa pad u njima nije provjeren.`,

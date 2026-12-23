@@ -529,5 +529,30 @@ html { color-scheme: light dark; } html[data-theme="light"] { color-scheme: ligh
 
 /* Popis nalaza: naziv veličine prelazi u drugi red kad ne stane */
 .sd-devlist__t { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); min-width: 0; }
-.sd-devlist__t > * { white-space: nowrap; }
-.sd-devlist__q { color: var(--ink-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.sd-devlist__t > * { min-width: 0; }
+.sd-devlist__q { color: var(--ink-muted); overflow-wrap: anywhere; }
+.sd-devlist li { grid-template-columns: auto minmax(0, 1fr) auto; }
+.sd-devlist__v { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Nepotpuno čitanje: Notice s oprezom, u više redaka */
+.sd-notice--caution { background: var(--caution-tint); border-color: var(--caution); }
+.sd-notice--caution > svg { stroke: var(--caution); }
+.sd-notice--block { align-items: start; padding: var(--space-3); box-shadow: none; }
+.sd-notice--block > svg { margin-top: 1px; }
+.sd-notice--block { grid-template-columns: auto minmax(0, 1fr); }
+.sd-notice--block .sd-notice__actions { grid-column: 2; margin-top: var(--space-1); }
+.sd-notice__t { font-weight: 600; }
+.sd-notice__d { color: var(--ink); margin-top: 2px; }
+.sd-notice__d + .sd-notice__d { color: var(--ink-muted); }
+.sd-faults__partial { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--caution); font: 600 12px/16px var(--font-sans); }
+.sd-faults__partial::before { content: ""; width: 7px; height: 7px; background: currentColor; transform: rotate(45deg); }
+
+/* Greške u uskom prozoru: strelica je zaseban stupac desno, uz prvi red */
+.sd-faults--stack tr:not(.sd-faults__group):not(.sd-faults__detail) { grid-template-columns: auto minmax(0, 1fr) 28px; align-items: start; }
+.sd-faults--stack tr:not(.sd-faults__group):not(.sd-faults__detail) > td:nth-child(1) { grid-area: 1 / 1; }
+.sd-faults--stack tr:not(.sd-faults__group):not(.sd-faults__detail) > td:nth-child(3) { grid-area: 1 / 2; }
+.sd-faults--stack tr:not(.sd-faults__group):not(.sd-faults__detail) > td.desc { grid-area: 2 / 1 / 3 / 3; }
+.sd-faults--stack tr:not(.sd-faults__group):not(.sd-faults__detail) > td.more { grid-area: 1 / 3 / 3 / 4; width: auto; justify-self: end; }
+.sd-faults--stack tr.sd-faults__detail { display: block; padding-top: 0; border-top: 0; }
+.sd-faults--stack tr.sd-faults__detail > td:first-child { display: none; }
+.sd-faults--stack tr.sd-faults__detail > td { display: block; }

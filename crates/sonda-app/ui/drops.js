@@ -17,10 +17,11 @@ const DROP_LINE_PX = 1.5;
 // The flag at the top of the drop's line: its height, its corner and the room
 // round its words, in the design's pixels.
 const DROP_FLAG = { tall: 18, corner: 3, pad: 7, font: 11 };
-// How far a level fell, written past the end of the lower level: the size of its
-// figures and how far right of the level they start. A level stops short of the
-// drop's line by `gap`.
-const LEVEL_TEXT = { font: 12, right: 6, gap: 3 };
+// How far a level fell, written left of the drop's line at the height of the lower
+// level, where the line of the chart is still up at the level before: the size of
+// its figures and how far from the line they end. A level stops short of the drop's
+// line by `gap`.
+const LEVEL_TEXT = { font: 12, left: 6, gap: 3 };
 
 function hasDrop(pull) {
   return pull.drop.state === "drop";
@@ -111,9 +112,13 @@ function summarySaid(t, counts, deviating, lacking, locale) {
     const sparse = formatNumber(counts.why.sparse, locale);
     said.push(formOf((rule) => t.sparsePulls(rule, sparse), counts.why.sparse, locale));
   }
-  // not beside a deviation that stands outside the pulls
-  if (counts.drops && deviating === 0 && !counts.gaps) said.push(t.dropNoDeviation);
-  if (counts.checked && !counts.drops && deviating === 0) said.push(t.nothing);
+  // with a pull that has both, the two rows of the summary say it already
+  if (counts.drops && deviating !== null && !counts.both) {
+    said.push(deviating || counts.gaps ? t.dropDeviationElsewhere : t.dropNoDeviation);
+  }
+  if (counts.checked && !counts.drops && deviating === 0) {
+    said.push(counts.total === 1 ? t.nothingOne : t.nothing);
+  }
   return said;
 }
 
@@ -183,8 +188,12 @@ function dropsLine(t, pulls, locale) {
   if (!counts.drops) return null;
   const figure = (value) => formatNumber(value, locale);
   const all = counts.checked === counts.total;
-  const said = all ? t.inPulls : t.inChecked;
-  return { lead: null, text: said(figure(counts.drops), figure(counts.checked)) };
+  // of one pull there is nothing to count
+  if (counts.checked === 1) return { lead: null, text: all ? t.inOnlyPull : t.inOnlyChecked };
+  const said = (rule) => (all ? t.inPulls : t.inChecked)(
+    rule, figure(counts.drops), figure(counts.checked),
+  );
+  return { lead: null, text: formOf(said, counts.checked, locale) };
 }
 
 // A median before a drop and the one after it, written with as many decimals as
@@ -371,15 +380,15 @@ function drawLevels(plot, at, level, colors) {
   ctx.lineTo(x(at + LEVEL_S), y(level.after));
   ctx.stroke();
   ctx.font = `600 ${LEVEL_TEXT.font * ratio}px ${colors.font}`;
-  ctx.textAlign = "left";
+  ctx.textAlign = "right";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
   ctx.lineWidth = PERCENT_HALO * ratio;
   ctx.strokeStyle = colors.surface;
-  const [left, top] = [x(at + LEVEL_S) + LEVEL_TEXT.right * ratio, y(level.after)];
-  ctx.strokeText(level.text, left, top);
+  const [end, top] = [x(at) - LEVEL_TEXT.left * ratio, y(level.after)];
+  ctx.strokeText(level.text, end, top);
   ctx.fillStyle = colors.danger;
-  ctx.fillText(level.text, left, top);
+  ctx.fillText(level.text, end, top);
 }
 
 // Draws the drops over one panel: a line through it at each, the flag on the top

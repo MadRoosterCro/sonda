@@ -305,6 +305,12 @@ App:
   does. The saved picture and the printed page tell the drop too. The list of
   recordings says in how many pulls a drop was found, kept beside the count of
   pulls (`src/recordings.rs`), and nothing when no pull could be checked.
+  How far a value fell stands left of the drop's line at the height of the level
+  after it. A drop with no deviation in its pull gets a sentence: one when the
+  recording has no deviation at all, another when it has one elsewhere. A sentence
+  that counts pulls takes the word's form from `Intl.PluralRules`, and of a single
+  pull it speaks without numbers. In the list of findings a pull's number and the
+  seconds are tied to their words, so a narrow row breaks only at the dots.
 - The window shows the pulls (`ui/pulls.js`). The summary counts them and says in
   how many a deviation is; a recording without one says "0 full-throttle pulls" and
   is told as before. The head of the charts starts with a switch between

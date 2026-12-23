@@ -155,12 +155,24 @@ test("the summary counts deviations and values, and names the largest", () => {
   assert.equal(three.count, 3);
   assert.equal(three.facts[1].n, "1");
   assert.equal(three.detail, "largest: boost pressure \u221261%");
-  // a drop is not said to stand without a deviation when one is outside the pulls
+  // a deviation outside the pulls with a drop is said to be elsewhere
   const rail = { id: "rail", before: 2, after: 1, percent: 50 };
   const far = [{ from: 10, to: 16, drop: fallen(13, [rail]) }];
   assert.equal(told(en, [{ ...boost, label: "Boost pressure" }], "en", far).facts[1].n, "0");
   assert.equal(
     told(en, [{ ...boost, label: "Boost pressure" }], "en", far).detail,
+    `${en.drop.dropDeviationElsewhere} largest: boost pressure \u221261%`,
+  );
+  // and so is one in a pull that has no drop itself
+  const apart = [{ from: 0, to: 6, drop: steady }, ...far];
+  assert.ok(
+    told(en, [{ ...boost, label: "Boost pressure" }], "en", apart).detail
+      .startsWith(en.drop.dropDeviationElsewhere),
+  );
+  // a pull with a drop and a deviation in it: the rows of the summary say both
+  const near = [{ from: 0, to: 6, drop: fallen(3, [rail]) }];
+  assert.equal(
+    told(en, [{ ...boost, label: "Boost pressure" }], "en", near).detail,
     "largest: boost pressure \u221261%",
   );
   assert.ok(told(en, [calm], "en", far).detail.startsWith(en.drop.dropNoDeviation));
@@ -1107,12 +1119,17 @@ test("a deviation belongs to the pull it touches, or to none", () => {
   const entry = { trace: { label: "Tlak punjenja" }, gap: { from: 21.5, to: 24 }, pull: 1 };
   const place = (one) => plain(ui("findingPlace")(t, one, pulls, "hr"));
   const named = "Tlak punjenja";
-  assert.deepEqual(place(entry), ["vuča 2 \u00b7 Odstupanje \u00b7 1,5\u20134 s", named]);
-  assert.deepEqual(place({ ...entry, pull: -1 }), ["Odstupanje \u00b7 21,5\u201324 s", named]);
+  // a pull's number and the seconds hold to their words where the row wraps
+  assert.deepEqual(place(entry), [
+    "vuča\u00a02 \u00b7 Odstupanje \u00b7 1,5\u20134\u00a0s", named,
+  ]);
+  assert.deepEqual(place({ ...entry, pull: -1 }), [
+    "Odstupanje \u00b7 21,5\u201324\u00a0s", named,
+  ]);
   // a drop is told by the value that fell furthest, at its second within the pull
   const falls = [{ id: "boost", percent: 13 }, { id: "maf", percent: 24.4 }];
   const drop = { drop: { state: "drop", at: 23.6, falls }, pull: 1, at: 23.6 };
-  assert.deepEqual(place(drop), ["vuča 2 \u00b7 Pad \u00b7 3,6 s", "Protok zraka"]);
+  assert.deepEqual(place(drop), ["vuča\u00a02 \u00b7 Pad \u00b7 3,6\u00a0s", "Protok zraka"]);
   assert.equal(ui("findingPercent")(drop, "hr").replace(/\u00a0/g, " "), "\u221224 %");
   assert.equal(ui("findingPercent")(entry2(-38), "hr").replace(/\u00a0/g, " "), "\u221238 %");
 });
@@ -1157,26 +1174,32 @@ test("the summary never says nought for a drop that was not checked", () => {
   );
   // a drop stands though no deviation was found; why it came is never said
   assert.deepEqual(said(all, 0), [t.dropNoDeviation]);
-  assert.deepEqual(said(all, 1), []);
-  // not when a deviation stands outside the pulls
-  assert.deepEqual(said({ ...all, gaps: 1 }, 0), []);
+  // a deviation that is in no pull with a drop is said to be elsewhere
+  assert.deepEqual(said({ ...all, gaps: 1 }, 0), [t.dropDeviationElsewhere]);
+  assert.deepEqual(said({ ...all, both: 0 }, 1), [t.dropDeviationElsewhere]);
+  // a pull with both needs no sentence, and neither does a car without setpoints
+  assert.deepEqual(said({ ...all, gaps: 2, both: 1 }, 1), []);
+  assert.deepEqual(said(all, null), []);
   // each reason has its own sentence, the short pulls before the sparse readings
   const mixed = { total: 9, drops: 1, checked: 3, why: { short: 1, missing: 0, sparse: 5 } };
-  assert.deepEqual(said(mixed, 2), [
+  assert.deepEqual(said({ ...mixed, both: 1 }, 2), [
     "1 vuča je kraća od 4 s, pa pad u njoj nije provjeren.",
     "5 vuča ima prerijetka očitanja, pa pad u njima nije provjeren.",
   ]);
   const sparse = { total: 3, drops: 0, checked: 0, why: { ...why, sparse: 3 } };
   assert.deepEqual(said(sparse, 1), [t.allSparse]);
   assert.deepEqual(said({ ...all, drops: 0 }, 0), [t.nothing]);
+  assert.deepEqual(said({ ...all, total: 1, checked: 1, drops: 0 }, 0), [t.nothingOne]);
   // nothing was checked: that nothing was found is not said
   assert.deepEqual(said(none, 0, ["rail", "maf"]), [
     "Snimka nema tlak goriva ni protok zraka; "
       + "za provjeru pada trebaju barem dvije od tri veličine.",
   ]);
-  assert.deepEqual(said(some, 2), ["2 vuče su kraće od 4 s, pa pad u njima nije provjeren."]);
+  assert.deepEqual(said({ ...some, both: 1 }, 2), [
+    "2 vuče su kraće od 4 s, pa pad u njima nije provjeren.",
+  ]);
   const en = ui("STRINGS").en.analysis.drop;
-  const one = { total: 2, drops: 1, checked: 1, why: { ...why, short: 1 } };
+  const one = { total: 2, drops: 1, checked: 1, both: 1, why: { ...why, short: 1 } };
   assert.deepEqual(plain(ui("summarySaid")(en, one, 1, [], "en")), [
     "1 pull is shorter than 4 s, so it was not checked for a drop.",
   ]);
@@ -1322,9 +1345,23 @@ test("a picture and the print say an open pull's drop in one sentence", () => {
   assert.equal(ui("dropLine")(t, names, swapped, "hr").text, line.text);
   // a picture of the whole recording says in how many pulls a drop is
   const whole = (given) => plain(ui("dropsLine")(t, given, "hr"));
-  assert.deepEqual(whole(pulls), { lead: null, text: "Pad pod punim gasom u 1 od 2 vuča." });
+  assert.deepEqual(whole(pulls), { lead: null, text: "Pad pod punim gasom u 1 od 2 vuče." });
   const short = { from: 80, to: 82, drop: unchecked("short") };
-  assert.equal(whole([...pulls, short]).text, "Pad pod punim gasom u 1 od 2 provjerenih vuča.");
+  const checked = "Pad pod punim gasom u 1 od 2 provjerene vuče.";
+  assert.equal(whole([...pulls, short]).text, checked);
+  // the word follows the second number, and one pull is not counted at all
+  const many = (count) => Array.from({ length: count }, () => pull);
+  assert.equal(whole(many(5)).text, "Pad pod punim gasom u 5 od 5 vuča.");
+  const steady = Array.from({ length: 4 }, () => pulls[0]);
+  assert.equal(whole([pull, ...steady]).text, "Pad pod punim gasom u 1 od 5 vuča.");
+  assert.equal(whole(many(21)).text, "Pad pod punim gasom u 21 od 21 vuče.");
+  assert.equal(whole([...many(5), short]).text, "Pad pod punim gasom u 5 od 5 provjerenih vuča.");
+  assert.equal(whole(many(1)).text, "Pad pod punim gasom u jedinoj vuči.");
+  assert.equal(whole([...many(1), short]).text, "Pad pod punim gasom u jedinoj provjerenoj vuči.");
+  const english = ui("STRINGS").en.analysis.drop;
+  assert.equal(
+    ui("dropsLine")(english, many(2), "en").text, "Drop at full throttle in 2 of 2 pulls.",
+  );
   assert.equal(whole(pulls.slice(0, 1)), null);
   // the chart on paper is of the deepest fall
   const air = { id: "maf", percent: 31 };
