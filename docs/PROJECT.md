@@ -142,6 +142,14 @@ App:
   recording is open, selection, moves and keys). Their tests are in
   `sonda-app/ui-tests` and run with Node's own test runner, with no package to
   install. Text is always inserted as text, never as HTML.
+- `tip.js` draws every tooltip: one bubble for the window, shown after half a
+  second of hover, at once from the keyboard or just after another, above its
+  element or below when there is no room, never outside the window, and closed
+  by Escape without closing anything else. No element uses the native `title`.
+  A fault row shows its code, description and stored data; what its status means
+  is the tooltip of the status mark, and the sentence with every flag stays in
+  the saved report. Croatian dates in figures are put together by the app
+  ("21. 12. 2026."), because WebKit leaves their spaces out.
 - The content security policy allows only the app's own files and the bridge to Rust.
   Object prototypes are frozen (`freezePrototype`). Settings read from storage are
   untrusted: only known keys of the right type are kept.

@@ -614,7 +614,7 @@ function sweepCharts() {
 // A small button with only an icon: it makes the charts large, or small again.
 function sizeButton(t, kind, run) {
   const label = kind === "expand" ? t.enlarge : t.shrink;
-  const node = iconButton(label, `${label} (${SIZE_KEYS[kind]})`, kind, run);
+  const node = setTip(iconButton(label, label, kind, run), label, SIZE_KEYS[kind]);
   node.classList.add("chart-size");
   return node;
 }
@@ -687,7 +687,7 @@ function gapPlace(t, entry, pulls, locale) {
 function gapWhere([name, range]) {
   const where = el("span", "dev-where");
   where.append(el("span", "dev-name", name), el("span", "dev-range", `\u00b7 ${range}`));
-  where.title = `${name}${DOT}${range}`;
+  setTip(where, `${name}${DOT}${range}`);
   return where;
 }
 
@@ -729,6 +729,13 @@ function gapPane(t, gaps, pulls, locale, goTo) {
   return pane;
 }
 
+// The same over a panel on screen, where the word "estimate" says how it was made.
+function panelLabel(t, panel) {
+  const label = el("div", "label muted", [panel.label, panel.unit].filter(Boolean).join(DOT));
+  if (panel.estimate) label.append(DOT, abbr(t.estimate, t.estimateTip));
+  return label;
+}
+
 // What stands over a panel: its name, its unit, and that it is an estimate.
 function panelTitle(t, panel) {
   const title = [panel.label, panel.unit, panel.estimate ? t.estimate : null];
@@ -766,7 +773,7 @@ function stackedPanels(t, shown, view, onTime) {
   const charts = shown.map((panel, index) => {
     const timed = index === shown.length - 1;
     const { holder, chart } = chartHolder(t, panel, { ...roomy, timed }, onTime);
-    panels.append(el("div", "label muted", panelTitle(t, panel)), holder);
+    panels.append(panelLabel(t, panel), holder);
     return chart;
   });
   return { panels, charts };

@@ -20,8 +20,9 @@ function pullKeyOf(key) {
   return Object.keys(PULL_KEYS).find((name) => PULL_KEYS[name].includes(key)) || null;
 }
 
-function pullTip(label, name) {
-  return `${label} (${PULL_KEYS[name][0]})`;
+// The tooltip of a step: its name and the key every keyboard has for it.
+function pullTip(node, label, name) {
+  return setTip(node, label, PULL_KEYS[name][0]);
 }
 
 function overlaps(gap, pull) {
@@ -90,7 +91,7 @@ function pullStepper(t, count, shown, go) {
   const stepper = el("span", "sd-stepper");
   const step = (forward, label, name) => {
     const next = pullStep(count, shown, forward);
-    const node = iconButton(label, pullTip(label, name), name, () => go(next));
+    const node = pullTip(iconButton(label, label, name, () => go(next)), label, name);
     node.id = PULL_IDS[name];
     node.disabled = next === shown;
     return node;
@@ -107,7 +108,7 @@ function pullNav(t, [count, locale], pull, go) {
   const nav = el("div", "sd-trace__nav");
   const seg = segmentGroup(t.pullView, true);
   const whole = segment(PULL_IDS.whole, t.whole, pull.shown === null, () => go(null));
-  whole.title = pullTip(t.whole, "whole");
+  pullTip(whole, t.whole, "whole");
   const label = t.pullsTab(formatNumber(count, locale));
   const pulls = segment(PULL_IDS.pulls, label, pull.shown !== null, () => go(pull.last));
   pulls.disabled = count === 0;

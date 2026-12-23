@@ -426,6 +426,41 @@ html { color-scheme: light dark; } html[data-theme="light"] { color-scheme: ligh
 .sd-item__when { white-space: nowrap; }
 .sd-item__pulls { font-weight: 400; color: var(--ink-muted); white-space: nowrap; }
 
+/* ---------- Tooltip ---------- */
+.sd-tip { position: absolute; z-index: 20; max-width: 240px; padding: 6px var(--space-2); border-radius: var(--radius-md); background: var(--ink); color: var(--surface); font: 400 13px/18px var(--font-sans); box-shadow: var(--shadow-md); pointer-events: none; text-wrap: balance; }
+.sd-tip b { font-weight: 600; }
+.sd-tip .sd-kbd { margin-left: 6px; color: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.sd-tip::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; margin-left: -4px; background: var(--ink); transform: rotate(45deg); border-radius: 1px; }
+.sd-tip--below::after { bottom: auto; top: -4px; }
+.sd-abbr { text-decoration: underline dotted var(--line-strong); text-underline-offset: 3px; cursor: help; }
+
+/* ---------- Pulls (traka vuča punim gasom) ---------- */
+.sd-pulls { display: grid; gap: var(--space-1); margin-bottom: var(--space-2); }
+.sd-pulls__head { display: flex; align-items: baseline; gap: var(--space-2); font: 600 12px/16px var(--font-sans); color: var(--ink-muted); }
+.sd-pulls__head span { font-weight: 400; }
+.sd-pulls__track { position: relative; height: 24px; border-radius: var(--radius-sm); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--line); }
+.sd-pulls__pull { position: absolute; top: 2px; bottom: 2px; min-width: 8px; padding: 0; border: 0; border-radius: 3px; background: var(--line-strong); color: var(--surface); font: 600 11px/20px var(--font-sans); font-variant-numeric: tabular-nums; cursor: pointer; overflow: hidden; }
+.sd-pulls__pull:hover { background: var(--ink-muted); }
+.sd-pulls__pull:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sd-pulls__pull[aria-current="true"] { background: var(--ink); top: 0; bottom: 0; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--ink); z-index: 1; }
+
+/* ---------- Rec (ekran Snimanje) ---------- */
+.sd-rec { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); padding: var(--space-4); }
+.sd-rec > div { display: grid; gap: 2px; align-content: start; }
+.sd-rec__file { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-top: 1px solid var(--line); }
+.sd-rec__file .sd-code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
+.sd-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+.sd-tiles .sd-readout { min-width: 0; padding: var(--space-3); }
+.sd-tiles .sd-readout__value { font-size: 24px; line-height: 28px; }
+@media (max-width: 759px) { .sd-rec { grid-template-columns: 1fr 1fr; } .sd-rec > div:first-child { grid-column: 1 / -1; } .sd-tiles { grid-template-columns: 1fr 1fr; } }
+.sd-details > summary { cursor: pointer; padding: var(--space-3) var(--space-4); font: 600 15px/22px var(--font-sans); color: var(--ink); list-style-position: inside; }
+.sd-details > div { padding: 0 var(--space-4) var(--space-4); font: 400 13px/20px var(--font-sans); color: var(--ink-muted); }
+
+/* ---------- Trace: očitanje uz kursor, rijetki podaci ---------- */
+.sd-trace .tpill { fill: var(--ink); } .sd-trace .tpill-t { fill: var(--surface); font: 600 11px var(--font-sans); }
+.sd-trace .lbl--val { font-variant-numeric: tabular-nums; }
+.sd-trace .pt { fill: var(--ink); }
+
 @media (prefers-contrast: more) {
   .sd-readout, .sd-faults, .sd-conn, .sd-trace, .sd-steps, .sd-group, .sd-seg, .sd-pane, .sd-dialog { border-color: var(--line-strong); }
   .sd-faults td, .sd-row, .sd-steps li + li { border-top-color: var(--line-strong); }

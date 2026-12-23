@@ -303,16 +303,15 @@ function drawDeviation(ctx, about, top, colors) {
 function pictureButton(t, wide, run, blocked) {
   const label = blocked ? t.blocked : t.label;
   const keys = IS_MAC ? `${MOD}\u21e7S` : `${MOD}Shift+S`;
-  const title = blocked ? label : `${label} (${keys})`;
   const act = () => {
     if (!blocked) run();
   };
   const node = wide
     ? smallButton("ghost", el("span", "btn-word", t.save), act, "save")
-    : iconButton(label, title, "save", act);
+    : iconButton(label, label, "save", act);
   node.id = "picture-save";
   node.setAttribute("aria-label", label);
-  node.title = title;
+  setTip(node, label, blocked ? "" : keys);
   if (blocked) node.setAttribute("aria-disabled", "true");
   return node;
 }

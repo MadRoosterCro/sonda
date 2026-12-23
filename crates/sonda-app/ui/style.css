@@ -152,6 +152,13 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
   .title-full, .btn-word { display: none; }
   .title-short { display: inline; }
 }
+/* 640 px: the switch, the counter and the tools need the whole line. */
+@container (max-width: 640px) {
+  .sd-trace--expanded .sd-trace__title { display: none; }
+}
+/* The tooltip's pointer stays on its element when the bubble is moved off the
+   window's edge. */
+.sd-tip::after { left: var(--tip-arrow, 50%); }
 /* The live chart: the page's own read button belongs to the table, not to it. */
 .page--live .actions { display: none; }
 .live-side { display: grid; gap: var(--space-2); min-width: 0; }

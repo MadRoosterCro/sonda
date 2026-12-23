@@ -133,12 +133,15 @@ function faultLine(t, fault, locale) {
   const row = el("tr");
   const first = el("td");
   first.append(copyCode(t, fault.code));
-  if (fault.new === true) first.append(el("span", "sd-new", t.isNew));
+  if (fault.new === true) first.append(tipped(el("span", "sd-new", t.isNew), t.newTip));
   const details = el("td", "desc");
-  details.append(el("div", "muted", t.unknown), el("div", "note", fault.status_text.join("; ")));
+  details.append(el("div", "muted", t.unknown));
   if (stored) details.append(el("div", "note", stored));
   const state = el("td");
-  state.append(status(KIND_STATUS[fault.kind] || "", t.kinds[fault.kind] || fault.kind));
+  const mark = status(KIND_STATUS[fault.kind] || "", t.kinds[fault.kind] || fault.kind);
+  // what the mark means, or the car's own flags for a kind Sonda has no words for;
+  // the sentence with every flag is in the saved report
+  state.append(tipped(mark, t.kindTips[fault.kind] || fault.status_text.join("; ")));
   row.append(first, details, state);
   return row;
 }

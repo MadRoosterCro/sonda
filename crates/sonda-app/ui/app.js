@@ -509,7 +509,7 @@ function drawAction(t, action, button) {
   const working = action.busyLabel ? action.busyLabel(t) : t.busy;
   button.className = `sd-btn sd-btn--${action.kind ? action.kind() : "primary"}`;
   button.children[button.children.length - 1].textContent = busy ? working : label;
-  button.title = action.keys ? t.shortcut(label, action.keys) : "";
+  setTip(button, action.keys ? label : "", action.keys);
   button.hidden = action.hidden ? action.hidden() : false;
   button.disabled = state.busy || (action.disabled ? action.disabled() : state.rec.active);
   button.setAttribute("aria-busy", String(busy));
@@ -602,7 +602,7 @@ function drawTabs() {
     const link = tabLinks[view];
     const [, name, aside] = link.children;
     name.textContent = t.tabs[view];
-    link.title = t.shortcut(t.tabs[view], shortcutOf(view));
+    setTip(link, t.tabs[view], shortcutOf(view));
     if (view === "faults") {
       aside.hidden = !faults;
       aside.textContent = String(faults);
@@ -1123,6 +1123,7 @@ function bindWindow() {
   const root = document.documentElement;
   window.addEventListener("blur", () => root.classList.add("is-inactive"));
   window.addEventListener("focus", () => root.classList.remove("is-inactive"));
+  startTips();
   document.addEventListener("keydown", onKey);
   bindMenu();
   bindPanelMenu();

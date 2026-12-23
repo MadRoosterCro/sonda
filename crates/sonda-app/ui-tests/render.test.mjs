@@ -4,8 +4,8 @@ import { test } from "node:test";
 import { loadUi } from "./load.mjs";
 
 const FILES = [
-  "strings.js", "settings.js", "render.js", "trace.js", "library.js", "faults.js", "print.js",
-  "live.js", "panels.js", "pulls.js", "picture.js",
+  "strings.js", "settings.js", "render.js", "tip.js", "trace.js", "library.js", "faults.js",
+  "print.js", "live.js", "panels.js", "pulls.js", "picture.js",
 ];
 const ui = loadUi(FILES);
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -700,18 +700,64 @@ test("the pulls are stepped by keys every keyboard has, with spare ones beside t
   assert.equal(of("ArrowLeft"), null);
   // a tooltip names the key that is on every keyboard
   const t = ui("STRINGS").hr.analysis;
-  assert.equal(ui("pullTip")(t.prevPull, "prev"), "Prethodna vuča (,)");
-  assert.equal(ui("pullTip")(t.nextPull, "next"), "Sljedeća vuča (.)");
-  assert.equal(ui("pullTip")(t.whole, "whole"), "Cijela snimka (0)");
+  const tip = (label, name) => plain(ui("pullTip")(bareNode(), label, name).dataset);
+  assert.deepEqual(tip(t.prevPull, "prev"), { tip: "Prethodna vuča", tipKeys: "," });
+  assert.deepEqual(tip(t.nextPull, "next"), { tip: "Sljedeća vuča", tipKeys: "." });
+  assert.deepEqual(tip(t.whole, "whole"), { tip: "Cijela snimka", tipKeys: "0" });
   assert.equal(t.pullsTab("14"), "Vuče \u00b7 14");
   assert.equal(ui("STRINGS").en.analysis.pullsTab("14"), "Pulls \u00b7 14");
+});
+
+// What a tooltip needs of an element: a place for its text and a title to take away.
+function bareNode() {
+  const node = { dataset: {}, title: "old" };
+  node.removeAttribute = (name) => delete node[name];
+  return node;
+}
+
+test("a tooltip replaces the native one and goes away with its text", () => {
+  const set = ui("setTip");
+  const node = set(bareNode(), "Save chart as image", "\u2318\u21e7S");
+  assert.equal(node.title, undefined);
+  assert.deepEqual(plain(node.dataset), { tip: "Save chart as image", tipKeys: "\u2318\u21e7S" });
+  assert.deepEqual(plain(set(node, "Menu").dataset), { tip: "Menu" });
+  assert.deepEqual(plain(set(node, "").dataset), {});
+});
+
+test("a tooltip waits half a second, but not after another or from the keyboard", () => {
+  const wait = ui("tipWait");
+  assert.equal(wait(10000, -Infinity, false), 500);
+  assert.equal(wait(10000, 9700, false), 0);
+  assert.equal(wait(10000, 9699, false), 500);
+  assert.equal(wait(10000, -Infinity, true), 0);
+});
+
+test("a tooltip sits above its element, below without room, and inside the window", () => {
+  const place = ui("tipPlace");
+  const size = { width: 100, height: 30 };
+  const middle = { left: 300, top: 200, bottom: 224, width: 40 };
+  const above = { left: 270, top: 162, below: false, arrow: 50 };
+  assert.deepEqual(plain(place(middle, size, 800)), above);
+  const high = { left: 300, top: 20, bottom: 44, width: 40 };
+  assert.deepEqual(plain(place(high, size, 800)), { left: 270, top: 52, below: true, arrow: 50 });
+  const atLeft = { left: 4, top: 200, bottom: 224, width: 24 };
+  assert.deepEqual(plain(place(atLeft, size, 800)), { left: 8, top: 162, below: false, arrow: 8 });
+  const atRight = { left: 770, top: 200, bottom: 224, width: 24 };
+  const pulledIn = { left: 692, top: 162, below: false, arrow: 90 };
+  assert.deepEqual(plain(place(atRight, size, 800)), pulledIn);
 });
 
 test("the short heading of a recording drops the year and shortens the day", () => {
   const short = ui("shortTitleText");
   const start = new Date(2026, 11, 22, 18, 30, 50);
   assert.equal(short(ui("STRINGS").hr.shelf, start, "hr"), "Uto 22. 12. u 18:30");
-  assert.equal(short(ui("STRINGS").en.shelf, start, "en"), "Tue 22 Dec at 18:30");
+  assert.equal(short(ui("STRINGS").en.shelf, start, "en"), "Tue 22 Dec, 18:30");
+  const full = ui("titleText");
+  assert.equal(full(ui("STRINGS").en.shelf, start, "en"), "Tuesday, 22 Dec 2026 at 18:30");
+  const figures = ui("figureDate");
+  assert.equal(figures(start, "hr", { year: "numeric" }), "22. 12. 2026.");
+  assert.equal(figures(new Date(2026, 1, 5), "hr", {}), "05. 02.");
+  assert.equal(figures(start, "hr", { weekday: "short" }), "uto, 22. 12.");
   assert.equal(short(ui("STRINGS").en.shelf, null, "en"), "\u2014");
 });
 

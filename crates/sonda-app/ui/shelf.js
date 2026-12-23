@@ -44,7 +44,7 @@ function iconButton(label, title, icon, run) {
   const node = el("button", "sd-iconbtn sd-iconbtn--sm");
   node.type = "button";
   node.setAttribute("aria-label", label);
-  node.title = title;
+  setTip(node, title);
   node.append(shelfIcon(icon));
   node.addEventListener("click", run);
   return node;
@@ -82,7 +82,7 @@ function rowTime(t, recording, view) {
 function rowMain(t, recording, view) {
   const main = el("div", "sd-item__main");
   const file = el("div", "sd-item__file", recording.name);
-  file.title = recording.name;
+  setTip(file, recording.name);
   main.append(rowTime(t, recording, view), file);
   return main;
 }
@@ -341,7 +341,7 @@ function renderNotice(t, notice, on) {
   if (notice.action) {
     const act = smallButton("secondary", notice.action.label, notice.action.run,
       notice.action.icon, "notice-act");
-    act.title = notice.action.title || "";
+    setTip(act, notice.action.title);
     actions.append(act);
   }
   const close = iconButton(t.dismiss, t.dismiss, "close", on.dismiss);

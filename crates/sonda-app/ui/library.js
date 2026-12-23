@@ -71,8 +71,24 @@ function capital(text) {
 // figures reads as the 22nd of the 12th or the other way round outside the US.
 const DATE_LOCALES = { en: "en-GB" };
 
+// Day and month in figures take two places, as Croatian dates are written by rule.
+const DATE_FIGURES = 2;
+
+// WebKit writes a Croatian date in figures without its spaces ("21.12.2026."), so
+// the figures are put together here and only the day's name is asked for.
+function figureDate(date, locale, options) {
+  const two = (figure) => String(figure).padStart(DATE_FIGURES, "0");
+  const figures = [two(date.getDate()), two(date.getMonth() + 1)];
+  if (options.year) figures.push(date.getFullYear());
+  const text = figures.map((figure) => `${figure}.`).join(" ");
+  if (!options.weekday) return text;
+  const day = new Intl.DateTimeFormat(locale, { weekday: options.weekday }).format(date);
+  return `${day}, ${text}`;
+}
+
 function dateText(date, locale, options) {
   const named = DATE_LOCALES[locale];
+  if (!named && options.month === "numeric") return figureDate(date, locale, options);
   const shape = named && options.month === "numeric" ? { ...options, month: "short" } : options;
   return new Intl.DateTimeFormat(named || locale, shape).format(date);
 }
@@ -120,7 +136,7 @@ function titleText(t, date, locale) {
 function shortTitleText(t, date, locale) {
   if (!date) return DASH;
   const day = capital(dateText(date, locale, { weekday: "short" }));
-  return `${day} ${shortDate(date, locale)} ${t.at} ${timeText(date, locale, false)}`;
+  return t.shortTitle(`${day} ${shortDate(date, locale)}`, timeText(date, locale, false));
 }
 
 function durationText(seconds) {

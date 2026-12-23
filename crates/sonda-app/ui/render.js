@@ -116,7 +116,9 @@ function facts(pairs) {
   for (const [name, value] of pairs) {
     const cell = el("dd");
     cell.append(code(value));
-    list.append(el("dt", "", name), cell);
+    const term = el("dt");
+    term.append(name);
+    list.append(term, cell);
   }
   return list;
 }
@@ -125,7 +127,7 @@ function table(headers, rows) {
   const wrap = el("div", "scroll");
   const node = el("table", "sd-faults");
   const head = el("tr");
-  headers.forEach((h) => head.append(el("th", "", h)));
+  headers.forEach((h) => head.appendChild(el("th")).append(h));
   node.appendChild(el("thead")).append(head);
   const body = node.appendChild(el("tbody"));
   for (const row of rows) {
@@ -179,7 +181,7 @@ function savedRow(common, reply, actions) {
   const time = clockTime(reply.savedAt, common.locale);
   when.append(el("b", "", common.saved), ` ${common.savedAt(time)}`);
   const file = el("span", "sd-saved__file", name);
-  file.title = name;
+  setTip(file, name);
   const show = smallButton("ghost", "", () => actions.show(name), "folder");
   show.setAttribute("aria-label", common.showInFolder);
   show.append(el("span", "", common.showInFolder));
@@ -250,17 +252,19 @@ const CONN_STATUS = {
 
 // The bar at the top: the one place that says whether the car is connected.
 function renderConnection(t, conn, sim) {
-  const field = (name, value) => {
+  const field = (name, value, tip) => {
     const node = el("div", "sd-conn__field");
-    node.append(el("span", "sd-conn__k", name), el("span", "sd-conn__v", value || DASH));
+    const key = el("span", "sd-conn__k");
+    key.append(abbr(name, tip));
+    node.append(key, el("span", "sd-conn__v", value || DASH));
     return node;
   };
   const nodes = [status(CONN_STATUS[conn.state], t.conn[conn.state])];
   if (sim) nodes.push(status("caution", t.conn.sim));
   nodes.push(
-    field(t.conn.protocol, conn.link),
-    field(t.conn.address, conn.address),
-    field(t.conn.vin, conn.vin),
+    field(t.conn.protocol, conn.link, t.conn.linkTips[conn.link]),
+    field(t.conn.address, conn.address, t.conn.addressTip),
+    field(t.conn.vin, conn.vin, t.conn.vinTip),
     el("span", "sd-conn__spacer"),
   );
   if (conn.state !== "ok") nodes.push(el("span", "caption hint", t.conn.hint));
@@ -378,7 +382,7 @@ const COPIED_MS = 1500;
 function copyCode(t, text) {
   const node = el("button", "sd-code", text);
   node.type = "button";
-  node.title = t.copy;
+  setTip(node, t.copy);
   node.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(text);
@@ -454,14 +458,15 @@ function versionModule(t, module, locale) {
     head,
     facts([
       [t.programmed, programmedText(t, module, locale)],
-      [t.calid, list(module.calid)],
-      [t.cvn, list(module.cvn)],
+      [abbr(t.calid, t.calidTip), list(module.calid)],
+      [abbr(t.cvn, t.cvnTip), list(module.cvn)],
     ]),
   ];
   if (!module.layout_confirmed) {
     parts.push(el("p", "note", t.unreliable), code(module.raw, true));
   }
-  const rows = (module.units || []).map((u) => [u.class, code(u.id), code(u.version)]);
+  const kind = (u) => abbr(u.class, t.unitTips[u.class]);
+  const rows = (module.units || []).map((u) => [kind(u), code(u.id), code(u.version)]);
   if (rows.length) parts.push(table([t.unit, t.id, t.version], rows));
   return panel(...parts);
 }
@@ -539,7 +544,8 @@ function renderPids(t, data, common, actions) {
   if (!data.engine) return [panel(el("h3", "", t.noEngine))];
   const rows = data.signals.flatMap((s) => signalRows(t, s));
   const absent = data.missing.map((p) => `0x${p.pid} ${p.label}`);
-  const wide = table(["PID", t.value, t.sample, t.raw], rows);
+  const heads = [abbr("PID", t.pidTip), t.value, t.sample, abbr(t.raw, t.rawTip)];
+  const wide = table(heads, rows);
   return [
     saveNotice(common, data, actions),
     panel(el("h3", "", t.engine(data.engine))),
