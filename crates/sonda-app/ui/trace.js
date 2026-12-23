@@ -185,20 +185,45 @@ function cursorIndex(plot) {
   return Number.isInteger(plot.cursor.idx) ? plot.cursor.idx : null;
 }
 
-// The figure of a line at row `index` of the times its panel shares, or null. A
-// value read less often than the others has no figure at most rows: the nearest
-// one stands for it, while it is no further than a reading holds.
-function valueNear(times, values, index) {
-  if (index === null || !values) return null;
-  const near = (step) => {
-    let at = index;
-    while (at >= 0 && at < values.length && isMissing(values[at])) at += step;
-    const within = at >= 0 && at < values.length;
-    return within && Math.abs(times[at] - times[index]) <= READ_HOLD_S ? at : null;
+// The moment the cursor's line stands at, or null without a cursor. Rows can be
+// seconds apart, so it is the nearest row's moment only within a pixel of it; that
+// also gives back exactly the moment the keys or a list put the cursor on.
+function cursorTime(plot, times) {
+  const index = cursorIndex(plot);
+  if (index === null) return null;
+  const at = plot.posToVal(plot.cursor.left, "x");
+  const pixel = Math.abs(plot.posToVal(plot.cursor.left + 1, "x") - at);
+  return Math.abs(times[index] - at) <= pixel ? times[index] : at;
+}
+
+// The first row at or after a moment, in times that only grow.
+function rowFrom(times, time) {
+  let [low, high] = [0, times.length];
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (times[middle] < time) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+// The figure of a line at the moment `time`, or null: the nearest one it has, while
+// that is no further away than a reading holds. Lines are read at different rows,
+// and a value read less often has no figure at most of them.
+function valueNear(times, values, time) {
+  if (time === null || !values) return null;
+  const off = (at) => Math.abs(times[at] - time);
+  const reach = (from, step) => {
+    let at = from;
+    while (at >= 0 && at < times.length && off(at) <= READ_HOLD_S) {
+      if (!isMissing(values[at])) return at;
+      at += step;
+    }
+    return null;
   };
-  const found = [near(-1), near(1)].filter((at) => at !== null);
+  const first = rowFrom(times, time);
+  const found = [reach(first - 1, -1), reach(first, 1)].filter((at) => at !== null);
   if (!found.length) return null;
-  const off = (at) => Math.abs(times[at] - times[index]);
   return values[found.reduce((best, at) => (off(at) < off(best) ? at : best))];
 }
 
@@ -246,7 +271,7 @@ function drawMoment(plot, time, colors, locale) {
 // Names the lines where they end, in place of a legend. Close ends are moved apart.
 // Under the cursor the names carry the figures there.
 function drawLabels(plot, t, trace, colors, locale) {
-  const index = cursorIndex(plot);
+  const time = cursorTime(plot, trace.t);
   const ratio = colors.ratio;
   const ctx = plot.ctx;
   const x = plot.bbox.left + plot.bbox.width + LABEL_LEAD * ratio;
@@ -270,7 +295,7 @@ function drawLabels(plot, t, trace, colors, locale) {
   // a live line is named by its newest figure, a recorded one by what it is
   const newest = `${formatNumber(lastValue(trace.actual), locale)} ${trace.unit}`;
   const name = trace.live ? "" : lineName(t, trace);
-  const figure = (values) => valueNear(trace.t, values, index);
+  const figure = (values) => valueNear(trace.t, values, time);
   const read = readText(name, figure(trace.actual), locale, trace.unit);
   for (const [y, text, weight, color] of [
     [commanded, readText(t.setpoint, figure(trace.setpoint), locale, ""), 400, colors.muted],
@@ -314,7 +339,7 @@ function spreadPlaces(places, room) {
 // Names each line of a panel of several values where it ends, in its own colour and
 // with its own mark, and with its figure under the cursor.
 function drawNames(plot, lines, colors, locale) {
-  const at = cursorIndex(plot);
+  const at = cursorTime(plot, lines[0].t);
   const ratio = colors.ratio;
   const ctx = plot.ctx;
   const strokes = lineStrokes(colors);
@@ -502,7 +527,7 @@ function drawPinned(plot, lines, time, colors) {
 }
 
 // `view` holds the language, the chart width and the time span all panels share.
-// `onIndex` gets the sample under the cursor, or null when the cursor leaves.
+// `onMoment` gets the moment under the cursor, or null when the cursor leaves.
 // Whether the panel has the time axis under it: only the last of a stack does, and
 // the ones above share it.
 function timedPanel(view) {
@@ -515,21 +540,21 @@ function panelHeight(view) {
   return PANEL_HEIGHT + CHART_TOP_ROOM + (timedPanel(view) ? TIME_AXIS_ROOM : CHART_TOP_ROOM);
 }
 
-function chartOptions(t, lines, view, onIndex) {
+function chartOptions(t, lines, view, onMoment) {
   const { locale, width, span } = view;
   const scale = view.scale || 1;
   const colors = chartPen(view);
   const slots = lineSlots(lines);
   const drawn = slots.map((slot) => slot.actual);
   const pinned = view.still ? view.still.pinned : null;
-  const read = { index: null };
+  const read = { time: null };
   const hooks = {
     // the names by the lines read the row under the cursor, so they are drawn again
     setCursor: [(plot) => {
-      const index = cursorIndex(plot);
-      if (index !== read.index) plot.redraw(false);
-      read.index = index;
-      onIndex(index);
+      const time = cursorTime(plot, lines[0].t);
+      if (time !== read.time) plot.redraw(false);
+      read.time = time;
+      onMoment(time);
     }],
     draw: [(plot) => {
       for (const line of lines.filter((one) => one.setpoint)) {
@@ -537,8 +562,8 @@ function chartOptions(t, lines, view, onIndex) {
       }
       if (lines.length > 1) drawNames(plot, lines, colors, locale);
       else drawLabels(plot, t, lines[0], colors, locale);
-      const index = cursorIndex(plot);
-      if (index !== null && timedPanel(view)) drawMoment(plot, lines[0].t[index], colors, locale);
+      const time = cursorTime(plot, lines[0].t);
+      if (time !== null && timedPanel(view)) drawMoment(plot, time, colors, locale);
       if (Number.isFinite(pinned)) drawPinned(plot, lines, pinned, colors);
     }],
   };
@@ -607,9 +632,8 @@ function chartHolder(t, panel, view, onTime) {
   const holder = el("div", "chart");
   holder.setAttribute("role", "img");
   holder.setAttribute("aria-label", t.chartLabel(panel.label, marked));
-  const onIndex = (index) => onTime(index === null ? null : lines[0].t[index]);
   const chart = mountChart(holder, (width) => {
-    const options = chartOptions(t, lines, { ...view, width }, onIndex);
+    const options = chartOptions(t, lines, { ...view, width }, onTime);
     return new uPlot(options, chartData(lines), holder);
   });
   return { holder, chart };

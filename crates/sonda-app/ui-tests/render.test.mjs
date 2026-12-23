@@ -184,16 +184,26 @@ test("a line's name carries its figure under the cursor, and the setpoint is nam
   assert.equal(read("Tlak punjenja", 185.24, "hr", "kPa"), "Tlak punjenja 185,2 kPa");
   assert.equal(read("Zadano", 280, "hr", ""), "Zadano 280");
   assert.equal(read("", 1850, "en", "rpm"), "1,850 rpm");
-  // a value read less often is read from its nearest row, while that is near enough
+  // a value read less often is read from its nearest figure, while that is near enough
   const near = ui("valueNear");
   const times = [0, 0.5, 1, 1.5, 6, 9];
   const values = [10, undefined, undefined, 40, undefined, undefined];
-  assert.equal(near(times, values, 0), 10);
-  assert.equal(near(times, values, 1), 10);
-  assert.equal(near(times, values, 2), 40);
-  assert.equal(near(times, values, 4), null);
+  assert.equal(near(times, values, 0.1), 10);
+  assert.equal(near(times, values, 0.7), 10);
+  assert.equal(near(times, values, 0.8), 40);
+  assert.equal(near(times, values, 3.4), 40);
+  assert.equal(near(times, values, 3.6), null);
+  assert.equal(near(times, values, -1), 10);
+  assert.equal(near(times, values, 20), null);
   assert.equal(near(times, values, null), null);
   assert.equal(near(times, null, 1), null);
+  // the moment read is where the cursor's line stands, not the nearest row's
+  const plot = (idx) => ({ cursor: { idx, left: 50 }, posToVal: (x) => x / 10 });
+  assert.equal(ui("cursorTime")(plot(1), [0, 1.1, 9]), 5);
+  assert.equal(ui("cursorTime")(plot(null), [0, 1.1, 9]), null);
+  // within a pixel of a row it is that row's moment, to the last digit
+  assert.equal(ui("cursorTime")(plot(1), [0, 5.04, 9]), 5.04);
+  assert.equal(ui("cursorTime")(plot(1), [0, 5.2, 9]), 5);
   // the room for it is measured with the longest figure the line can show
   const widest = ui("widestRead");
   assert.equal(widest("EGR", [3, 12.5, 99], "en", "%"), "EGR 99.9 %");
