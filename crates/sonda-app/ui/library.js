@@ -116,6 +116,13 @@ function titleText(t, date, locale) {
   return `${capital(dateText(date, locale, day))} ${t.at} ${timeText(date, locale, false)}`;
 }
 
+// The same heading where room is short: the day's first letters, no year.
+function shortTitleText(t, date, locale) {
+  if (!date) return DASH;
+  const day = capital(dateText(date, locale, { weekday: "short" }));
+  return `${day} ${shortDate(date, locale)} ${t.at} ${timeText(date, locale, false)}`;
+}
+
 function durationText(seconds) {
   if (seconds === null) return DASH;
   const whole = Math.round(seconds);

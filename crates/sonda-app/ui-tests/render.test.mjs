@@ -682,15 +682,37 @@ test("one pull is cut from the recording with its seconds counted from its start
   assert.deepEqual(plain(ui("pullSpan")(pull)), [-1, 5]);
 });
 
-test("stepping through pulls starts at the whole recording and stops at the last", () => {
+test("stepping through pulls starts at the whole recording and stops at both ends", () => {
   const step = ui("pullStep");
   assert.equal(step(3, null, true), 0);
   assert.equal(step(3, 0, true), 1);
   assert.equal(step(3, 2, true), 2);
   assert.equal(step(3, 2, false), 1);
-  assert.equal(step(3, 0, false), null);
+  assert.equal(step(3, 0, false), 0);
   assert.equal(step(3, null, false), null);
   assert.equal(step(0, null, true), null);
+});
+
+test("the pulls are stepped by keys every keyboard has, with spare ones beside them", () => {
+  const of = ui("pullKeyOf");
+  assert.deepEqual([",", ".", "0"].map(of), ["prev", "next", "whole"]);
+  assert.deepEqual(["PageUp", "PageDown", "Home"].map(of), ["prev", "next", "whole"]);
+  assert.equal(of("ArrowLeft"), null);
+  // a tooltip names the key that is on every keyboard
+  const t = ui("STRINGS").hr.analysis;
+  assert.equal(ui("pullTip")(t.prevPull, "prev"), "Prethodna vuča (,)");
+  assert.equal(ui("pullTip")(t.nextPull, "next"), "Sljedeća vuča (.)");
+  assert.equal(ui("pullTip")(t.whole, "whole"), "Cijela snimka (0)");
+  assert.equal(t.pullsTab("14"), "Vuče \u00b7 14");
+  assert.equal(ui("STRINGS").en.analysis.pullsTab("14"), "Pulls \u00b7 14");
+});
+
+test("the short heading of a recording drops the year and shortens the day", () => {
+  const short = ui("shortTitleText");
+  const start = new Date(2026, 11, 22, 18, 30, 50);
+  assert.equal(short(ui("STRINGS").hr.shelf, start, "hr"), "Uto 22. 12. u 18:30");
+  assert.equal(short(ui("STRINGS").en.shelf, start, "en"), "Tue 22 Dec at 18:30");
+  assert.equal(short(ui("STRINGS").en.shelf, null, "en"), "\u2014");
 });
 
 test("a deviation belongs to the pull it touches, or to none", () => {

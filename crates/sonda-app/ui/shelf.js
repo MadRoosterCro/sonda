@@ -62,13 +62,18 @@ function rowTime(t, recording, view) {
   const start = recording.start;
   const time = start ? timeText(start, view.locale, true) : recording.name;
   const dated = view.sort === "longest" && start;
-  const node = el("div", "sd-item__t", dated ? `${shortDate(start, view.locale)} ${time}` : time);
+  const node = el("div", "sd-item__t");
+  // the time and the length stay together; the pulls go to a new line as one
+  const day = dated ? `${shortDate(start, view.locale)} ` : "";
+  const when = el("span", "sd-item__when", `${day}${time} `);
   const length = view.live ? t.liveLength : durationText(recording.durationS);
+  when.append(el("span", "sd-item__dur", `\u00b7 ${length}`));
+  node.append(when);
   // the pulls are known once the recording was analysed
-  const pulls = view.live || recording.pulls === null
-    ? []
-    : [counted(t.pullCountWords, recording.pulls, view.locale)];
-  node.append(el("span", "sd-item__dur", `\u00b7 ${[length, ...pulls].join(DOT)}`));
+  if (!view.live && recording.pulls !== null) {
+    const pulls = counted(t.pullCountWords, recording.pulls, view.locale);
+    node.append(el("span", "sd-item__pulls", pulls));
+  }
   if (view.live) node.append(status("live", t.live));
   else if (recording.sim) node.append(status("caution", t.simulated));
   return node;
@@ -191,6 +196,14 @@ function recordingList(t, model, on) {
   return list;
 }
 
+// The frame of a switch between views; its choices are `segment`s.
+function segmentGroup(label, small) {
+  const seg = el("div", small ? "sd-seg sd-seg--sm" : "sd-seg");
+  seg.setAttribute("role", "group");
+  seg.setAttribute("aria-label", label);
+  return seg;
+}
+
 function segment(id, label, pressed, run) {
   const node = el("button", "", label);
   node.type = "button";
@@ -231,9 +244,7 @@ function sortField(t, model, on) {
 function shelfHead(t, model, on) {
   const row = el("div", "sd-pane__row");
   if (model.removedCount) {
-    const tabs = el("div", "sd-seg");
-    tabs.setAttribute("role", "group");
-    tabs.setAttribute("aria-label", t.viewLabel);
+    const tabs = segmentGroup(t.viewLabel, false);
     const count = t.removedTab(formatNumber(model.removedCount, model.locale));
     tabs.append(
       segment("shelf-tab-kept", t.tabs.kept, !model.removed, () => on.tab("kept")),

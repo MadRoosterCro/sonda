@@ -204,9 +204,7 @@ function faultTable(t, rows) {
 // The filter above the list, with how many faults each choice shows.
 function faultFilter(t, totals, chosen, locale, choose) {
   const bar = el("div", "sd-toolbar");
-  const seg = el("div", "sd-seg");
-  seg.setAttribute("role", "group");
-  seg.setAttribute("aria-label", t.filter);
+  const seg = segmentGroup(t.filter, false);
   for (const filter of FAULT_FILTERS) {
     const label = `${t.filters[filter]} \u00b7 ${formatNumber(totals[filter], locale)}`;
     const id = filterId(filter);

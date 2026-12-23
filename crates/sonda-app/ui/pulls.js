@@ -9,7 +9,20 @@ const PULL_LEAD_S = 1;
 // width of the plot.
 const BAND_BOX = [1000, 8];
 // The keys that step through the pulls, as the buttons' tooltips name them.
-const PULL_KEYS = { prev: "PageUp", next: "PageDown", whole: "Home" };
+// The keys that step through the pulls. The first of each is on every keyboard and
+// is the one a tooltip names; the second serves where the keyboard has it.
+const PULL_KEYS = { prev: [",", "PageUp"], next: [".", "PageDown"], whole: ["0", "Home"] };
+// Focus finds these again after the charts are drawn anew.
+const PULL_IDS = { whole: "pull-whole", pulls: "pull-pulls", prev: "pull-prev", next: "pull-next" };
+
+// Which step a key asks for, or null.
+function pullKeyOf(key) {
+  return Object.keys(PULL_KEYS).find((name) => PULL_KEYS[name].includes(key)) || null;
+}
+
+function pullTip(label, name) {
+  return `${label} (${PULL_KEYS[name][0]})`;
+}
 
 function overlaps(gap, pull) {
   return gap.from <= pull.to && gap.to >= pull.from;
@@ -62,7 +75,8 @@ function pullStep(count, shown, forward) {
     if (shown === null) return count ? 0 : null;
     return Math.min(shown + 1, count - 1);
   }
-  return shown === null || shown === 0 ? null : shown - 1;
+  // back from the first pull there is nothing: the switch leads to the whole recording
+  return shown === null ? null : Math.max(shown - 1, 0);
 }
 
 // What the summary says of the pulls: how many, and in how many a deviation is.
@@ -71,19 +85,36 @@ function pullsSaid(t, gaps, pulls, locale) {
   return `${formOf(t.pullWords, pulls.length, locale)}, ${t.deviationIn(hit)}`;
 }
 
-// The buttons that step through the pulls, with the place among them between.
-function pullNav(t, pulls, shown, go) {
-  const step = (forward, label, icon) => {
-    const next = pullStep(pulls.length, shown, forward);
-    const title = `${label} (${PULL_KEYS[icon]})`;
-    const node = iconButton(label, title, icon, () => go(next));
+// The arrows round "2 / 14". They step among the pulls and stop at the first and last.
+function pullStepper(t, count, shown, go) {
+  const stepper = el("span", "sd-stepper");
+  const step = (forward, label, name) => {
+    const next = pullStep(count, shown, forward);
+    const node = iconButton(label, pullTip(label, name), name, () => go(next));
+    node.id = PULL_IDS[name];
     node.disabled = next === shown;
-    node.classList.add(forward ? "pull-next" : "pull-prev");
     return node;
   };
-  const place = code(`${shown === null ? DASH : shown + 1} / ${pulls.length}`, true);
-  place.classList.add("pull-place");
-  return [step(false, t.prevPull, "prev"), place, step(true, t.nextPull, "next")];
+  const place = el("span", "sd-stepper__n", `${shown + 1} / ${count}`);
+  place.setAttribute("aria-label", t.pullOf(shown + 1, count));
+  stepper.append(step(false, t.prevPull, "prev"), place, step(true, t.nextPull, "next"));
+  return stepper;
+}
+
+// The switch between the whole recording and its pulls, with the arrows beside it
+// while a pull is shown. `pull.last` is the pull the switch goes back to.
+function pullNav(t, [count, locale], pull, go) {
+  const nav = el("div", "sd-trace__nav");
+  const seg = segmentGroup(t.pullView, true);
+  const whole = segment(PULL_IDS.whole, t.whole, pull.shown === null, () => go(null));
+  whole.title = pullTip(t.whole, "whole");
+  const label = t.pullsTab(formatNumber(count, locale));
+  const pulls = segment(PULL_IDS.pulls, label, pull.shown !== null, () => go(pull.last));
+  pulls.disabled = count === 0;
+  seg.append(whole, pulls);
+  nav.append(seg);
+  if (pull.shown !== null) nav.append(pullStepper(t, count, pull.shown, go));
+  return nav;
 }
 
 // The band above the panels: where the pedal was fully down, over the shown

@@ -162,9 +162,9 @@ function emptyPanels(t) {
 
 // The button in the head of the chart and the menu it opens. `chart.shown` are the
 // panels that are on, and `chart.choose` takes a new choice and what to focus afterwards.
-function panelPicker(t, panels, chart) {
+function panelPicker(t, panels, chart, locale) {
   const wrap = el("div", "panel-picker");
-  const count = formatNumber(chart.shown.length, t.locale);
+  const count = formatNumber(chart.shown.length, locale);
   const opener = smallButton("secondary", t.panels(count), () => {
     if (panelMenu.open) return closePanelMenu(wrap, true);
     panelMenu.open = true;

@@ -806,15 +806,22 @@ function largeControls(t, traces, cursor) {
 // size, the chosen panels and what the controls do.
 // The head of the charts: the recording and what of it is shown, the steps through
 // its pulls when it has any, and the panels.
-function chartHead(t, data, chart) {
-  const pulls = data.pulls || [];
+// The head of the charts and the group its tools go in. Only the large view names the
+// day: on the screen it already stands above the charts.
+function chartHead(t, data, chart, locale) {
   const head = el("div", "sd-trace__head");
-  const part = chart.pull === null ? t.whole : t.pullOf(chart.pull + 1, pulls.length);
-  const title = pulls.length ? [chart.title, part].join(DOT) : chart.title;
-  head.append(el("span", "sd-trace__title", title));
-  if (pulls.length) head.append(...pullNav(t, pulls, chart.pull, chart.setPull));
-  head.append(panelPicker(t, recordingPanels(t, data), chart));
-  return head;
+  if (chart.large) {
+    const [full, short] = chart.title;
+    const title = el("span", "sd-trace__title");
+    title.append(el("span", "title-full", full), el("span", "title-short", short));
+    head.append(title);
+  }
+  const pull = { shown: chart.pull, last: chart.lastPull };
+  const tools = el("div", "sd-trace__tools");
+  tools.append(panelPicker(t, recordingPanels(t, data), chart, locale));
+  const count = (data.pulls || []).length;
+  head.append(pullNav(t, [count, locale], pull, chart.setPull), tools);
+  return [head, tools];
 }
 
 // Every deviation of the recording, whichever panels and whichever pull are drawn.
@@ -840,19 +847,19 @@ function panelFigure(t, data, common, chart) {
   const view = { locale: common.locale, span: seen.span };
   if (shown.length) view.room = readRoom(t, shown, common.locale);
   const figure = el("figure", chart.large ? "sd-trace sd-trace--expanded" : "sd-trace");
-  const head = chartHead(t, data, chart);
+  const [head, tools] = chartHead(t, data, chart, common.locale);
   const size = sizeButton(t, chart.large ? "collapse" : "expand", chart.resize);
   const gaps = recordingGaps(data);
   const pulls = data.pulls || [];
   if (!shown.length) {
-    head.append(size);
+    tools.append(size);
     figure.append(head, emptyPanels(t));
     if (gaps.length) figure.append(gapPane(t, gaps, pulls, common.locale, null));
     return figure;
   }
   const cursor = { time: null, pinned: null };
   const save = () => chart.savePicture(cursor.pinned);
-  head.append(pictureButton(common.picture, chart.large, save, false), size);
+  tools.append(pictureButton(common.picture, chart.large, save, false), size);
   // the keys step on from where the cursor is, or from where they left it
   const onTime = (at) => {
     cursor.time = at === null ? cursor.pinned : at;

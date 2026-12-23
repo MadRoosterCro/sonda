@@ -228,32 +228,51 @@ function analysisPicture(t, recording, pinned) {
 
 // Changes whenever the panels to draw may have.
 function panelsKey() {
-  return JSON.stringify([chosenPanels(), dismissedPanels(), state.shelf.pull]);
+  return JSON.stringify([chosenPanels(), dismissedPanels(), shownPull(state.recording)]);
 }
 
 // What the head of the charts of `recording` needs: the title, the size, the chosen
 // panels and what its controls do.
 // The pull of this recording that is shown by itself, or null for all of it.
+// How many pulls the analysis at hand found in a recording.
+function pullCount(name) {
+  const data = state.results.analysis;
+  return data && data.name === name && data.pulls ? data.pulls.length : 0;
+}
+
 function shownPull(name) {
   const { pull } = state.shelf;
-  const data = state.results.analysis;
-  const count = data && data.name === name && data.pulls ? data.pulls.length : 0;
-  return pull && pull.name === name && pull.index < count ? pull.index : null;
+  return pull && pull.name === name && !pull.whole ? lastPull(name) : null;
+}
+
+// The pull the switch opens: the one last looked at in this recording, or the first.
+function lastPull(name) {
+  const { pull } = state.shelf;
+  // an analysis made again may have found fewer pulls
+  return pull && pull.name === name && pull.index < pullCount(name) ? pull.index : 0;
 }
 
 // Shows one pull of the recording, or all of it for null.
 function showPull(name, index) {
+  if (index === shownPull(name)) return;
   // the charts are built anew: focus goes back to where the step came from
   const active = document.activeElement;
-  const from = [".pull-next", ".pull-prev"].find((one) => active && active.matches(one));
+  const from = active ? active.id : "";
   const panels = active && active.matches(".trace-panels");
-  state.shelf.pull = index === null ? null : { name, index };
-  mountShelf();
   const inside = active && Boolean(active.closest("figure.sd-trace"));
-  const step = (one) => byId("result").querySelector(`${one}:not(:disabled)`);
-  // at the last pull its button is switched off: the other one takes the focus
-  const button = (from && step(from)) || step(".pull-prev") || step(".pull-next");
-  const focus = panels ? step(".trace-panels") : button;
+  // the whole recording keeps the pull it was left at, for the way back
+  state.shelf.pull = index === null
+    ? { name, index: lastPull(name), whole: true }
+    : { name, index };
+  mountShelf();
+  const usable = (id) => {
+    const node = id ? byId(id) : null;
+    return node && !node.disabled ? node : null;
+  };
+  // at the last pull its button is switched off, and the whole has no arrows
+  const pressed = index === null ? PULL_IDS.whole : PULL_IDS.pulls;
+  const button = [from, PULL_IDS.prev, PULL_IDS.next, pressed].map(usable).find(Boolean);
+  const focus = panels ? byId("result").querySelector(".trace-panels") : button;
   if (focus && inside) focus.focus();
 }
 
@@ -261,16 +280,20 @@ function showPull(name, index) {
 // key made a step. In the list and wherever else the keys scroll, they are left be.
 function pullKey(event) {
   const { key, target } = event;
+  const step = pullKeyOf(key);
+  if (!step) return false;
+  // the spare keys also scroll: they step only from the charts
   const charts = target instanceof Element && target.closest("figure.sd-trace");
-  if (!charts && target !== document.body) return false;
-  const data = state.results.analysis;
+  const spare = PULL_KEYS[step][0] !== key;
+  if (spare && !charts && target !== document.body) return false;
   const name = state.recording;
-  const count = data && data.name === name && data.pulls ? data.pulls.length : 0;
-  if (!count || !Object.values(PULL_KEYS).includes(key) || !sizeControl()) return false;
+  const count = pullCount(name);
+  if (!count || !sizeControl()) return false;
   const shown = shownPull(name);
-  const next = key === PULL_KEYS.whole ? null : pullStep(count, shown, key === PULL_KEYS.next);
+  const next = step === "whole" ? null : pullStep(count, shown, step === "next");
   if (next !== shown) showPull(name, next);
-  return next !== shown;
+  // at either end a spare key is still taken, or it would scroll the page
+  return next !== shown || Boolean(spare && charts);
 }
 
 function chartControls(t, recording, large) {
@@ -287,7 +310,9 @@ function chartControls(t, recording, large) {
   };
   job.about = () => analysisPicture(t, recording, job.pinned);
   return {
-    title: titleText(t.shelf, startOf(recording.name), t.locale),
+    title: [titleText, shortTitleText].map(
+      (say) => say(t.shelf, startOf(recording.name), t.locale),
+    ),
     large,
     picks: chosenPanels(),
     dismissed: dismissedPanels(),
@@ -296,6 +321,7 @@ function chartControls(t, recording, large) {
     ),
     resize: () => setLarge(!large),
     pull: shownPull(recording.name),
+    lastPull: lastPull(recording.name),
     setPull: (index) => showPull(recording.name, index),
     picture: pictureOf(job.key),
     pictureActions: pictureActions(t.picture, job),

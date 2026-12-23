@@ -191,8 +191,13 @@ App:
   which is why the limit is a share of the highest reading and not a fixed percent.
 - The window shows the pulls (`ui/pulls.js`). The summary counts them and says in
   how many a deviation is; a recording without one says "0 full-throttle pulls" and
-  is told as before. The head of the charts steps from the whole recording through
-  each pull (PageUp, PageDown, and Home for the whole), a band above the panels and
+  is told as before. The head of the charts starts with a switch between
+  the whole recording and its pulls; beside "Pulls" stand two arrows and the place
+  ("2 / 14"), and the switch goes back to the pull last looked at. The keys are ","
+  and "." for the pull before and after and "0" for the whole, the same on every
+  system; PageUp, PageDown and Home do the same from the charts where a keyboard has
+  them. The head names the day only in the large view, in a short form when room is
+  short, and breaks into a second line between the switch and the tools. A band above the panels and
   on the picture of a pull marks full throttle, and a pull is drawn with a
   second before and after it and its seconds counted from its start. The deviation
   list names the pull of each row, and a click opens that pull. A picture of one pull

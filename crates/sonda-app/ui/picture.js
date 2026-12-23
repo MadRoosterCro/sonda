@@ -308,7 +308,7 @@ function pictureButton(t, wide, run, blocked) {
     if (!blocked) run();
   };
   const node = wide
-    ? smallButton("ghost", t.save, act, "save")
+    ? smallButton("ghost", el("span", "btn-word", t.save), act, "save")
     : iconButton(label, title, "save", act);
   node.id = "picture-save";
   node.setAttribute("aria-label", label);

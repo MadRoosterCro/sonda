@@ -94,9 +94,7 @@ function liveId(kind, name) {
 // The switch between the table of values and their chart.
 function liveToolbar(t, chosen, choose) {
   const bar = el("div", "sd-toolbar");
-  const seg = el("div", "sd-seg");
-  seg.setAttribute("role", "group");
-  seg.setAttribute("aria-label", t.view);
+  const seg = segmentGroup(t.view, false);
   for (const view of LIVE_VIEWS) {
     const id = liveId("view", view);
     const pick = () => redrawKeeping(id, () => choose(view));
@@ -154,9 +152,7 @@ function liveHead(t, live, view, on) {
   head.append(el("span", "sd-trace__title", t.live(view.hz)));
   if (live.frozen) head.append(status("", t.frozen));
   if (live.offline) head.append(status("live", t.connecting));
-  const seg = el("div", "sd-seg sd-seg--sm");
-  seg.setAttribute("role", "group");
-  seg.setAttribute("aria-label", t.windowLabel);
+  const seg = segmentGroup(t.windowLabel, true);
   for (const span of LIVE_WINDOWS) {
     const id = liveId("window", span);
     const pick = () => redrawKeeping(id, () => on.window(span));

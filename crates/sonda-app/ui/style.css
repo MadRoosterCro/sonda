@@ -142,11 +142,19 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
    title and its buttons, and the list of deviations stands beside the panels. */
 .page--wide { max-width: none; }
 .page--wide .intro, .page--wide .actions, .page--wide .status { display: none; }
-.sd-trace--expanded { gap: var(--space-3); }
+.sd-trace--expanded { gap: var(--space-3); container-type: inline-size; }
+/* The large view names the day; it gives way first, to its short form, then to dots. */
+.sd-trace--expanded .sd-trace__title { flex: 1 1 0; min-width: 8ch; }
+.title-short { display: none; }
+/* 1000 px: narrower than this the full day, the pulls and the tools do not share a
+   line. The design system's own example of the short form is 900 px wide. */
+@container (max-width: 1000px) {
+  .title-full, .btn-word { display: none; }
+  .title-short { display: inline; }
+}
 /* The live chart: the page's own read button belongs to the table, not to it. */
 .page--live .actions { display: none; }
 .live-side { display: grid; gap: var(--space-2); min-width: 0; }
-.live-side .sd-trace__head { flex-wrap: wrap; }
 .trace-wide {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4);
   align-items: start; min-width: 0;
@@ -171,7 +179,6 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 /* the band of full throttle above the panels, as wide as their plots */
 .pull-band svg { display: block; width: 100%; height: var(--space-2); }
 .pull-band--open rect { cursor: pointer; }
-.pull-place { white-space: nowrap; }
 /* a deviation stays on one line: its name is cut short before its seconds part */
 .dev-where { display: flex; gap: var(--space-1); min-width: 0; white-space: nowrap; }
 .dev-name { overflow: hidden; text-overflow: ellipsis; }
