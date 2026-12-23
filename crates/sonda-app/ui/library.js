@@ -312,3 +312,13 @@ function escapeStep(shelf) {
   if (shelf.selecting) return "select";
   return shelf.query ? "search" : null;
 }
+
+// A length of time as a clock shows it: "03:12", and from an hour on "1:03:12".
+function clockText(seconds) {
+  const whole = Math.floor(seconds);
+  const two = (figure) => String(figure).padStart(DATE_FIGURES, "0");
+  const minutes = Math.floor(whole / SECONDS_PER_MINUTE);
+  const tail = `${two(minutes % MINUTES_PER_HOUR)}:${two(whole % SECONDS_PER_MINUTE)}`;
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+  return hours ? `${hours}:${tail}` : tail;
+}

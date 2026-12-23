@@ -326,7 +326,10 @@ function confirmBlock(ok, title, detail, next, proof) {
   drawing.append(svg("path", { d: ok ? CONFIRM_ICONS.ok : CONFIRM_ICONS.fail }));
   icon.append(drawing);
   const text = el("div");
-  text.append(el("div", "sd-confirm__t", title), el("div", "sd-confirm__d", detail));
+  // the detail is words, or a node such as a file name set as code
+  const said = el("div", "sd-confirm__d");
+  said.append(detail);
+  text.append(el("div", "sd-confirm__t", title), said);
   if (proof && proof.length) {
     const chips = el("div", "sd-confirm__proof");
     for (const [label, value] of proof) {
@@ -555,93 +558,3 @@ function renderPids(t, data, common, actions) {
   ].filter(Boolean);
 }
 
-function recordMessage(t, rec) {
-  if (rec.last === "finished") return t.finished(rec.rows);
-  if (rec.last === "nothing") return t.nothing;
-  if (rec.last === "failed") return rec.message;
-  if (!rec.active) return t.idle;
-  if (rec.offline) return t.noConnection;
-  return rec.link ? t.connected(rec.link) : t.starting;
-}
-
-function recordStatus(t, rec, hz) {
-  if (rec.last === "finished") return status("ok", t.stDone);
-  if (rec.last === "failed") return status("danger", t.stFailed);
-  if (rec.last === "nothing") return status("", t.stNothing);
-  if (!rec.active) return status("", t.stIdle);
-  if (rec.stopping) return status("live", t.stStopping);
-  if (rec.offline || !rec.link) return status("live", t.stConnecting);
-  return status("live", t.stLive(hz));
-}
-
-const STALE_MS = 2500;
-
-// One live value with where it comes from and how old it is. Three blanks differ:
-// a dash alone is "not here yet", a dimmed dash "it stopped coming".
-function readout(t, label, value, unit, rec, locale) {
-  const age = rec.at === null ? null : (Date.now() - rec.at) / 1000;
-  const stale = age !== null && age * 1000 > STALE_MS;
-  const shown = stale ? DASH : formatNumber(value, locale);
-  const node = el("div", stale ? "sd-readout sd-readout--stale" : "sd-readout");
-  const line = el("span");
-  line.append(el("span", "sd-readout__value", shown), el("span", "sd-readout__unit", unit));
-  const seconds = age === null ? "" : formatNumber(Math.round(age * 10) / 10, locale);
-  const origin = age === null
-    ? t.source
-    : stale ? t.stale(seconds) : `${t.source} \u00b7 ${t.age(seconds)}`;
-  node.append(el("span", "sd-readout__label", label), line, el("span", "sd-readout__ref", origin));
-  return node;
-}
-
-// `analyse`, when given, opens the charts of the recording that has just ended.
-// A recording is slower than asked when, over its last seconds, the car answers
-// clearly fewer rows a second than the setting. One slow second says nothing.
-const SLOW_WINDOWS = 10;
-const SLOW_SHARE = 0.8;
-// Under this many rows a second the analysis cannot estimate power.
-const POWER_NEEDS_HZ = 3.5;
-
-// The rates of the last seconds with a new one added. A second without rows is
-// an outage, not a slow car, so it is left out.
-function ratesAfter(rates, rate) {
-  if (!Number.isFinite(rate) || rate <= 0) return rates;
-  return [...rates, rate].slice(-SLOW_WINDOWS);
-}
-
-function slowText(t, rec, hz, locale) {
-  const rates = rec.rates || [];
-  if (!rec.active || rec.offline || rates.length < SLOW_WINDOWS) return null;
-  const mean = rates.reduce((sum, rate) => sum + rate, 0) / rates.length;
-  if (mean >= hz * SLOW_SHARE) return null;
-  const text = mean < POWER_NEEDS_HZ ? t.slowerNoPower : t.slower;
-  return text(formatNumber(mean, locale), formatNumber(hz, locale));
-}
-
-function renderRecord(t, rec, common, hz, analyse) {
-  const head = panelHead(recordMessage(t, rec), recordStatus(t, rec, hz));
-  const number = (value) => formatNumber(value, common.locale);
-  const progress = el("p", "caption muted", t.progress(number(rec.rows), number(rec.rate)));
-  const awake = rec.active && rec.awake !== null
-    ? el("p", "note", rec.awake ? t.awakeOn : t.awakeOff)
-    : null;
-  // in a block of its own, so the button keeps its width
-  const next = analyse ? el("div") : null;
-  if (next) next.append(button("secondary", analyse.label, analyse.run));
-  const slowly = slowText(t, rec, hz, common.locale);
-  const slow = slowly ? el("p", "note", slowly) : null;
-  const file = rec.path ? code(rec.path, true) : null;
-  const nodes = [panel(head, progress, file, slow, awake, next)];
-  if (rec.active) {
-    const readouts = el("div", "readouts");
-    readouts.append(
-      readout(t, t.rpm, rec.rpm, "min\u207b\u00b9", rec, common.locale),
-      readout(t, t.speed, rec.speedKmh, "km/h", rec, common.locale),
-      readout(t, t.coolant, rec.coolantC, "\u00b0C", rec, common.locale),
-    );
-    nodes.push(readouts);
-  }
-  if (rec.columns.length) {
-    nodes.push(panel(el("h3", "", t.values), code(rec.columns.join(", "), true)));
-  }
-  return nodes;
-}

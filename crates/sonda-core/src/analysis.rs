@@ -139,6 +139,42 @@ const TRACES: &[Trace] = &[
     single("maf", "Air flow", "Protok zraka", "g/s", "maf_gs"),
 ];
 
+/// Values that are shown while recording and not charted.
+const WATCHED: &[Trace] = &[
+    single("coolant", "Coolant", "Rashladna", "\u{b0}C", "coolant_c"),
+    single(
+        "intake",
+        "Intake temperature",
+        "Temperatura usisa",
+        "\u{b0}C",
+        "intake_c",
+    ),
+    single("voltage", "Voltage", "Napon", "V", "voltage_v"),
+    single(
+        "egt",
+        "Exhaust temperature 1",
+        "Temperatura ispuha 1",
+        "\u{b0}C",
+        "egt_1_c",
+    ),
+    single(
+        "dpf",
+        "DPF pressure difference",
+        "Razlika tlaka na DPF-u",
+        "kPa",
+        "dpf_delta_kpa",
+    ),
+];
+
+/// The tiles of the Recording screen, in the order they are looked at while driving.
+/// Those after the first `TILES_SHOWN` take the place of a value the car does not
+/// give (design system, components/ScreenSnimanje).
+const TILES: [&str; 12] = [
+    "rpm", "speed", "pedal", "boost", "rail", "maf", "egr", "coolant", "intake", "voltage", "egt",
+    "dpf",
+];
+const TILES_SHOWN: usize = 8;
+
 /// The panels a recording is charted in, in the order they are offered, and the
 /// traces of each. Traces share a panel only when they share a unit.
 const PANELS: &[(&str, &[&str])] = &[
@@ -377,23 +413,33 @@ pub(crate) fn power_trace(points: &[(f64, f64)]) -> Value {
     trace_json(&POWER, &points)
 }
 
-/// The values a live view can chart out of the given columns: each with its name,
-/// its unit and where its actual and its commanded figure stand in a row.
-pub fn live_values(columns: &[&str]) -> Value {
+/// One value as a live view needs it: its name, its unit and where its actual and
+/// its commanded figure stand in a row of these columns. `None` when the car does
+/// not give the value.
+fn value_json(trace: &Trace, columns: &[&str]) -> Option<Value> {
     let at = |name: &str| columns.iter().position(|column| *column == name);
-    let values: Vec<Value> = TRACES
-        .iter()
-        .filter_map(|trace| {
-            Some(json!({
-                "id": trace.id,
-                "label": tr(trace.en, trace.hr),
-                "unit": trace.unit,
-                "actual": at(trace.actual)?,
-                "setpoint": trace.setpoint.and_then(at),
-            }))
-        })
-        .collect();
-    Value::Array(values)
+    Some(json!({
+        "id": trace.id,
+        "label": tr(trace.en, trace.hr),
+        "unit": trace.unit,
+        "actual": at(trace.actual)?,
+        "setpoint": trace.setpoint.and_then(at),
+    }))
+}
+
+/// The values a live view can chart out of the given columns.
+pub fn live_values(columns: &[&str]) -> Value {
+    let given = |trace| value_json(trace, columns);
+    Value::Array(TRACES.iter().filter_map(given).collect())
+}
+
+/// The values the Recording screen shows as tiles out of the given columns: the
+/// first `TILES_SHOWN` of `TILES` that the car gives, in that order.
+pub fn tile_values(columns: &[&str]) -> Value {
+    let known = |id: &&str| TRACES.iter().chain(WATCHED).find(|trace| trace.id == *id);
+    let given = |trace| value_json(trace, columns);
+    let tiles = TILES.iter().filter_map(known).filter_map(given);
+    Value::Array(tiles.take(TILES_SHOWN).collect())
 }
 
 // The pulls of the recording, or null when it has no pedal to find them by.
@@ -491,6 +537,34 @@ mod tests {
         assert_eq!(values[0]["setpoint"], 3);
         assert_eq!(values[1]["actual"], 0);
         assert!(values[1]["setpoint"].is_null());
+    }
+
+    #[test]
+    fn the_tiles_keep_their_order_and_fill_the_place_of_what_the_car_lacks() {
+        let ids = |columns: &[&str]| -> Vec<String> {
+            let tiles = tile_values(columns);
+            let id = |tile: &Value| tile["id"].as_str().unwrap().to_string();
+            tiles.as_array().unwrap().iter().map(id).collect()
+        };
+        // every tile has a value in one of the tables, so none is dropped unseen
+        let every: Vec<&str> = TRACES.iter().chain(WATCHED).map(|t| t.actual).collect();
+        assert_eq!(ids(&every), TILES[..TILES_SHOWN]);
+        // without speed and rail the next two of the list take the free places
+        let fewer: Vec<&str> = every
+            .iter()
+            .copied()
+            .filter(|column| !["speed_kmh", "rail_actual_bar"].contains(column))
+            .collect();
+        assert_eq!(
+            ids(&fewer),
+            ["rpm", "pedal", "boost", "maf", "egr", "coolant", "intake", "voltage"]
+        );
+        assert_eq!(ids(&["voltage_v", "rpm"]), ["rpm", "voltage"]);
+        let tiles = tile_values(&["egr_a_cmd_pct", "coolant_c", "egr_a_actual_pct"]);
+        assert_eq!(tiles[0]["actual"], 2);
+        assert_eq!(tiles[0]["setpoint"], 0);
+        assert_eq!(tiles[1]["unit"], "\u{b0}C");
+        assert!(tiles[1]["setpoint"].is_null());
     }
 
     fn boost(report: &Value) -> &Value {

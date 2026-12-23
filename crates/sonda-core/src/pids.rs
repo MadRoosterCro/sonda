@@ -124,6 +124,14 @@ impl Pid {
         tr(self.en, self.hr)
     }
 
+    /// Every column this value can decode to.
+    pub fn columns(&self) -> Vec<&'static str> {
+        match &self.decoder {
+            Decoder::Simple { column, .. } => vec![*column],
+            Decoder::Flags(fields) => fields.iter().map(|field| field.column).collect(),
+        }
+    }
+
     /// Whether everything this reply decodes to was checked on a real car. For a
     /// composite PID that depends on which fields the car put into the reply.
     pub fn verified_for(&self, d: &[u8]) -> bool {
@@ -579,6 +587,15 @@ pub fn by_pid(pid: u8) -> Option<&'static Pid> {
 }
 
 /// Rounds for output: two decimals are more than any of these sensors resolve.
+/// The names of the known values that a recording with these columns holds, and of
+/// those it does not: what the car gives and what it does not.
+pub fn named(columns: &[&str]) -> (Vec<&'static str>, Vec<&'static str>) {
+    let held = |pid: &&Pid| pid.columns().iter().any(|own| columns.contains(own));
+    let (given, absent): (Vec<&Pid>, Vec<&Pid>) = PIDS.iter().partition(held);
+    let names = |pids: Vec<&'static Pid>| pids.iter().map(|pid| pid.label()).collect();
+    (names(given), names(absent))
+}
+
 pub fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
@@ -648,16 +665,25 @@ mod tests {
     }
 
     #[test]
+    fn a_recording_names_what_it_holds_and_what_the_car_did_not_give() {
+        let (given, absent) = named(&["rpm", "egr_a_actual_pct", "time", "raw_0C"]);
+        assert_eq!(given, ["engine speed", "EGR commanded/actual/error"]);
+        assert_eq!(given.len() + absent.len(), PIDS.len());
+        assert!(absent.contains(&"vehicle speed"));
+        assert!(!absent.contains(&"engine speed"));
+        let (none, all) = named(&[]);
+        assert!(none.is_empty());
+        assert_eq!(all.len(), PIDS.len());
+    }
+
+    #[test]
     fn pid_numbers_and_columns_are_unique() {
         let mut pids: Vec<u8> = PIDS.iter().map(|p| p.pid).collect();
         pids.dedup();
         assert_eq!(pids.len(), PIDS.len());
         let mut columns = Vec::new();
         for p in PIDS {
-            match &p.decoder {
-                Decoder::Simple { column, .. } => columns.push(*column),
-                Decoder::Flags(fields) => columns.extend(fields.iter().map(|f| f.column)),
-            }
+            columns.extend(p.columns());
         }
         let total = columns.len();
         columns.sort();

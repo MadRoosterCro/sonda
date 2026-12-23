@@ -9,7 +9,7 @@ const CAR_VIEWS = ["faults", "versions", "pids", "record"];
 const SEGMENTS = [["set-lang", "lang"], ["set-theme", "theme"], ["set-rate", "hz"]];
 const SETTINGS_KEY = "sonda.settings";
 const RECORD_FIELDS = [
-  "message", "link", "path", "columns", "rows", "rate", "rpm", "speedKmh", "coolantC",
+  "message", "link", "path", "columns", "rows", "tiles", "given", "absent",
 ];
 const RECORD_ENDINGS = ["finished", "nothing", "failed"];
 // What the core answers when the user stopped a read.
@@ -18,6 +18,11 @@ const STOPPED = "stopped";
 const LOADER_DELAY_MS = 200;
 const LOADER_MIN_MS = 400;
 const AGE_TICK_MS = 500;
+// What the tick of a recording finds again: its mark in the connection bar, and the
+// controls of the screen that keep the focus while it is drawn anew.
+const REC_CHIP_ID = "rec-chip";
+const REC_FOCUS_IDS = ["rec-show", "rec-list-head"];
+const REC_TOP_ID = "rec-chip-top";
 const IS_MAC = document.documentElement.classList.contains("is-mac");
 const MOD = IS_MAC ? "\u2318" : "Ctrl+";
 
@@ -59,8 +64,11 @@ const tabLinks = {};
 function newRecording() {
   return {
     active: false, stopping: false, offline: false, last: null, message: null, link: null,
-    path: null, at: null, awake: null, hz: null,
-    columns: [], rows: 0, rate: null, rates: [], rpm: null, speedKmh: null, coolantC: null,
+    path: null, awake: null, hz: null, columns: [], rows: 0,
+    // the tiles of the screen, and the names of what is recorded and what is not
+    tiles: [], given: [], absent: [], listOpen: false,
+    // what the rows said so far, and how long the recording was once it ended
+    taken: newRows(), seconds: null,
   };
 }
 
@@ -142,7 +150,9 @@ const ACTIONS = {
     {
       label: (t) => t.start,
       run: startRecording,
-      disabled: () => state.rec.active || state.busy,
+      // while it records the one thing to do is to stop it
+      hidden: () => state.rec.active,
+      disabled: () => state.busy,
       dot: true,
     },
     {
@@ -177,8 +187,16 @@ function showResult(nodes) {
 
 function drawConnection() {
   const parts = renderConnection(strings(), state.conn, state.settings.sim);
-  // the narrow top bar repeats the state of the connection, the first part
-  byId("topbar-conn").replaceChildren(parts[0].cloneNode(true));
+  const chip = recordChip(strings().record, state.rec, Date.now());
+  // the narrow top bar repeats the state of the connection, the first part, and
+  // while a recording runs says that in its place
+  const top = (chip || parts[0]).cloneNode(true);
+  if (chip) {
+    top.id = REC_TOP_ID;
+    chip.id = REC_CHIP_ID;
+    parts.splice(1, 0, chip);
+  }
+  byId("topbar-conn").replaceChildren(top);
   byId("conn").replaceChildren(...parts);
   // a narrow window says that the car is made up in a bar of its own
   const [name, rest] = strings().simBar;
@@ -821,41 +839,72 @@ function showLiveChart(t) {
   return true;
 }
 
-// The file name of the last recording, without its folder.
-function recordedName() {
-  return String(state.rec.path || "").split(/[\\/]/).pop();
-}
-
 // The way from a finished recording straight to its charts. Offered once the file
 // is in the list, so the name is one the core itself gave.
 function analyseAction(t) {
-  const name = recordedName();
+  const name = recordedName(state.rec.path);
   if (state.rec.last !== "finished" || !state.recordings.includes(name)) return null;
   const open = () => {
     pickRecording(name);
     selectView("analysis");
     if (state.view === "analysis") openRecording(name);
   };
-  return { label: t.record.analyse, run: open };
+  return { label: t.record.openInAnalysis, run: open };
 }
 
 function drawRecording() {
+  drawRecordState();
   if (state.view !== "record") return;
   drawActions();
   if (emptyKind("record")) return showView("record");
   const t = strings();
-  const hz = state.rec.hz || state.settings.hz;
-  showResult(renderRecord(t.record, state.rec, t, hz, analyseAction(t)));
+  const rec = state.rec;
+  const about = {
+    locale: t.locale, hz: rec.hz || state.settings.hz, now: Date.now(),
+    showInFolder: t.showInFolder, show: showRecorded, analyse: analyseAction(t),
+    listOpen: rec.listOpen,
+    onList: (open) => {
+      rec.listOpen = open;
+    },
+  };
+  // drawn anew twice a second: focus stays on the button it was on
+  const focused = document.activeElement ? document.activeElement.id : "";
+  showResult(renderRecord(t.record, rec, about));
+  // when the recording ends the control is gone, and the focus with it
+  const again = REC_FOCUS_IDS.includes(focused) ? byId(focused) : null;
+  if (again) again.focus();
 }
 
-// The age under each live value moves on between the car's answers.
+function showRecorded() {
+  const name = recordedName(state.rec.path);
+  const failed = (error) => setStatus(String(error), true);
+  invoke("show_recording", { request: request(), name, removed: false }).catch(failed);
+}
+
+// The state of the recording beside the screen's title, on its own screen only.
+function drawRecordState() {
+  const t = strings().record;
+  const on = state.view === "record" && (state.rec.active || state.rec.last);
+  byId("view-state").replaceChildren(...(on ? [status(...recordState(t, state.rec))] : []));
+}
+
+// The clock of a recording moves on between the car's answers, on every screen.
 function tickRecording() {
-  if (state.rec.active && state.view === "record") drawRecording();
+  if (!state.rec.active) return;
+  const chip = recordChip(strings().record, state.rec, Date.now());
+  // in place, so nothing else in the bar is drawn anew
+  for (const shown of [byId(REC_CHIP_ID), byId(REC_TOP_ID)]) {
+    if (!shown || !chip) continue;
+    shown.className = chip.className;
+    shown.textContent = chip.textContent;
+  }
+  if (state.view === "record") drawRecording();
 }
 
 async function startRecording() {
   if (state.busy || state.rec.active) return;
   state.rec = { ...newRecording(), active: true };
+  drawConnection();
   drawRecording();
   try {
     const hz = state.settings.hz;
@@ -878,6 +927,15 @@ function stopRecording() {
 
 function onRecordEvent(event) {
   const rec = state.rec;
+  // a row changes what the next tick draws, and nothing else
+  if (event.kind === "row") {
+    rowTaken(rec.taken, rec.tiles, event, Date.now());
+    // the core's own count comes with every status; between two of them it is counted on
+    rec.rows += 1;
+    rec.offline = false;
+    return;
+  }
+  const was = { active: rec.active, offline: rec.offline };
   for (const field of RECORD_FIELDS) {
     if (Object.hasOwn(event, field)) rec[field] = event[field];
   }
@@ -885,16 +943,16 @@ function onRecordEvent(event) {
     rec.active = false;
     rec.stopping = false;
     rec.last = event.kind;
-    loadRecordings(recordedName());
+    // as long as its rows reach: the time of the last one
+    rec.seconds = rec.taken.times[rec.taken.times.length - 1] || 0;
+    loadRecordings(recordedName(rec.path));
   }
   // the file being written shows in the list, marked, from the moment it exists
   if (event.kind === "recording") loadRecordings();
   if (event.kind === "connected" || event.kind === "status") rec.offline = false;
-  if (event.kind === "status") {
-    rec.at = Date.now();
-    rec.rates = ratesAfter(rec.rates, rec.rate);
-  }
   if (event.kind === "no_connection") rec.offline = true;
+  // the bar says on every screen that a recording runs, and when it has no car
+  if (was.active !== rec.active || was.offline !== rec.offline) drawConnection();
   drawRecording();
   // the live chart, if open, stood aside for the recording
   if (!rec.active && state.view === "pids") showView("pids");
@@ -913,6 +971,7 @@ function listenForRecording() {
     state.rec.active = Boolean(running) && running.active === true;
     if (state.rec.active) state.rec.awake = running.awake === true;
     if (state.rec.active && RATES.includes(running.hz)) state.rec.hz = running.hz;
+    drawConnection();
     drawRecording();
   });
 }
@@ -1013,6 +1072,7 @@ function draw() {
     "view-title": t[state.view].title, "view-text": t[state.view].text,
   };
   for (const [id, text] of Object.entries(labels)) byId(id).textContent = text;
+  drawRecordState();
   // Live values say their text under the switch, one for each of the two views
   byId("view-text").hidden = state.view === "pids";
   byId("topbar-title").textContent = t.tabs[state.view];

@@ -394,7 +394,17 @@ fn event_json(event: Event) -> Value {
         Event::Recording {
             columns,
             path: Some(path),
-        } => json!({ "kind": "recording", "columns": columns, "path": path }),
+        } => {
+            let (given, absent) = sonda_core::pids::named(columns);
+            json!({
+                "kind": "recording",
+                "columns": columns,
+                "path": path,
+                "tiles": sonda_core::analysis::tile_values(columns),
+                "given": given,
+                "absent": absent,
+            })
+        }
         // no file is kept: the values are only watched
         Event::Recording { columns, .. } => {
             json!({ "kind": "watching", "values": sonda_core::analysis::live_values(columns) })
@@ -433,6 +443,9 @@ pub fn record(
     let mut plan = Plan::new(output_path(out, "drive", options.sim, "csv"), hz, None);
     plan.status_every = Duration::from_secs(1);
     plan.dense = dense;
+    // the screen shows the values as they come
+    plan.rows = true;
+    // the screen shows the values as they come
     driven(&options, &plan, stop, emit)
 }
 
@@ -969,6 +982,35 @@ mod tests {
             None
         );
         assert_eq!(recording_name(&json!({ "kind": "recording" })), None);
+    }
+
+    #[test]
+    fn a_recording_tells_the_screen_its_tiles_and_sends_every_row() {
+        let out = Out::new("record-rows");
+        let stop = AtomicBool::new(false);
+        let mut seen: Vec<Value> = Vec::new();
+        let mut emit = |event: Value| {
+            // the first row ends it; a status without one before it would mean none come
+            if event["kind"] == "row" || event["kind"] == "status" {
+                stop.store(true, Ordering::Relaxed);
+            }
+            seen.push(event);
+        };
+        record(&sim(false, "en"), &out.0, (50.0, false), &stop, &mut emit);
+        let of = |kind: &str| seen.iter().find(|event| event["kind"] == kind).unwrap();
+        let open = of("recording");
+        let columns = open["columns"].as_array().unwrap();
+        assert_eq!(open["tiles"][0]["id"], "rpm");
+        let rpm = open["tiles"][0]["actual"].as_u64().unwrap() as usize;
+        assert_eq!(columns[rpm], "rpm");
+        assert!(open["given"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("engine speed")));
+        assert!(open["absent"].is_array());
+        let row = of("row");
+        assert_eq!(row["values"].as_array().unwrap().len(), columns.len());
+        assert!(row["values"][rpm].is_number());
     }
 
     #[test]

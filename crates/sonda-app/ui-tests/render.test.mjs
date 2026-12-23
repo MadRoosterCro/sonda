@@ -5,7 +5,7 @@ import { loadUi } from "./load.mjs";
 
 const FILES = [
   "strings.js", "settings.js", "render.js", "tip.js", "trace.js", "library.js", "faults.js",
-  "print.js", "live.js", "panels.js", "pulls.js", "picture.js",
+  "print.js", "live.js", "panels.js", "pulls.js", "picture.js", "recording.js",
 ];
 const ui = loadUi(FILES);
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -248,32 +248,128 @@ test("a changed programming date is shown with the earlier one", () => {
   assert.match(text({ date: "2026-02-24", changed: true, date_before: null }), /read: cannot/);
 });
 
-test("a recording says when the car answers slower than asked", () => {
-  const t = ui("STRINGS").en.record;
-  const text = (rec, hz) => ui("slowText")(t, rec, hz, "en-GB");
-  const of = (rate, count = 10) => Array(count).fill(rate);
-  const rec = { active: true, offline: false, rates: of(4.6) };
-  assert.match(text(rec, 10), /about 4\.6 rows per second, fewer than the 10 asked.*further apart/);
-  assert.equal(text(rec, 5), null);
-  assert.notEqual(text({ ...rec, rates: of(3.9) }, 5), null);
-  assert.equal(text({ ...rec, rates: of(4) }, 5), null);
-  // one slow second among good ones says nothing
-  assert.equal(text({ ...rec, rates: [...of(4.2, 9), 3.8] }, 5), null);
-  assert.equal(text({ ...rec, rates: of(4.6, 9) }, 10), null);
-  assert.equal(text({ ...rec, active: false }, 10), null);
-  assert.equal(text({ ...rec, offline: true }, 10), null);
-  assert.equal(text({ active: true, offline: false }, 10), null);
-  // too slow for the power estimate is said, not hidden
-  assert.match(text({ ...rec, rates: of(2.5) }, 10), /too few for the power estimate/);
-  assert.match(text({ ...rec, rates: of(3.5) }, 10), /further apart/);
+test("a recording's clock reads minutes and seconds, and hours once there is one", () => {
+  const clock = ui("clockText");
+  assert.equal(clock(0), "00:00");
+  assert.equal(clock(192.9), "03:12");
+  assert.equal(clock(3599), "59:59");
+  assert.equal(clock(3792), "1:03:12");
+  assert.equal(clock(36000), "10:00:00");
 });
 
-test("the rates kept are the last ten seconds that had rows", () => {
-  const after = ui("ratesAfter");
-  assert.deepEqual([...after([], 4.6)], [4.6]);
-  for (const none of [0, -1, null, undefined, NaN]) assert.deepEqual([...after([4], none)], [4]);
-  const full = Array.from({ length: 10 }, (_, i) => i + 1);
-  assert.deepEqual([...after(full, 11)], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+// Rows `step` seconds apart from the start of a recording to `until`.
+function rowsUntil(until, step, tiles = []) {
+  const rows = ui("newRows")();
+  for (let t = 0; t <= until + 1e-9; t += step) {
+    ui("rowTaken")(rows, tiles, { t, values: [] }, 1000000 + t * 1000);
+  }
+  return rows;
+}
+
+test("the read rate is the mean of the last ten seconds, and silent before the first", () => {
+  const rate = ui("readRate");
+  assert.equal(rate(ui("newRows")()), null);
+  assert.equal(rate(rowsUntil(0.5, 0.25)), null);
+  assert.equal(rate(rowsUntil(2, 0.25)), 4);
+  assert.equal(rate(rowsUntil(30, 0.25)), 4);
+  // only the rows the rate is worked out from are kept
+  assert.equal(rowsUntil(300, 0.25).times.length, 40);
+  // ten rows a second at first and two a second since: only the last ten count
+  const slowed = rowsUntil(20, 0.1);
+  for (let t = 20.5; t <= 40; t += 0.5) ui("rowTaken")(slowed, [], { t, values: [] }, 0);
+  assert.equal(rate(slowed), 2);
+  const slow = ui("slowerThanAsked");
+  assert.equal(slow(rowsUntil(30, 0.25), 10), true);
+  assert.equal(slow(rowsUntil(30, 0.25), 5), false);
+  assert.equal(slow(rowsUntil(30, 0.26), 5), true);
+  // a few slow seconds at the start say nothing yet
+  assert.equal(slow(rowsUntil(7, 0.25), 10), false);
+  assert.equal(slow(rowsUntil(8, 0.25), 10), true);
+  // an outage is not a slow car: its seconds are left out of the rate
+  const lost = rowsUntil(20, 0.2);
+  for (let t = 23; t <= 26; t += 0.2) ui("rowTaken")(lost, [], { t, values: [] }, 0);
+  assert.equal(Math.round(rate(lost) * 10) / 10, 5);
+  assert.equal(slow(lost, 5), false);
+  const back = rowsUntil(20, 0.2);
+  ui("rowTaken")(back, [], { t: 35, values: [] }, 0);
+  assert.equal(rate(back), null);
+  assert.equal(slow(ui("newRows")(), 10), false);
+});
+
+test("a recording counts its time from its first row, through an outage too", () => {
+  const seconds = ui("recordedSeconds");
+  const rows = ui("newRows")();
+  assert.equal(seconds(rows, 5000), null);
+  // the first row seen is 3 s into the recording, as after a window opened late
+  ui("rowTaken")(rows, [], { t: 3, values: [] }, 10000);
+  assert.equal(seconds(rows, 10000), 3);
+  assert.equal(seconds(rows, 199000), 192);
+  ui("rowTaken")(rows, [], { t: 4, values: [] }, 11000);
+  assert.equal(seconds(rows, 11500), 4.5);
+});
+
+test("a tile keeps its newest figures and the last half minute of its line", () => {
+  const tiles = [{ id: "egr", actual: 1, setpoint: 0 }, { id: "rpm", actual: 2, setpoint: null }];
+  const rows = ui("newRows")();
+  const take = (t, values) => ui("rowTaken")(rows, tiles, { t, values }, 0);
+  take(0, [24, 20, 800]);
+  // a value not read for a row keeps its last figure and adds no sample
+  take(1, [null, null, 900]);
+  assert.deepEqual(plain(rows.latest), {
+    egr: { actual: 20, setpoint: 24, at: 0, every: 0 },
+    rpm: { actual: 900, setpoint: null, at: 0, every: 0 },
+  });
+  assert.deepEqual(plain(rows.lines.egr), [[0, 20]]);
+  take(31, [25, 21, 1000]);
+  assert.deepEqual(plain(rows.lines.rpm), [[1, 900], [31, 1000]]);
+  assert.deepEqual(plain(rows.lines.egr), [[31, 21]]);
+});
+
+test("a tile is late only past its own pace, so a value read now and then is not stale", () => {
+  const tiles = [{ id: "coolant", actual: 0, setpoint: null }];
+  const rows = ui("newRows")();
+  const age = (now) => ui("tileAge")(rows.latest.coolant, now);
+  assert.equal(ui("tileAge")({ at: null, every: 0 }, 5000), 0);
+  ui("rowTaken")(rows, tiles, { t: 0, values: [80] }, 1000);
+  assert.equal(age(2500), 1500);
+  // rows without it come and go; it is read again 2.3 s later, which is its pace
+  ui("rowTaken")(rows, tiles, { t: 1, values: [null] }, 2000);
+  ui("rowTaken")(rows, tiles, { t: 2.3, values: [81] }, 3300);
+  assert.equal(age(5600), 0);
+  assert.equal(age(7700), 2100);
+  assert.ok(age(7700) > ui("STALE_AFTER_MS"));
+});
+
+test("a tile's line fills its box, the newest sample at the right edge", () => {
+  const places = ui("sparkPlaces");
+  assert.deepEqual(plain(places([])), []);
+  assert.deepEqual(plain(places([[0, 10], [15, 30], [30, 20]])), [[0, 24], [100, 4], [200, 14]]);
+  // the box is the last half minute, wherever in the recording that is
+  assert.deepEqual(plain(places([[70, 1], [100, 2]])), [[0, 24], [200, 4]]);
+  // a value that does not change is a line through the middle
+  assert.deepEqual(plain(places([[20, 5], [30, 5]])), [[133.3, 14], [200, 14]]);
+});
+
+test("the recording's states read as the design system words them", () => {
+  const t = ui("STRINGS").hr.record;
+  const text = (rec) => ui("recordState")(t, rec)[1];
+  const live = { active: true, link: "ENET", offline: false, stopping: false, last: null };
+  assert.equal(text(live), "Snima");
+  assert.equal(text({ ...live, offline: true }), "Bez veze");
+  assert.equal(text({ ...live, link: null }), "Spajam se");
+  assert.equal(text({ ...live, stopping: true }), "Zaustavljam");
+  assert.equal(text({ ...live, active: false, last: "finished" }), "Završeno");
+  assert.deepEqual(plain(ui("recordState")(t, { ...live, offline: true })), ["danger", "Bez veze"]);
+  const bar = (rec, now) => plain(ui("barState")(t, rec, now));
+  const taken = rowsUntil(192, 1);
+  assert.deepEqual(bar({ ...live, taken }, 1000000 + 192400), ["live", "Snima \u00b7 03:12"]);
+  assert.deepEqual(bar({ ...live, taken: ui("newRows")() }, 0), ["live", "Snima"]);
+  const lost = ["danger", "Bez veze \u00b7 Ponovno se spajam\u2026"];
+  assert.deepEqual(bar({ ...live, taken, offline: true }, 0), lost);
+  assert.equal(bar({ ...live, active: false, taken }, 0), null);
+  assert.equal(ui("recordedName")("/a/b/drive_1.csv"), "drive_1.csv");
+  assert.equal(ui("recordedName")("C:\\a\\drive_1.csv"), "drive_1.csv");
+  assert.equal(t.listHead(25), "Snima se 25 veličina");
 });
 
 test("a fault shows the stored distance only when the core read one", () => {
