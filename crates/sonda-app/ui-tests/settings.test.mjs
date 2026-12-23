@@ -94,7 +94,7 @@ test("a recognised car fills only what the user left empty, and only sound figur
   const first = applied(CAR, empty);
   assert.deepEqual(first.changed, ["massKg", "ratedKw"]);
   assert.equal(first.settings.massKg, 1600);
-  const record = { name: "Some car", filled: ["massKg", "ratedKw"], declined: [] };
+  const record = { name: "Some car", code: null, filled: ["massKg", "ratedKw"], declined: [] };
   assert.deepEqual(first.settings.car, record);
   const typed = applied(CAR, { massKg: 1720, ratedKw: null, car: null });
   assert.deepEqual(typed.changed, ["ratedKw"]);
@@ -123,11 +123,25 @@ test("figures filled in from one car do not stay for another", () => {
   assert.deepEqual([next.settings.massKg, next.settings.ratedKw], [1720, null]);
 });
 
+test("two cars of one name are told apart by their type code", () => {
+  const empty = { massKg: null, ratedKw: null, car: null };
+  const first = applied({ ...CAR, code: "1A1A" }, empty).settings;
+  assert.equal(first.car.code, "1A1A");
+  const other = applied({ ...CAR, code: "2B2B", massKg: 1765 }, first);
+  assert.equal(other.settings.massKg, 1765);
+  assert.equal(other.settings.car.code, "2B2B");
+  // the same code again changes nothing
+  assert.deepEqual(applied({ ...CAR, code: "2B2B", massKg: 1765 }, other.settings).changed, []);
+  const kept = plain(ui("cleanSettings")({ car: { ...first.car, code: "x".repeat(20) } }).car);
+  assert.equal(kept.code.length, 8);
+  assert.equal(plain(ui("carAfterTyping")(first.car, "massKg", 1700)).code, "1A1A");
+});
+
 test("a figure the user emptied is not filled in again for the same car", () => {
   const empty = { massKg: null, ratedKw: null, car: null };
   const first = applied(CAR, empty).settings;
   const car = plain(ui("carAfterTyping")(first.car, "ratedKw", null));
-  assert.deepEqual(car, { name: "Some car", filled: ["massKg"], declined: ["ratedKw"] });
+  assert.deepEqual(car, { name: "Some car", code: null, filled: ["massKg"], declined: ["ratedKw"] });
   const again = applied(CAR, { ...first, ratedKw: null, car });
   assert.deepEqual(again.changed, []);
   assert.equal(again.settings.ratedKw, null);
@@ -139,8 +153,8 @@ test("a figure the user emptied is not filled in again for the same car", () => 
 
 test("a stored car record keeps only a name and known keys", () => {
   const clean = (car) => plain(ui("cleanSettings")({ car }).car);
-  const kept = clean({ name: "Some car", filled: ["massKg", "x"], declined: "ratedKw", y: 1 });
-  assert.deepEqual(kept, { name: "Some car", filled: ["massKg"], declined: [] });
+  const kept = clean({ name: "Some car", code: null, filled: ["massKg", "x"], declined: "ratedKw", y: 1 });
+  assert.deepEqual(kept, { name: "Some car", code: null, filled: ["massKg"], declined: [] });
   assert.equal(clean({ filled: ["massKg"] }), null);
   assert.equal(clean("car"), null);
   assert.equal(clean({ name: "n".repeat(200), filled: [], declined: [] }).name.length, 80);

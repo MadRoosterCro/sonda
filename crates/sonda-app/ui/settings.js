@@ -49,13 +49,23 @@ function readAmount(text, [low, high]) {
   return value >= low && value <= high ? value : NaN;
 }
 
-// The recognised car that figures in settings came from: its name, which figures were
-// filled in from it, and which the user emptied again and wants left empty.
+// How long a car's type code may be in a stored record.
+const CAR_CODE_LENGTH = 8;
+
+// A car's type code as a record keeps it, or null: two cars may share a name.
+function carCode(raw) {
+  return typeof raw === "string" ? raw.slice(0, CAR_CODE_LENGTH) : null;
+}
+
+// The recognised car that figures in settings came from: its name and type code,
+// which figures were filled in from it, and which the user emptied again and wants
+// left empty.
 function cleanCar(raw) {
   if (!raw || typeof raw !== "object" || typeof raw.name !== "string") return null;
   const known = (list) => Object.keys(AMOUNTS).filter((key) => list.includes(key));
   const keys = (list) => (Array.isArray(list) ? known(list) : []);
-  return { name: raw.name.slice(0, 80), filled: keys(raw.filled), declined: keys(raw.declined) };
+  const [filled, declined] = [keys(raw.filled), keys(raw.declined)];
+  return { name: raw.name.slice(0, 80), code: carCode(raw.code), filled, declined };
 }
 
 // What a finished check does to the car figures. Figures filled in from another car
@@ -64,10 +74,11 @@ function cleanCar(raw) {
 function applyCar(car, settings) {
   const known = car && typeof car === "object" && typeof car.name === "string" ? car : null;
   const before = settings.car;
-  const same = before && known && before.name === known.name;
+  const code = known ? carCode(known.code) : null;
+  const same = before && known && before.name === known.name && before.code === code;
   const patch = {};
   if (before && !same) for (const key of before.filled) patch[key] = null;
-  const record = known ? { name: known.name, filled: [], declined: [] } : null;
+  const record = known ? { name: known.name, code, filled: [], declined: [] } : null;
   if (same) Object.assign(record, { filled: [...before.filled], declined: [...before.declined] });
   for (const [key, [low, high]] of Object.entries(AMOUNTS)) {
     const value = known ? known[key] : null;
@@ -87,7 +98,7 @@ function carAfterTyping(record, key, value) {
   if (!record) return null;
   const without = (list) => list.filter((name) => name !== key);
   const declined = value === null ? [...without(record.declined), key] : without(record.declined);
-  return { name: record.name, filled: without(record.filled), declined };
+  return { name: record.name, code: record.code, filled: without(record.filled), declined };
 }
 
 // Typed addresses are forgiven spaces and a comma for a dot.

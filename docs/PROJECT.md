@@ -101,7 +101,18 @@ library are left out). It is fetched by `npx` when run and is no part of the bui
   come from the VIN patterns of NHTSA's vPIC database of December 2026, which is in
   the public domain: BMW, MINI and Rolls-Royce cars sold in the United States, with
   power converted from horsepower. A type code that vPIC gives more than one model
-  for is left out.
+  for is left out. European types come from the open data of the Dutch vehicle
+  authority RDW of December 2026, also in the public domain: the variant of the
+  type approval is the type code, and such a row has no maker and stands for its
+  type code under any maker the table names, after a row that names the maker. A
+  known car carries its type code, by which the window tells two cars of one name
+  apart. The name is the
+  one most cars of the variant are registered under, as the register spells it.
+  Power is given only where every approval of the variant has one energy source
+  and one figure. Mass is the mass in running order, which counts the driver: the
+  middle of the lowest and the highest approved, left empty when they are more
+  than 60 kg apart. That the variant is the type code was checked on a handful of
+  types, among them one read from a car.
 - `wheel`: estimates power at the wheels from a recording, from how fast the car
   gained speed inside one gear, for a mass the user gives. Speed is taken from engine
   speed and the gear's ratio, because road speed comes in whole km/h. Rotating parts

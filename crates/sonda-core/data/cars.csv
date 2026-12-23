@@ -260,7 +260,7 @@ WBA,5R1C,BMW 330i (3-Series),,,NHTSA vPIC 2026-12
 WBA,5R7C,BMW 330i (3-Series),190,,NHTSA vPIC 2026-12; power converted from hp
 WBA,5U7C,BMW M340i (3-Series),285,,NHTSA vPIC 2026-12; power converted from hp
 WBA,5U9C,BMW M340i (3-Series),285,,NHTSA vPIC 2026-12; power converted from hp
-WBA,5V51,BMW 320d (G20),140,,read from a car of this type; mass not confirmed
+WBA,5V51,BMW 320d (G20),140,1548,power read from a car of this type; mass in running order from RDW open data 2026-12
 WBA,63AT,BMW M440i (4-Series),285,,NHTSA vPIC 2026-12; power converted from hp
 WBA,63AV,BMW 430i (4-Series),190,,NHTSA vPIC 2026-12; power converted from hp
 WBA,63AW,BMW M440i (4-Series),285,,NHTSA vPIC 2026-12; power converted from hp
@@ -977,3 +977,2292 @@ WMW,ZG9C,MINI Clubman (JCW),,,NHTSA vPIC 2026-12
 WMW,ZN3C,MINI Cooper Convertible (Cooper),,,NHTSA vPIC 2026-12
 WMW,ZP3C,MINI Cooper Convertible (Cooper S),,,NHTSA vPIC 2026-12
 WMW,ZP9C,MINI Cooper Convertible (JCW),,,NHTSA vPIC 2026-12
+,11AB,BMW X1 xDrive20i,,1650,RDW open data 2026-12; mass in running order
+,11AG,BMW 530e,,1910,RDW open data 2026-12; mass in running order
+,11AH,BMW 530d,,1835,RDW open data 2026-12; mass in running order
+,11AJ,BMW 530d,,1940,RDW open data 2026-12; mass in running order
+,11AK,BMW 218i,,1438,RDW open data 2026-12; mass in running order
+,11AL,BMW M235i xDrive,225,1645,RDW open data 2026-12; mass in running order
+,11AM,BMW 216D,85,1505,RDW open data 2026-12; mass in running order
+,11AP,BMW 420i,135,1600,RDW open data 2026-12; mass in running order
+,11AR,BMW M440i xDrive,,1815,RDW open data 2026-12; mass in running order
+,11AS,BMW 420d,,1680,RDW open data 2026-12; mass in running order
+,11AT,BMW 420i,135,1765,RDW open data 2026-12; mass in running order
+,11AU,BMW 420d,,1850,RDW open data 2026-12; mass in running order
+,11AV,BMW 420i,135,1695,RDW open data 2026-12; mass in running order
+,11AW,BMW M440i xDrive,,1900,RDW open data 2026-12; mass in running order
+,11BJ,BMW 530i xDrive,,1755,RDW open data 2026-12; mass in running order
+,11BK,BMW M550i xDrive,390,1990,RDW open data 2026-12; mass in running order
+,11BL,BMW 518D,,1745,RDW open data 2026-12; mass in running order
+,11BM,BMW 520i,,1790,RDW open data 2026-12; mass in running order
+,11BN,BMW 518D,,1830,RDW open data 2026-12; mass in running order
+,11BR,MINI Countryman One,75,1480,RDW open data 2026-12; mass in running order
+,11BX,BMW 216i Active Tourer,90,1545,RDW open data 2026-12; mass in running order
+,11BZ,BMW X3 xDrive20d,,1915,RDW open data 2026-12; mass in running order
+,11CF,BMW iX xDrive40,,2440,RDW open data 2026-12; mass in running order
+,11CG,BMW 530e,,1975,RDW open data 2026-12; mass in running order
+,11CH,BMW 530e xDrive,,1970,RDW open data 2026-12; mass in running order
+,11CM,BMW 220i,135,1565,RDW open data 2026-12; mass in running order
+,11CN,BMW 220d,,1638,RDW open data 2026-12; mass in running order
+,11CS,BMW XM 50e,,2695,RDW open data 2026-12; mass in running order
+,11DE,BMW 218i,100,1490,RDW open data 2026-12; mass in running order
+,11DH,MINI ONE FIRST,55,1230,RDW open data 2026-12; mass in running order
+,11DJ,MINI Cooper SE,,1440,RDW open data 2026-12; mass in running order
+,11DK,MINI ONE FIRST,55,1285,RDW open data 2026-12; mass in running order
+,11DL,MINI One,,1350,RDW open data 2026-12; mass in running order
+,11DM,BMW M2,338,1788,RDW open data 2026-12; mass in running order
+,11DT,BMW X4 xDrive20i,,1875,RDW open data 2026-12; mass in running order
+,11DW,BMW 520d,,1725,RDW open data 2026-12; mass in running order
+,11DX,BMW 520d,,1815,RDW open data 2026-12; mass in running order
+,11DY,BMW 320d,,1615,RDW open data 2026-12; mass in running order
+,11DZ,BMW 320d,,1705,RDW open data 2026-12; mass in running order
+,11EC,BMW X3 M Competition,,2085,RDW open data 2026-12; mass in running order
+,11EE,BMW X1 sDrive18i,100,1575,RDW open data 2026-12; mass in running order
+,11EF,BMW X1 M35i xDrive,221,1740,RDW open data 2026-12; mass in running order
+,11EG,BMW X1 sDrive18d,,1650,RDW open data 2026-12; mass in running order
+,11ET,BMW X5 M Competition,,2475,RDW open data 2026-12; mass in running order
+,11EV,BMW X5 xDrive30d,,,RDW open data 2026-12; mass in running order
+,11EY,BMW X6 xDrive30d M Sport,,2295,RDW open data 2026-12; mass in running order
+,11FJ,BMW 520i,,1800,RDW open data 2026-12; mass in running order
+,11FK,BMW 550e xDrive,,2230,RDW open data 2026-12; mass in running order
+,11FL,BMW 520d,,1850,RDW open data 2026-12; mass in running order
+,11FS,BMW 320e,,1845,RDW open data 2026-12; mass in running order
+,11FY,BMW 318i,115,1650,RDW open data 2026-12; mass in running order
+,11FZ,BMW 318d,,1720,RDW open data 2026-12; mass in running order
+,11GA,MINI Countryman C,,1620,RDW open data 2026-12; mass in running order
+,11GB,BMW M3 Competition M xDrive,375,1940,RDW open data 2026-12; mass in running order
+,11GC,MINI Cooper E,,1615,RDW open data 2026-12; mass in running order
+,11GD,MINI Cooper C,115,1335,RDW open data 2026-12; mass in running order
+,11GF,BMW 118d,110,1540,RDW open data 2026-12; mass in running order
+,11GR,BMW X3 20D XDRIVE,,1965,RDW open data 2026-12; mass in running order
+,11GV,BMW 520i,,1850,RDW open data 2026-12; mass in running order
+,11GW,BMW 520d,,1910,RDW open data 2026-12; mass in running order
+,11GX,MINI Cooper C,120,1450,RDW open data 2026-12; mass in running order
+,11HB,BMW 420i,135,1600,RDW open data 2026-12; mass in running order
+,11HC,BMW 420i,135,1695,RDW open data 2026-12; mass in running order
+,11HD,BMW i4 eDrive35,,2075,RDW open data 2026-12; mass in running order
+,11HF,MINI JCW E,,1730,RDW open data 2026-12; mass in running order
+,11HG,BMW i5 xDrive40,,2355,RDW open data 2026-12; mass in running order
+,11HH,BMW i5 eDrive40,,2255,RDW open data 2026-12; mass in running order
+,11HJ,BMW M3,353,1780,RDW open data 2026-12; mass in running order
+,11HK,BMW M4,353,1775,RDW open data 2026-12; mass in running order
+,11HM,BMW iX1 eDrive20,,1940,RDW open data 2026-12; mass in running order
+,11HP,MINI Countryman SE ALL4,,2075,RDW open data 2026-12; mass in running order
+,11HR,BMW IX3 40,,2160,RDW open data 2026-12; mass in running order
+,12CG,BMW 530e,,1975,RDW open data 2026-12; mass in running order
+,15BZ,BMW X3 xDrive20d,,1915,RDW open data 2026-12; mass in running order
+,15GR,BMW X3 20D XDRIVE,,1965,RDW open data 2026-12; mass in running order
+,18DY,BMW 320d,,1615,RDW open data 2026-12; mass in running order
+,18FS,BMW 320e,,1845,RDW open data 2026-12; mass in running order
+,18FU,BMW 316D,,1660,RDW open data 2026-12; mass in running order
+,1A11,BMW 116i,100,1380,RDW open data 2026-12; mass in running order
+,1A31,BMW 118i,125,1382,RDW open data 2026-12; mass in running order
+,1A51,BMW 125I,,1435,RDW open data 2026-12; mass in running order
+,1A52,BMW 1ER REIHE,,1435,RDW open data 2026-12; mass in running order
+,1B51,BMW 120 XDRIVE,,1502,RDW open data 2026-12; mass in running order
+,1B71,BMW M135I,235,1512,RDW open data 2026-12; mass in running order
+,1B72,BMW 1ER REIHE,235,1512,RDW open data 2026-12; mass in running order
+,1B91,BMW M135i xDrive,235,1595,RDW open data 2026-12; mass in running order
+,1C11,BMW 118d,,1410,RDW open data 2026-12; mass in running order
+,1C31,BMW 120d,,1435,RDW open data 2026-12; mass in running order
+,1C51,BMW 125D,,1478,RDW open data 2026-12; mass in running order
+,1C71,BMW 116d,85,1405,RDW open data 2026-12; mass in running order
+,1C91,BMW 116ED,85,1390,RDW open data 2026-12; mass in running order
+,1D11,BMW 116i,100,1375,RDW open data 2026-12; mass in running order
+,1D31,BMW 118i,125,1382,RDW open data 2026-12; mass in running order
+,1D51,BMW 125I,,1430,RDW open data 2026-12; mass in running order
+,1E11,BMW 118d,,1405,RDW open data 2026-12; mass in running order
+,1E31,BMW 120d,,1430,RDW open data 2026-12; mass in running order
+,1E51,BMW 120d xDrive,,,RDW open data 2026-12; mass in running order
+,1E71,BMW 125D,,1472,RDW open data 2026-12; mass in running order
+,1F51,BMW 228I,180,1470,RDW open data 2026-12; mass in running order
+,1H11,BMW 220d,,1458,RDW open data 2026-12; mass in running order
+,1H31,BMW 218d,,1442,RDW open data 2026-12; mass in running order
+,1H71,BMW 225D,160,1495,RDW open data 2026-12; mass in running order
+,1H91,BMW M2,272,1582,RDW open data 2026-12; mass in running order
+,1J11,BMW 220i,135,1435,RDW open data 2026-12; mass in running order
+,1J31,BMW M2 CS,331,1638,RDW open data 2026-12; mass in running order
+,1J51,BMW M2,272,1582,RDW open data 2026-12; mass in running order
+,1J71,BMW M235I,240,1538,RDW open data 2026-12; mass in running order
+,1J91,BMW M235i xDrive,240,1600,RDW open data 2026-12; mass in running order
+,1K51,BMW 228I,180,1620,RDW open data 2026-12; mass in running order
+,1L71,BMW 220i,135,1595,RDW open data 2026-12; mass in running order
+,1M11,BMW M235I,240,1685,RDW open data 2026-12; mass in running order
+,1M31,BMW 218i,100,1580,RDW open data 2026-12; mass in running order
+,1M51,BMW M235i xDrive,240,1745,RDW open data 2026-12; mass in running order
+,1N11,BMW 116d,85,1400,RDW open data 2026-12; mass in running order
+,1N31,BMW 116ED,85,1385,RDW open data 2026-12; mass in running order
+,1N51,BMW 114D,70,1385,RDW open data 2026-12; mass in running order
+,1N71,BMW M135I,235,1508,RDW open data 2026-12; mass in running order
+,1N91,BMW M135i xDrive,235,1590,RDW open data 2026-12; mass in running order
+,1P11,BMW 114I,75,1365,RDW open data 2026-12; mass in running order
+,1P51,BMW 118i,100,1382,RDW open data 2026-12; mass in running order
+,1P91,BMW M140I XDRIVE,250,1615,RDW open data 2026-12; mass in running order
+,1R11,BMW 114I,75,1370,RDW open data 2026-12; mass in running order
+,1R51,BMW 118i,100,1388,RDW open data 2026-12; mass in running order
+,1R91,BMW M140I XDRIVE,250,1615,RDW open data 2026-12; mass in running order
+,1S11,BMW 120i,135,1450,RDW open data 2026-12; mass in running order
+,1S31,BMW 125I,165,1475,RDW open data 2026-12; mass in running order
+,1S51,BMW 118d,,,RDW open data 2026-12; mass in running order
+,1S71,BMW 120d,,1478,RDW open data 2026-12; mass in running order
+,1S91,BMW M140I,250,1538,RDW open data 2026-12; mass in running order
+,1S92,BMW M140I,250,1538,RDW open data 2026-12; mass in running order
+,1T11,BMW 120d xDrive,,1552,RDW open data 2026-12; mass in running order
+,1T31,BMW 125D,,1528,RDW open data 2026-12; mass in running order
+,1T51,BMW 118 D XDRIVE,105,1490,RDW open data 2026-12; mass in running order
+,1T91,BMW 114D,70,1390,RDW open data 2026-12; mass in running order
+,1U51,BMW 118D XDRIVE,110,1525,RDW open data 2026-12; mass in running order
+,1U71,BMW 120i,130,1388,RDW open data 2026-12; mass in running order
+,1U91,BMW 125I,,1440,RDW open data 2026-12; mass in running order
+,1V11,BMW M135I,240,1515,RDW open data 2026-12; mass in running order
+,1V31,BMW M135i xDrive,240,1595,RDW open data 2026-12; mass in running order
+,1V51,BMW 114D,70,1418,RDW open data 2026-12; mass in running order
+,1V71,BMW 116d,85,,RDW open data 2026-12; mass in running order
+,1V91,BMW 116D EFFICIENT DYNAMICS,85,1395,RDW open data 2026-12; mass in running order
+,1W11,BMW 120i,135,1445,RDW open data 2026-12; mass in running order
+,1W31,BMW 125I,165,1475,RDW open data 2026-12; mass in running order
+,1W51,BMW 118d,,,RDW open data 2026-12; mass in running order
+,1W71,BMW 120d,,1475,RDW open data 2026-12; mass in running order
+,1W91,BMW M140I,250,1532,RDW open data 2026-12; mass in running order
+,1W92,BMW M140I,250,1532,RDW open data 2026-12; mass in running order
+,1X11,BMW 120d xDrive,,1548,RDW open data 2026-12; mass in running order
+,1X31,BMW 125D,,1528,RDW open data 2026-12; mass in running order
+,1X51,BMW 118D XDRIVE,105,1485,RDW open data 2026-12; mass in running order
+,1Y11,BMW 120i,130,1382,RDW open data 2026-12; mass in running order
+,1Y31,BMW 125I,,1435,RDW open data 2026-12; mass in running order
+,1Y71,BMW M135I,240,1512,RDW open data 2026-12; mass in running order
+,1Y91,BMW M135i xDrive,240,1590,RDW open data 2026-12; mass in running order
+,1Z21,BMW i3,,1270,RDW open data 2026-12; mass in running order
+,1Z41,BMW i3,,1402,RDW open data 2026-12; mass in running order
+,1Z61,BMW i3,,1320,RDW open data 2026-12; mass in running order
+,1Z81,BMW i3,,1440,RDW open data 2026-12; mass in running order
+,21AS,BMW 420d xDrive,,1745,RDW open data 2026-12; mass in running order
+,21AT,BMW 430i,,1790,RDW open data 2026-12; mass in running order
+,21AU,BMW 430d,,1955,RDW open data 2026-12; mass in running order
+,21AX,BMW 420d,,1762,RDW open data 2026-12; mass in running order
+,21BP,BMW 630i,,1860,RDW open data 2026-12; mass in running order
+,21BR,MINI Countryman Cooper,100,1492,RDW open data 2026-12; mass in running order
+,21BS,MINI Countryman Cooper SE ALL4,,1790,RDW open data 2026-12; mass in running order
+,21BT,MINI COUNTRYMAN ONE D,85,1528,RDW open data 2026-12; mass in running order
+,21BU,MINI Countryman Cooper SD ALL4,,,RDW open data 2026-12; mass in running order
+,21BX,BMW 218i Active Tourer,100,1545,RDW open data 2026-12; mass in running order
+,21BY,BMW 218d Active Tourer,,1620,RDW open data 2026-12; mass in running order
+,21CF,BMW iX xDrive50,,2585,RDW open data 2026-12; mass in running order
+,21CM,BMW 230i,180,1600,RDW open data 2026-12; mass in running order
+,21CS,BMW XM,,2785,RDW open data 2026-12; mass in running order
+,21DH,MINI One,75,1242,RDW open data 2026-12; mass in running order
+,21DK,MINI One,75,1298,RDW open data 2026-12; mass in running order
+,21DL,MINI Cooper,100,1342,RDW open data 2026-12; mass in running order
+,21DM,BMW M2,353,1792,RDW open data 2026-12; mass in running order
+,21DN,BMW X3 M40d,,2080,RDW open data 2026-12; mass in running order
+,21DP,BMW X3 xDrive20i,,1875,RDW open data 2026-12; mass in running order
+,21EA,BMW 225e xDrive Active Tourer,,1900,RDW open data 2026-12; mass in running order
+,21EC,BMW X4 M Competition,,2085,RDW open data 2026-12; mass in running order
+,21EF,BMW X1 xDrive25e,,1930,RDW open data 2026-12; mass in running order
+,21EJ,BMW 740d xDrive,,2255,RDW open data 2026-12; mass in running order
+,21EM,BMW X7 xDrive40i,,2490,RDW open data 2026-12; mass in running order
+,21EN,BMW X7 xDrive40d,,2565,RDW open data 2026-12; mass in running order
+,21ET,BMW X6 M Competition,,2445,RDW open data 2026-12; mass in running order
+,21EU,BMW X5 xDrive40i,,,RDW open data 2026-12; mass in running order
+,21EV,BMW X5 xDrive40d,,,RDW open data 2026-12; mass in running order
+,21EY,BMW X6 xDrive40d M Sport,,2320,RDW open data 2026-12; mass in running order
+,21FF,BMW 318i,115,1575,RDW open data 2026-12; mass in running order
+,21FL,BMW 520d xDrive,,1905,RDW open data 2026-12; mass in running order
+,21FS,BMW 330e,,1845,RDW open data 2026-12; mass in running order
+,21FY,BMW 320i,135,1660,RDW open data 2026-12; mass in running order
+,21FZ,BMW 320d,,1740,RDW open data 2026-12; mass in running order
+,21GA,MINI Countryman S ALL4,,1715,RDW open data 2026-12; mass in running order
+,21GB,BMW M3 Competition M xDrive,390,1940,RDW open data 2026-12; mass in running order
+,21GC,MINI Cooper SE,,1680,RDW open data 2026-12; mass in running order
+,21GD,MINI Cooper S,150,1360,RDW open data 2026-12; mass in running order
+,21GE,BMW M135 xDrive,221,1625,RDW open data 2026-12; mass in running order
+,21GF,BMW 120d,,1570,RDW open data 2026-12; mass in running order
+,21GH,BMW 220d,,1600,RDW open data 2026-12; mass in running order
+,21GL,BMW M340i xDrive,,1905,RDW open data 2026-12; mass in running order
+,21GM,BMW X2 sDrive20i,,1645,RDW open data 2026-12; mass in running order
+,21GV,BMW 530e,,2140,RDW open data 2026-12; mass in running order
+,21GW,BMW 520d xDrive,,1970,RDW open data 2026-12; mass in running order
+,21GX,MINI Cooper S,150,1455,RDW open data 2026-12; mass in running order
+,21HD,BMW i4 eDrive40,,2125,RDW open data 2026-12; mass in running order
+,21HF,MINI JCW ACEMAN E,,1825,RDW open data 2026-12; mass in running order
+,21HH,BMW i5 xDrive40,,2405,RDW open data 2026-12; mass in running order
+,21HJ,BMW M3 Competition,375,1805,RDW open data 2026-12; mass in running order
+,21HK,BMW M4 Competition,375,1805,RDW open data 2026-12; mass in running order
+,21HM,BMW iX1 xDrive30,,2085,RDW open data 2026-12; mass in running order
+,21HZ,BMW 740d xDrive,,,RDW open data 2026-12; mass in running order
+,22CF,BMW iX xDrive50,,2585,RDW open data 2026-12; mass in running order
+,25DN,BMW X3 M40d,,2080,RDW open data 2026-12; mass in running order
+,25DP,BMW X3 xDrive20i,,1875,RDW open data 2026-12; mass in running order
+,25GR,BMW X3 40D XDRIVE,,2050,RDW open data 2026-12; mass in running order
+,28FF,BMW 318i,115,1575,RDW open data 2026-12; mass in running order
+,28FS,BMW 330e,,1845,RDW open data 2026-12; mass in running order
+,28FU,BMW 318d,,1660,RDW open data 2026-12; mass in running order
+,2A31,BMW 218i Active Tourer,100,1420,RDW open data 2026-12; mass in running order
+,2A51,BMW 220i Active Tourer,,1490,RDW open data 2026-12; mass in running order
+,2A71,BMW 225I ACTIVE TOURER,170,1505,RDW open data 2026-12; mass in running order
+,2A91,BMW 225I XDRIVE ACTIVE TOURER,170,1585,RDW open data 2026-12; mass in running order
+,2B11,BMW 214D ACTIVE TOURER,70,1425,RDW open data 2026-12; mass in running order
+,2B31,BMW 216D ACTIVE TOURER,85,1455,RDW open data 2026-12; mass in running order
+,2B91,BMW 218D XDRIVE ACTIVE TOURER,,1550,RDW open data 2026-12; mass in running order
+,2C11,BMW 218d Active Tourer,,1468,RDW open data 2026-12; mass in running order
+,2C31,BMW 220D ACTIVE TOURER,,1492,RDW open data 2026-12; mass in running order
+,2C51,BMW 220D XDRIVE ACTIVE TOURER,,1585,RDW open data 2026-12; mass in running order
+,2C71,BMW 225xe iPerformance,,1735,RDW open data 2026-12; mass in running order
+,2D31,BMW 218i Gran Tourer,100,,RDW open data 2026-12; mass in running order
+,2D51,BMW 220i Gran Tourer,141,,RDW open data 2026-12; mass in running order
+,2D52,BMW 220i Gran Tourer,141,,RDW open data 2026-12; mass in running order
+,2D71,BMW 220d xDrive Gran Tourer,,1665,RDW open data 2026-12; mass in running order
+,2D91,BMW 216i Gran Tourer,75,1500,RDW open data 2026-12; mass in running order
+,2E11,BMW 214D GRAN TOURER,70,1520,RDW open data 2026-12; mass in running order
+,2E31,BMW 216D GRAN TOURER,85,,RDW open data 2026-12; mass in running order
+,2E51,BMW 218d Gran Tourer,,,RDW open data 2026-12; mass in running order
+,2E71,BMW 220D GRAN TOURER,,,RDW open data 2026-12; mass in running order
+,2E91,BMW 218D XDRIVE GRAN TOURER,,1635,RDW open data 2026-12; mass in running order
+,2F11,BMW 218i,100,1425,RDW open data 2026-12; mass in running order
+,2F31,BMW 220i,135,1465,RDW open data 2026-12; mass in running order
+,2F51,BMW 230i,185,1488,RDW open data 2026-12; mass in running order
+,2G11,BMW M240i,250,1552,RDW open data 2026-12; mass in running order
+,2G31,BMW M240i xDrive,250,1615,RDW open data 2026-12; mass in running order
+,2G51,BMW 218d,,1460,RDW open data 2026-12; mass in running order
+,2G71,BMW 220d,,1475,RDW open data 2026-12; mass in running order
+,2H11,BMW 225D,165,1505,RDW open data 2026-12; mass in running order
+,2H31,BMW 218i,100,1430,RDW open data 2026-12; mass in running order
+,2H51,BMW 220i,135,1498,RDW open data 2026-12; mass in running order
+,2H71,BMW 230i,185,1505,RDW open data 2026-12; mass in running order
+,2J51,BMW M240i,250,1575,RDW open data 2026-12; mass in running order
+,2J71,BMW M240i xDrive,250,1625,RDW open data 2026-12; mass in running order
+,2J91,BMW 218d,,,RDW open data 2026-12; mass in running order
+,2K31,BMW 220i,135,1605,RDW open data 2026-12; mass in running order
+,2K51,BMW 230i,185,1630,RDW open data 2026-12; mass in running order
+,2L11,BMW M240i,250,1698,RDW open data 2026-12; mass in running order
+,2L31,BMW M240i xDrive,250,1755,RDW open data 2026-12; mass in running order
+,2L51,BMW 218d,,1605,RDW open data 2026-12; mass in running order
+,2L71,BMW 220d,,1620,RDW open data 2026-12; mass in running order
+,2L91,BMW 225D,165,1650,RDW open data 2026-12; mass in running order
+,2M11,BMW 218i,100,1585,RDW open data 2026-12; mass in running order
+,2M31,BMW 220i,135,1635,RDW open data 2026-12; mass in running order
+,2M51,BMW 230i,185,1668,RDW open data 2026-12; mass in running order
+,2N11,BMW M240i,250,1715,RDW open data 2026-12; mass in running order
+,2N31,BMW M240i xDrive,250,1778,RDW open data 2026-12; mass in running order
+,2N51,BMW 218d,,,RDW open data 2026-12; mass in running order
+,2N71,BMW 220d,,,RDW open data 2026-12; mass in running order
+,2N91,BMW 225D,165,1678,RDW open data 2026-12; mass in running order
+,2P11,BMW 114D,70,1418,RDW open data 2026-12; mass in running order
+,2P31,BMW 116d,85,,RDW open data 2026-12; mass in running order
+,2P51,BMW 116D EFFICIENT DYNAMICS,85,1395,RDW open data 2026-12; mass in running order
+,2P71,BMW 116i,80,1375,RDW open data 2026-12; mass in running order
+,2P91,BMW 118i,100,1382,RDW open data 2026-12; mass in running order
+,2R11,BMW 116i,80,1380,RDW open data 2026-12; mass in running order
+,2R31,BMW 118i,100,1385,RDW open data 2026-12; mass in running order
+,2R32,BMW 118i,100,1385,RDW open data 2026-12; mass in running order
+,2R51,BMW 114D,70,1395,RDW open data 2026-12; mass in running order
+,2U11,BMW 220d,,,RDW open data 2026-12; mass in running order
+,2U51,BMW 225D,165,1528,RDW open data 2026-12; mass in running order
+,2U71,BMW M2 Competition,302,1638,RDW open data 2026-12; mass in running order
+,2V11,BMW X4 xDrive30i,185,1830,RDW open data 2026-12; mass in running order
+,2V51,BMW X4 M40i,265,1940,RDW open data 2026-12; mass in running order
+,2X71,BMW 216i Active Tourer,75,1405,RDW open data 2026-12; mass in running order
+,2X91,BMW 216i Active Tourer,80,1432,RDW open data 2026-12; mass in running order
+,2Z21,BMW i8,,1560,RDW open data 2026-12; mass in running order
+,2Z41,BMW i8,,1610,RDW open data 2026-12; mass in running order
+,2Z61,BMW i8,,1670,RDW open data 2026-12; mass in running order
+,31AA,BMW X1 sDrive18i,,1492,RDW open data 2026-12; mass in running order
+,31AC,BMW X1 SDRIVE16D,85,1565,RDW open data 2026-12; mass in running order
+,31AD,BMW X1 xDrive18d,,1670,RDW open data 2026-12; mass in running order
+,31AE,BMW X1 xDrive20d,,1692,RDW open data 2026-12; mass in running order
+,31AH,BMW 530d xDrive,,1895,RDW open data 2026-12; mass in running order
+,31AJ,BMW 530d xDrive,,2000,RDW open data 2026-12; mass in running order
+,31AK,BMW 220i,131,1505,RDW open data 2026-12; mass in running order
+,31AM,BMW 218d,,1522,RDW open data 2026-12; mass in running order
+,31AU,BMW M440d xDrive,,2055,RDW open data 2026-12; mass in running order
+,31AW,BMW i4 M50,,2290,RDW open data 2026-12; mass in running order
+,31AX,BMW 420d xDrive,,1820,RDW open data 2026-12; mass in running order
+,31AY,BMW M3 Competition,375,1805,RDW open data 2026-12; mass in running order
+,31AZ,BMW M4 Competition,375,1800,RDW open data 2026-12; mass in running order
+,31BA,BMW M4 Competition M xDrive,375,1995,RDW open data 2026-12; mass in running order
+,31BB,MINI CLUBMAN ONE D,85,1472,RDW open data 2026-12; mass in running order
+,31BC,MINI CLUBMAN COOPER SD,140,1555,RDW open data 2026-12; mass in running order
+,31BG,BMW X3 xDrive20d,,1910,RDW open data 2026-12; mass in running order
+,31BK,BMW 520e,,1910,RDW open data 2026-12; mass in running order
+,31BL,BMW 520d,,1750,RDW open data 2026-12; mass in running order
+,31BM,BMW 530i,,1805,RDW open data 2026-12; mass in running order
+,31BN,BMW 520d,,1855,RDW open data 2026-12; mass in running order
+,31BS,MINI Countryman JCW ALL4,225,1680,RDW open data 2026-12; mass in running order
+,31BX,BMW 223i Active Tourer,,1620,RDW open data 2026-12; mass in running order
+,31CA,BMW X4 xDrive20d,,1930,RDW open data 2026-12; mass in running order
+,31CF,BMW iX M60,,2664,RDW open data 2026-12; mass in running order
+,31CG,BMW 530e xDrive,,2035,RDW open data 2026-12; mass in running order
+,31CH,BMW 545e xDrive,,2020,RDW open data 2026-12; mass in running order
+,31CL,BMW 218i,100,1642,RDW open data 2026-12; mass in running order
+,31CS,BMW XM Label,,2795,RDW open data 2026-12; mass in running order
+,31DH,MINI Cooper,100,1238,RDW open data 2026-12; mass in running order
+,31DK,MINI Cooper,100,1290,RDW open data 2026-12; mass in running order
+,31DM,BMW M2 CS,390,1775,RDW open data 2026-12; mass in running order
+,31DT,BMW X4 xDrive30i,,1890,RDW open data 2026-12; mass in running order
+,31DW,BMW 520d xDrive,,1780,RDW open data 2026-12; mass in running order
+,31DX,BMW 520d xDrive,,1880,RDW open data 2026-12; mass in running order
+,31DY,BMW 320d xDrive,,1695,RDW open data 2026-12; mass in running order
+,31DZ,BMW 320d xDrive,,1765,RDW open data 2026-12; mass in running order
+,31ED,BMW 320e xDrive,,1955,RDW open data 2026-12; mass in running order
+,31EE,BMW X1 sDrive20i,,1625,RDW open data 2026-12; mass in running order
+,31EF,BMW X1 xDrive30e,,1935,RDW open data 2026-12; mass in running order
+,31EG,BMW X1 sDrive20d,,1685,RDW open data 2026-12; mass in running order
+,31EM,BMW X7 M60i xDrive,,2675,RDW open data 2026-12; mass in running order
+,31EU,BMW X5 M60i xDrive,,,RDW open data 2026-12; mass in running order
+,31EX,BMW X6 xDrive40i M Sport,,2240,RDW open data 2026-12; mass in running order
+,31FK,BMW i5 eDrive40,,2205,RDW open data 2026-12; mass in running order
+,31FL,BMW 540d xDrive,,1980,RDW open data 2026-12; mass in running order
+,31FS,BMW 330e xDrive,,1900,RDW open data 2026-12; mass in running order
+,31FZ,BMW 320d xDrive,,1788,RDW open data 2026-12; mass in running order
+,31GA,MINI JCW Countryman ALL4,221,1735,RDW open data 2026-12; mass in running order
+,31GB,BMW M3 CS,405,1925,RDW open data 2026-12; mass in running order
+,31GC,MINI ACEMAN E,,1720,RDW open data 2026-12; mass in running order
+,31GD,MINI JCW,170,1405,RDW open data 2026-12; mass in running order
+,31GE,BMW 116,90,1465,RDW open data 2026-12; mass in running order
+,31GG,BMW M235 XDRIVE,221,1650,RDW open data 2026-12; mass in running order
+,31GH,BMW 220,,1525,RDW open data 2026-12; mass in running order
+,31GN,BMW X2 sDrive18d,110,1675,RDW open data 2026-12; mass in running order
+,31GP,BMW X3 20 XDRIVE,,1930,RDW open data 2026-12; mass in running order
+,31GV,BMW 530e xDrive,,2195,RDW open data 2026-12; mass in running order
+,31GW,BMW 540d xDrive,,2050,RDW open data 2026-12; mass in running order
+,31GX,MINI JCW,170,1500,RDW open data 2026-12; mass in running order
+,31HA,Rolls-Royce BLACK BADGE CULLINAN,,2802,RDW open data 2026-12; mass in running order
+,31HD,BMW I4 M50 XDRIVE,,2290,RDW open data 2026-12; mass in running order
+,31HG,BMW i5 xDrive40,,2345,RDW open data 2026-12; mass in running order
+,31HH,BMW i5 M60 xDrive,,2425,RDW open data 2026-12; mass in running order
+,31HJ,BMW M3 Competition M xDrive,390,1860,RDW open data 2026-12; mass in running order
+,31HK,BMW M4 Competition M xDrive,390,1855,RDW open data 2026-12; mass in running order
+,31HR,BMW IX3 50 XDRIVE,,2360,RDW open data 2026-12; mass in running order
+,31JB,BMW I3 40 XDRIVE,,2165,RDW open data 2026-12; mass in running order
+,35BG,BMW X3 xDrive20d,,1910,RDW open data 2026-12; mass in running order
+,35GP,BMW X3 20 XDRIVE,,1930,RDW open data 2026-12; mass in running order
+,38DY,BMW 320d xDrive,,1695,RDW open data 2026-12; mass in running order
+,38FS,BMW 330e xDrive,,1900,RDW open data 2026-12; mass in running order
+,38FU,BMW 320d,,1670,RDW open data 2026-12; mass in running order
+,3A11,BMW 316I,100,1470,RDW open data 2026-12; mass in running order
+,3A51,BMW 328I,180,1520,RDW open data 2026-12; mass in running order
+,3A91,BMW 335I,,1590,RDW open data 2026-12; mass in running order
+,3B11,BMW 320i,135,1485,RDW open data 2026-12; mass in running order
+,3B51,BMW 328I XDRIVE,180,1605,RDW open data 2026-12; mass in running order
+,3B91,BMW 335I XDRIVE,,1660,RDW open data 2026-12; mass in running order
+,3C31,BMW 320i xDrive,135,1562,RDW open data 2026-12; mass in running order
+,3C91,BMW M3,317,1615,RDW open data 2026-12; mass in running order
+,3D11,BMW 318d,,1495,RDW open data 2026-12; mass in running order
+,3D31,BMW 320d,,1500,RDW open data 2026-12; mass in running order
+,3D32,BMW 320d,,1500,RDW open data 2026-12; mass in running order
+,3D51,BMW 320d xDrive,,1590,RDW open data 2026-12; mass in running order
+,3D71,BMW 325D,,1558,RDW open data 2026-12; mass in running order
+,3D91,BMW 316D,85,1495,RDW open data 2026-12; mass in running order
+,3E11,BMW 320ED,120,1500,RDW open data 2026-12; mass in running order
+,3E31,BMW 330d xDrive,,1685,RDW open data 2026-12; mass in running order
+,3E51,BMW 330d,,1615,RDW open data 2026-12; mass in running order
+,3F91,BMW ACTIVEHYBRID 3,,1730,RDW open data 2026-12; mass in running order
+,3G11,BMW 316I,100,1535,RDW open data 2026-12; mass in running order
+,3G51,BMW 328I,180,1595,RDW open data 2026-12; mass in running order
+,3G71,BMW 320i,135,1555,RDW open data 2026-12; mass in running order
+,3G72,BMW 320i,135,1555,RDW open data 2026-12; mass in running order
+,3G91,BMW 335I,,1655,RDW open data 2026-12; mass in running order
+,3H11,BMW 320i xDrive,135,1632,RDW open data 2026-12; mass in running order
+,3H51,BMW 328I XDRIVE,180,1672,RDW open data 2026-12; mass in running order
+,3H91,BMW 335I XDRIVE,,1730,RDW open data 2026-12; mass in running order
+,3J31,BMW 318D XDRIVE,105,1565,RDW open data 2026-12; mass in running order
+,3J71,BMW 335D XDRIVE,230,1705,RDW open data 2026-12; mass in running order
+,3J91,BMW 320I ED,125,1475,RDW open data 2026-12; mass in running order
+,3K11,BMW 318d,,1562,RDW open data 2026-12; mass in running order
+,3K31,BMW 320d,,1575,RDW open data 2026-12; mass in running order
+,3K32,BMW 320d,,1575,RDW open data 2026-12; mass in running order
+,3K51,BMW 320d xDrive,,1655,RDW open data 2026-12; mass in running order
+,3K71,BMW 325D,,1625,RDW open data 2026-12; mass in running order
+,3K91,BMW 316D,85,1562,RDW open data 2026-12; mass in running order
+,3L11,BMW 320ED,120,1575,RDW open data 2026-12; mass in running order
+,3L31,BMW 330d xDrive,,1750,RDW open data 2026-12; mass in running order
+,3L51,BMW 330d,,1682,RDW open data 2026-12; mass in running order
+,3N11,BMW 420i,,1515,RDW open data 2026-12; mass in running order
+,3N31,BMW 428I,180,1535,RDW open data 2026-12; mass in running order
+,3N51,BMW 428I XDRIVE,180,1610,RDW open data 2026-12; mass in running order
+,3P11,BMW 420d,,1535,RDW open data 2026-12; mass in running order
+,3P31,BMW 420d xDrive,,1610,RDW open data 2026-12; mass in running order
+,3P51,BMW 425D,,1572,RDW open data 2026-12; mass in running order
+,3P71,BMW 430d,,1615,RDW open data 2026-12; mass in running order
+,3R11,BMW 435I,,1592,RDW open data 2026-12; mass in running order
+,3R51,BMW 435I XDRIVE,,1660,RDW open data 2026-12; mass in running order
+,3R91,BMW M4,,1594,RDW open data 2026-12; mass in running order
+,3R92,BMW M4,317,1594,RDW open data 2026-12; mass in running order
+,3S31,BMW 430d xDrive,,1690,RDW open data 2026-12; mass in running order
+,3S51,BMW 420I XDRIVE,,1600,RDW open data 2026-12; mass in running order
+,3S71,BMW M4 CS,338,1655,RDW open data 2026-12; mass in running order
+,3S91,BMW 435D XDRIVE,230,1700,RDW open data 2026-12; mass in running order
+,3T31,BMW 435I,,1820,RDW open data 2026-12; mass in running order
+,3T71,BMW 435I XDRIVE,,1890,RDW open data 2026-12; mass in running order
+,3U11,BMW 420d,,1760,RDW open data 2026-12; mass in running order
+,3U31,BMW 425D,,1798,RDW open data 2026-12; mass in running order
+,3U51,BMW 430d,,1845,RDW open data 2026-12; mass in running order
+,3U91,BMW M4,,1845,RDW open data 2026-12; mass in running order
+,3V11,BMW 420i,,1738,RDW open data 2026-12; mass in running order
+,3V31,BMW 428I,180,1768,RDW open data 2026-12; mass in running order
+,3V51,BMW 428I XDRIVE,180,1845,RDW open data 2026-12; mass in running order
+,3W31,BMW 316D,85,1500,RDW open data 2026-12; mass in running order
+,3X11,BMW 320i,,1625,RDW open data 2026-12; mass in running order
+,3X31,BMW 328I,180,1658,RDW open data 2026-12; mass in running order
+,3X51,BMW 328I XDRIVE,180,1735,RDW open data 2026-12; mass in running order
+,3X71,BMW 335I,,1720,RDW open data 2026-12; mass in running order
+,3X72,BMW 335I,,1720,RDW open data 2026-12; mass in running order
+,3X91,BMW 335I XDRIVE,,1790,RDW open data 2026-12; mass in running order
+,3Y11,BMW 318d,,1625,RDW open data 2026-12; mass in running order
+,3Y31,BMW 320d,,1645,RDW open data 2026-12; mass in running order
+,3Y51,BMW 320d xDrive,,1720,RDW open data 2026-12; mass in running order
+,3Y71,BMW 325D,,1682,RDW open data 2026-12; mass in running order
+,3Y91,BMW 330d,,1735,RDW open data 2026-12; mass in running order
+,3Z51,BMW 330d xDrive,,1805,RDW open data 2026-12; mass in running order
+,3Z71,BMW 320i xDrive,,1708,RDW open data 2026-12; mass in running order
+,3Z91,BMW 335D XDRIVE,230,1820,RDW open data 2026-12; mass in running order
+,41AP,BMW 420I XDRIVE,135,1665,RDW open data 2026-12; mass in running order
+,41AS,BMW 430d xDrive,,1855,RDW open data 2026-12; mass in running order
+,41AT,BMW 430i xDrive,180,1840,RDW open data 2026-12; mass in running order
+,41AW,BMW i4 eDrive35,,2065,RDW open data 2026-12; mass in running order
+,41AY,BMW M3 Competition M xDrive,375,1855,RDW open data 2026-12; mass in running order
+,41AZ,BMW M4 Competition M xDrive,375,1850,RDW open data 2026-12; mass in running order
+,41BA,BMW M4 Competition M xDrive,390,2005,RDW open data 2026-12; mass in running order
+,41BP,BMW 640i,,1930,RDW open data 2026-12; mass in running order
+,41BR,MINI Countryman Cooper ALL4,100,1580,RDW open data 2026-12; mass in running order
+,41BT,MINI COUNTRYMAN COOPER D,,1568,RDW open data 2026-12; mass in running order
+,41BX,BMW 223i xDrive Active Tourer,,1690,RDW open data 2026-12; mass in running order
+,41CF,BMW IX XDRIVE45,,2525,RDW open data 2026-12; mass in running order
+,41CM,BMW M240i,275,1710,RDW open data 2026-12; mass in running order
+,41DL,MINI Cooper S,,1390,RDW open data 2026-12; mass in running order
+,41DM,BMW M2 M XDRIVE,,,RDW open data 2026-12; mass in running order
+,41DT,BMW X4 M40i,,1995,RDW open data 2026-12; mass in running order
+,41DU,BMW iX3,,2262,RDW open data 2026-12; mass in running order
+,41EG,BMW X1 xDrive20d,,1765,RDW open data 2026-12; mass in running order
+,41EH,BMW 750e xDrive,,2455,RDW open data 2026-12; mass in running order
+,41EJ,BMW I7 EDRIVE50,,2595,RDW open data 2026-12; mass in running order
+,41EU,BMW X5 xDrive50e,,2495,RDW open data 2026-12; mass in running order
+,41EX,BMW X6 M60i xDrive,,2390,RDW open data 2026-12; mass in running order
+,41FF,BMW M340i xDrive,,1800,RDW open data 2026-12; mass in running order
+,41FK,BMW i5 M60 xDrive,,2380,RDW open data 2026-12; mass in running order
+,41FN,BMW 420d,,1680,RDW open data 2026-12; mass in running order
+,41FP,BMW 430i xDrive,180,1840,RDW open data 2026-12; mass in running order
+,41FR,BMW 420d,,1780,RDW open data 2026-12; mass in running order
+,41FY,BMW 320e,,1900,RDW open data 2026-12; mass in running order
+,41FZ,BMW 330d,,1845,RDW open data 2026-12; mass in running order
+,41GA,MINI COUNTRYMAN E,,1940,RDW open data 2026-12; mass in running order
+,41GD,MINI Cooper C,115,1395,RDW open data 2026-12; mass in running order
+,41GL,BMW 330e,,1970,RDW open data 2026-12; mass in running order
+,41GN,BMW X2 SDRIVE20D,,1710,RDW open data 2026-12; mass in running order
+,41GV,BMW 550e xDrive,,2285,RDW open data 2026-12; mass in running order
+,41HC,BMW 430i xDrive,180,1775,RDW open data 2026-12; mass in running order
+,41HD,BMW i4 xDrive40,,2260,RDW open data 2026-12; mass in running order
+,41HG,BMW i5 M60 xDrive,,2370,RDW open data 2026-12; mass in running order
+,41HK,BMW M4 CS,405,1835,RDW open data 2026-12; mass in running order
+,41JM,BMW 320,,,RDW open data 2026-12; mass in running order
+,41KB,BMW M350 XDRIVE,,1935,RDW open data 2026-12; mass in running order
+,42DU,BMW iX3,,2255,RDW open data 2026-12; mass in running order
+,48FF,BMW M340i xDrive,,1800,RDW open data 2026-12; mass in running order
+,48FU,BMW 320d xDrive,,1735,RDW open data 2026-12; mass in running order
+,48GK,BMW 330e,,1910,RDW open data 2026-12; mass in running order
+,4A11,BMW 420i,,1568,RDW open data 2026-12; mass in running order
+,4A31,BMW 420I XDRIVE,,1652,RDW open data 2026-12; mass in running order
+,4A51,BMW 428I,180,1595,RDW open data 2026-12; mass in running order
+,4A71,BMW 428I XDRIVE,180,1662,RDW open data 2026-12; mass in running order
+,4B11,BMW 435I,,1655,RDW open data 2026-12; mass in running order
+,4B31,BMW 435I XDRIVE,,1720,RDW open data 2026-12; mass in running order
+,4B51,BMW 420d,,1592,RDW open data 2026-12; mass in running order
+,4B71,BMW 420d xDrive,,1668,RDW open data 2026-12; mass in running order
+,4C11,BMW 430d,,1685,RDW open data 2026-12; mass in running order
+,4C31,BMW 430d xDrive,,1752,RDW open data 2026-12; mass in running order
+,4D11,BMW 418I,100,1572,RDW open data 2026-12; mass in running order
+,4D31,BMW 420i,,1605,RDW open data 2026-12; mass in running order
+,4D51,BMW 418D,,1575,RDW open data 2026-12; mass in running order
+,4D71,BMW 420I XDRIVE,,1682,RDW open data 2026-12; mass in running order
+,4D91,BMW 430i,185,1605,RDW open data 2026-12; mass in running order
+,4E11,BMW 430i xDrive,185,1690,RDW open data 2026-12; mass in running order
+,4E31,BMW 440I,,1690,RDW open data 2026-12; mass in running order
+,4E51,BMW 440I XDRIVE,,1760,RDW open data 2026-12; mass in running order
+,4E71,BMW 418D,,1595,RDW open data 2026-12; mass in running order
+,4E91,BMW 420d,,1605,RDW open data 2026-12; mass in running order
+,4F11,BMW 420d xDrive,,1680,RDW open data 2026-12; mass in running order
+,4F31,BMW 425D,,1630,RDW open data 2026-12; mass in running order
+,4G11,BMW 435D XDRIVE,230,1768,RDW open data 2026-12; mass in running order
+,4G12,BMW 435D XDRIVE,230,1760,RDW open data 2026-12; mass in running order
+,4H11,BMW 418I,100,1575,RDW open data 2026-12; mass in running order
+,4H31,BMW 420i,,1620,RDW open data 2026-12; mass in running order
+,4H32,BMW 420i,135,1605,RDW open data 2026-12; mass in running order
+,4H51,BMW 420I XDRIVE,,1682,RDW open data 2026-12; mass in running order
+,4H71,BMW 430i,185,1622,RDW open data 2026-12; mass in running order
+,4H91,BMW 430i xDrive,185,1692,RDW open data 2026-12; mass in running order
+,4J51,BMW 440I,,1698,RDW open data 2026-12; mass in running order
+,4J71,BMW 440I XDRIVE,,1760,RDW open data 2026-12; mass in running order
+,4K11,BMW 418D,,,RDW open data 2026-12; mass in running order
+,4K31,BMW 420d,,,RDW open data 2026-12; mass in running order
+,4K51,BMW 420d xDrive,,,RDW open data 2026-12; mass in running order
+,4K71,BMW 425D,,1630,RDW open data 2026-12; mass in running order
+,4K91,BMW 430d,,1712,RDW open data 2026-12; mass in running order
+,4L11,BMW 430d xDrive,,1780,RDW open data 2026-12; mass in running order
+,4L31,BMW 435D XDRIVE,230,1800,RDW open data 2026-12; mass in running order
+,4L51,BMW 418D,,1615,RDW open data 2026-12; mass in running order
+,4M31,BMW X4 xDrive30d,,2005,RDW open data 2026-12; mass in running order
+,4M51,BMW X4 M40d,,2095,RDW open data 2026-12; mass in running order
+,4M91,BMW X4 xDrive20d,,1925,RDW open data 2026-12; mass in running order
+,4N11,BMW 418I,100,1515,RDW open data 2026-12; mass in running order
+,4N31,BMW 420i,,1560,RDW open data 2026-12; mass in running order
+,4N71,BMW 430i,185,1575,RDW open data 2026-12; mass in running order
+,4N91,BMW 430i xDrive,185,1650,RDW open data 2026-12; mass in running order
+,4P11,BMW 440I,,1622,RDW open data 2026-12; mass in running order
+,4P31,BMW 440I XDRIVE,,1692,RDW open data 2026-12; mass in running order
+,4P51,BMW 418D,,1548,RDW open data 2026-12; mass in running order
+,4P71,BMW 420d,,1562,RDW open data 2026-12; mass in running order
+,4P91,BMW 420d xDrive,,1625,RDW open data 2026-12; mass in running order
+,4R11,BMW 425D,,1585,RDW open data 2026-12; mass in running order
+,4S11,BMW 418I,100,1518,RDW open data 2026-12; mass in running order
+,4S31,BMW 420i,,1560,RDW open data 2026-12; mass in running order
+,4S71,BMW 430i,185,1575,RDW open data 2026-12; mass in running order
+,4S91,BMW M4 GTS,368,1585,RDW open data 2026-12; mass in running order
+,4T11,BMW 435D XDRIVE,230,1925,RDW open data 2026-12; mass in running order
+,4T12,BMW 435D XDRIVE,230,1925,RDW open data 2026-12; mass in running order
+,4T31,BMW 420i,,1782,RDW open data 2026-12; mass in running order
+,4T51,BMW 430i,185,1798,RDW open data 2026-12; mass in running order
+,4T71,BMW 430i xDrive,185,1880,RDW open data 2026-12; mass in running order
+,4T91,BMW 440I,,1845,RDW open data 2026-12; mass in running order
+,4U11,BMW 440I XDRIVE,,1925,RDW open data 2026-12; mass in running order
+,4U31,BMW 420d,,1782,RDW open data 2026-12; mass in running order
+,4U51,BMW 425D,,1815,RDW open data 2026-12; mass in running order
+,4V11,BMW 420i,,1782,RDW open data 2026-12; mass in running order
+,4V31,BMW 430i,185,1798,RDW open data 2026-12; mass in running order
+,4V51,BMW 430i xDrive,185,1880,RDW open data 2026-12; mass in running order
+,4W11,BMW 430i xDrive,185,1650,RDW open data 2026-12; mass in running order
+,4W71,BMW 440I,,1625,RDW open data 2026-12; mass in running order
+,4W91,BMW 440I XDRIVE,,1692,RDW open data 2026-12; mass in running order
+,4X11,BMW 418D,,1548,RDW open data 2026-12; mass in running order
+,4X31,BMW 420d,,,RDW open data 2026-12; mass in running order
+,4X51,BMW 420d xDrive,,,RDW open data 2026-12; mass in running order
+,4X91,BMW 430d,,,RDW open data 2026-12; mass in running order
+,4Y31,BMW 435D XDRIVE,230,,RDW open data 2026-12; mass in running order
+,4Y91,BMW M4,,,RDW open data 2026-12; mass in running order
+,4Z51,BMW 440I,,1845,RDW open data 2026-12; mass in running order
+,4Z71,BMW 440I XDRIVE,,1925,RDW open data 2026-12; mass in running order
+,4Z91,BMW M4,,1865,RDW open data 2026-12; mass in running order
+,51AB,BMW X1 xDrive25i,170,1658,RDW open data 2026-12; mass in running order
+,51AH,BMW 540d xDrive,,1925,RDW open data 2026-12; mass in running order
+,51AJ,BMW 540d xDrive,,2000,RDW open data 2026-12; mass in running order
+,51AL,BMW 220i xDrive,131,1595,RDW open data 2026-12; mass in running order
+,51AM,BMW 220d,,1580,RDW open data 2026-12; mass in running order
+,51AP,BMW 430i,,1620,RDW open data 2026-12; mass in running order
+,51AS,BMW M440d xDrive,,1905,RDW open data 2026-12; mass in running order
+,51AT,BMW M440i,,1925,RDW open data 2026-12; mass in running order
+,51AX,BMW 430d xDrive,,1920,RDW open data 2026-12; mass in running order
+,51AY,BMW M3,353,1780,RDW open data 2026-12; mass in running order
+,51AZ,BMW M4,353,1775,RDW open data 2026-12; mass in running order
+,51BC,MINI CLUBMAN COOPER SD ALL4,140,1610,RDW open data 2026-12; mass in running order
+,51BH,BMW 530i,,1700,RDW open data 2026-12; mass in running order
+,51BJ,BMW 540i,,1760,RDW open data 2026-12; mass in running order
+,51BL,BMW 520d xDrive,,1810,RDW open data 2026-12; mass in running order
+,51BM,BMW 530i xDrive,,1865,RDW open data 2026-12; mass in running order
+,51BN,BMW 520d xDrive,,1915,RDW open data 2026-12; mass in running order
+,51BR,MINI Countryman Cooper S,,1548,RDW open data 2026-12; mass in running order
+,51BX,BMW 230e xDrive Active Tourer,,1920,RDW open data 2026-12; mass in running order
+,51BY,BMW 223D XDRIVE ACTIVE TOURER,,1730,RDW open data 2026-12; mass in running order
+,51CD,BMW 330d,,1785,RDW open data 2026-12; mass in running order
+,51CF,BMW IX XDRIVE60,,2580,RDW open data 2026-12; mass in running order
+,51CM,BMW M240i xDrive,275,1765,RDW open data 2026-12; mass in running order
+,51DH,MINI Cooper S,,1290,RDW open data 2026-12; mass in running order
+,51DK,MINI Cooper S,131,1348,RDW open data 2026-12; mass in running order
+,51DP,BMW X3 xDrive30i,,1885,RDW open data 2026-12; mass in running order
+,51DY,BMW M340d xDrive,,1895,RDW open data 2026-12; mass in running order
+,51DZ,BMW M340d xDrive,,1955,RDW open data 2026-12; mass in running order
+,51EA,BMW 218i Active Tourer,,,RDW open data 2026-12; mass in running order
+,51EG,BMW X1 xDrive23d,,1765,RDW open data 2026-12; mass in running order
+,51EH,BMW M760e xDrive,,2525,RDW open data 2026-12; mass in running order
+,51EJ,BMW i7 xDrive60,,2715,RDW open data 2026-12; mass in running order
+,51FA,BMW M240i xDrive,,1830,RDW open data 2026-12; mass in running order
+,51FF,BMW 320i,135,1590,RDW open data 2026-12; mass in running order
+,51FY,BMW 320e xDrive,,1955,RDW open data 2026-12; mass in running order
+,51FZ,BMW 330d xDrive,,1900,RDW open data 2026-12; mass in running order
+,51GA,MINI Countryman SE ALL4,,2075,RDW open data 2026-12; mass in running order
+,51GD,MINI Cooper S,150,1430,RDW open data 2026-12; mass in running order
+,51GL,BMW 330e xDrive,,2025,RDW open data 2026-12; mass in running order
+,51GM,BMW iX2 eDrive20,,1960,RDW open data 2026-12; mass in running order
+,51GN,BMW X2 XDRIVE20D,,1780,RDW open data 2026-12; mass in running order
+,51HB,BMW 430i xDrive,180,1680,RDW open data 2026-12; mass in running order
+,51HD,BMW i4 eDrive35,,2070,RDW open data 2026-12; mass in running order
+,51HH,BMW i5 xDrive40,,2395,RDW open data 2026-12; mass in running order
+,51JB,BMW I3 50 XDRIVE,,2280,RDW open data 2026-12; mass in running order
+,55BZ,BMW X3 SDRIVE18D,,1885,RDW open data 2026-12; mass in running order
+,55DP,BMW X3 xDrive30i,,1885,RDW open data 2026-12; mass in running order
+,58CD,BMW 330d,,1785,RDW open data 2026-12; mass in running order
+,58FF,BMW 320i,135,1590,RDW open data 2026-12; mass in running order
+,58FU,BMW 330d xDrive,,1835,RDW open data 2026-12; mass in running order
+,58GK,BMW 330e xDrive,,1960,RDW open data 2026-12; mass in running order
+,5A31,BMW 520i,,1680,RDW open data 2026-12; mass in running order
+,5A51,BMW 528I,180,1692,RDW open data 2026-12; mass in running order
+,5A71,BMW 528I XDRIVE,180,1785,RDW open data 2026-12; mass in running order
+,5B11,BMW 535I,,1758,RDW open data 2026-12; mass in running order
+,5B31,BMW 535I XDRIVE,,1840,RDW open data 2026-12; mass in running order
+,5B91,BMW 520d xDrive,,1805,RDW open data 2026-12; mass in running order
+,5C11,BMW 518D,,1695,RDW open data 2026-12; mass in running order
+,5C31,BMW 520d,,1700,RDW open data 2026-12; mass in running order
+,5C32,BMW 520d,,1700,RDW open data 2026-12; mass in running order
+,5C71,BMW 525D,,1728,RDW open data 2026-12; mass in running order
+,5C91,BMW 525D XDRIVE,,1840,RDW open data 2026-12; mass in running order
+,5D11,BMW 530d,,1778,RDW open data 2026-12; mass in running order
+,5D31,BMW 530d xDrive,,1885,RDW open data 2026-12; mass in running order
+,5D51,BMW 535D,230,1810,RDW open data 2026-12; mass in running order
+,5D71,BMW 535D XDRIVE,230,1915,RDW open data 2026-12; mass in running order
+,5D91,BMW M 550D XDRIVE,280,1955,RDW open data 2026-12; mass in running order
+,5E11,BMW ACTIVEHYBRID 5,,1925,RDW open data 2026-12; mass in running order
+,5E31,BMW 518D,,1695,RDW open data 2026-12; mass in running order
+,5E51,BMW 520d,,1700,RDW open data 2026-12; mass in running order
+,5E52,BMW 520d,,1700,RDW open data 2026-12; mass in running order
+,5E71,BMW 520d xDrive,,1805,RDW open data 2026-12; mass in running order
+,5F31,BMW 320i,135,1552,RDW open data 2026-12; mass in running order
+,5F38,BMW 320i,135,1570,RDW open data 2026-12; mass in running order
+,5F71,BMW 320i,135,1525,RDW open data 2026-12; mass in running order
+,5G11,BMW 520i,,1795,RDW open data 2026-12; mass in running order
+,5G51,BMW 528I,180,1800,RDW open data 2026-12; mass in running order
+,5G71,BMW 528I XDRIVE,180,1890,RDW open data 2026-12; mass in running order
+,5H11,BMW 535I,,1852,RDW open data 2026-12; mass in running order
+,5H31,BMW 535I XDRIVE,,1940,RDW open data 2026-12; mass in running order
+,5J11,BMW 518D,,1800,RDW open data 2026-12; mass in running order
+,5J31,BMW 520d,,1805,RDW open data 2026-12; mass in running order
+,5J51,BMW 520d xDrive,,1915,RDW open data 2026-12; mass in running order
+,5J71,BMW 525D,,1830,RDW open data 2026-12; mass in running order
+,5J91,BMW 525D XDRIVE,,1945,RDW open data 2026-12; mass in running order
+,5K11,BMW 530d,,1885,RDW open data 2026-12; mass in running order
+,5K31,BMW 530d xDrive,,1995,RDW open data 2026-12; mass in running order
+,5K51,BMW 535D,230,1925,RDW open data 2026-12; mass in running order
+,5K71,BMW 535D XDRIVE,230,2025,RDW open data 2026-12; mass in running order
+,5K91,BMW M 550D XDRIVE,280,2065,RDW open data 2026-12; mass in running order
+,5L11,BMW 518D,,1800,RDW open data 2026-12; mass in running order
+,5L31,BMW 520d,,1805,RDW open data 2026-12; mass in running order
+,5L51,BMW 520d xDrive,,1915,RDW open data 2026-12; mass in running order
+,5M01,BMW 550I XDRIVE,330,2215,RDW open data 2026-12; mass in running order
+,5M21,BMW 535I,225,2015,RDW open data 2026-12; mass in running order
+,5M41,BMW 535I XDRIVE,225,2070,RDW open data 2026-12; mass in running order
+,5M61,BMW 550I,330,2145,RDW open data 2026-12; mass in running order
+,5N01,BMW 535D XDRIVE,230,2145,RDW open data 2026-12; mass in running order
+,5N21,BMW 520d,,1972,RDW open data 2026-12; mass in running order
+,5N41,BMW 530d,,2015,RDW open data 2026-12; mass in running order
+,5N61,BMW 530d xDrive,190,2120,RDW open data 2026-12; mass in running order
+,5N81,BMW 535D,230,2045,RDW open data 2026-12; mass in running order
+,5P31,BMW 320i xDrive,,1625,RDW open data 2026-12; mass in running order
+,5P51,BMW 330e,,1845,RDW open data 2026-12; mass in running order
+,5P52,BMW 330e,,1845,RDW open data 2026-12; mass in running order
+,5P58,BMW 330e,,1845,RDW open data 2026-12; mass in running order
+,5P91,BMW 330e xDrive,,1895,RDW open data 2026-12; mass in running order
+,5P98,BMW 330e xDrive,,1895,RDW open data 2026-12; mass in running order
+,5R11,BMW 330i,190,1562,RDW open data 2026-12; mass in running order
+,5R18,BMW 330i,190,1580,RDW open data 2026-12; mass in running order
+,5R71,BMW 330i xDrive,190,1650,RDW open data 2026-12; mass in running order
+,5U91,BMW M340i xDrive,,,RDW open data 2026-12; mass in running order
+,5V31,BMW 318d,,,RDW open data 2026-12; mass in running order
+,5V38,BMW 318d,,1588,RDW open data 2026-12; mass in running order
+,5V71,BMW 320d xDrive,,1635,RDW open data 2026-12; mass in running order
+,5V91,BMW 330d,195,1665,RDW open data 2026-12; mass in running order
+,5W11,BMW 330d xDrive,195,1735,RDW open data 2026-12; mass in running order
+,5W71,BMW 316D,,1588,RDW open data 2026-12; mass in running order
+,5X71,BMW 330e,,1815,RDW open data 2026-12; mass in running order
+,5X91,BMW 330d,,1770,RDW open data 2026-12; mass in running order
+,5Y11,BMW 330d xDrive,,1840,RDW open data 2026-12; mass in running order
+,5Y91,BMW 320e,,1840,RDW open data 2026-12; mass in running order
+,61AT,BMW M440i xDrive,,1965,RDW open data 2026-12; mass in running order
+,61AV,BMW 430i,180,1720,RDW open data 2026-12; mass in running order
+,61AW,BMW M440i,,1840,RDW open data 2026-12; mass in running order
+,61AY,BMW M3 CS,405,1840,RDW open data 2026-12; mass in running order
+,61AZ,BMW M4 CSL,405,1700,RDW open data 2026-12; mass in running order
+,61BP,BMW 640i xDrive,,1985,RDW open data 2026-12; mass in running order
+,61BT,MINI COUNTRYMAN COOPER D ALL4,110,1645,RDW open data 2026-12; mass in running order
+,61CA,BMW X4 xDrive30d,,2010,RDW open data 2026-12; mass in running order
+,61CF,BMW IX M70 XDRIVE,,2655,RDW open data 2026-12; mass in running order
+,61CM,BMW 218i,115,1560,RDW open data 2026-12; mass in running order
+,61DL,MINI John Cooper Works,170,1432,RDW open data 2026-12; mass in running order
+,61DP,BMW X3 xDrive30e,,2065,RDW open data 2026-12; mass in running order
+,61EE,BMW X1 xDrive23i,,1730,RDW open data 2026-12; mass in running order
+,61EF,BMW iX1 xDrive30,,2085,RDW open data 2026-12; mass in running order
+,61FB,BMW M440i xDrive,,1935,RDW open data 2026-12; mass in running order
+,61FF,BMW 330i,180,1600,RDW open data 2026-12; mass in running order
+,61FN,BMW 430d xDrive,,1845,RDW open data 2026-12; mass in running order
+,61FP,BMW M440i xDrive,,1965,RDW open data 2026-12; mass in running order
+,61FU,BMW M340d xDrive,,,RDW open data 2026-12; mass in running order
+,61FY,BMW 330i,180,1675,RDW open data 2026-12; mass in running order
+,61FZ,BMW M340d xDrive,,1945,RDW open data 2026-12; mass in running order
+,61GE,BMW 123 XDRIVE,,1605,RDW open data 2026-12; mass in running order
+,61GZ,Rolls-Royce GHOST EXTENDED,400,2630,RDW open data 2026-12; mass in running order
+,61HC,BMW M440i xDrive,,1900,RDW open data 2026-12; mass in running order
+,61HD,BMW i4 eDrive40,,2120,RDW open data 2026-12; mass in running order
+,61HG,BMW i5 eDrive40,,2195,RDW open data 2026-12; mass in running order
+,61HH,BMW i5 M60 xDrive,,2425,RDW open data 2026-12; mass in running order
+,61HY,BMW I7 50 XDRIVE,,2770,RDW open data 2026-12; mass in running order
+,61HZ,BMW 740 XDRIVE,,,RDW open data 2026-12; mass in running order
+,61JF,BMW X5 40 XDRIVE,,2365,RDW open data 2026-12; mass in running order
+,65GP,BMW X3 30e xDrive,,2140,RDW open data 2026-12; mass in running order
+,68FF,BMW 330i,180,1600,RDW open data 2026-12; mass in running order
+,68FT,BMW M340i xDrive,,1835,RDW open data 2026-12; mass in running order
+,68FU,BMW M340d xDrive,,1875,RDW open data 2026-12; mass in running order
+,6A01,BMW 640i,235,1825,RDW open data 2026-12; mass in running order
+,6A61,BMW 640D,230,1875,RDW open data 2026-12; mass in running order
+,6A81,BMW 640d xDrive,230,1945,RDW open data 2026-12; mass in running order
+,6B21,BMW 650I,330,1940,RDW open data 2026-12; mass in running order
+,6B41,BMW 650I XDRIVE,330,2015,RDW open data 2026-12; mass in running order
+,6B81,BMW 640i xDrive,235,1900,RDW open data 2026-12; mass in running order
+,6C91,BMW M6,,1950,RDW open data 2026-12; mass in running order
+,6D01,BMW 640i,235,1825,RDW open data 2026-12; mass in running order
+,6D21,BMW 640i xDrive,235,1900,RDW open data 2026-12; mass in running order
+,6D41,BMW 650I,330,1940,RDW open data 2026-12; mass in running order
+,6D61,BMW 650I XDRIVE,330,2015,RDW open data 2026-12; mass in running order
+,6E21,BMW 640D,230,1885,RDW open data 2026-12; mass in running order
+,6E41,BMW 640d xDrive,230,1945,RDW open data 2026-12; mass in running order
+,6E91,BMW M6,,1968,RDW open data 2026-12; mass in running order
+,6F11,BMW 640i,235,1895,RDW open data 2026-12; mass in running order
+,6F31,BMW 640i xDrive,235,1965,RDW open data 2026-12; mass in running order
+,6F51,BMW 650I,330,2005,RDW open data 2026-12; mass in running order
+,6F71,BMW 650I XDRIVE,330,2055,RDW open data 2026-12; mass in running order
+,6G11,BMW 640D,230,1935,RDW open data 2026-12; mass in running order
+,6G31,BMW 640d xDrive,230,2005,RDW open data 2026-12; mass in running order
+,6G91,BMW M6,,2055,RDW open data 2026-12; mass in running order
+,6H11,BMW 640i,235,1760,RDW open data 2026-12; mass in running order
+,6H31,BMW 640i xDrive,235,1840,RDW open data 2026-12; mass in running order
+,6H51,BMW 650I,330,1870,RDW open data 2026-12; mass in running order
+,6H71,BMW 650I XDRIVE,330,1930,RDW open data 2026-12; mass in running order
+,6J11,BMW 640D,230,1815,RDW open data 2026-12; mass in running order
+,6J31,BMW 640d xDrive,230,1870,RDW open data 2026-12; mass in running order
+,6J91,BMW M6,,1925,RDW open data 2026-12; mass in running order
+,6K31,BMW 320i,135,1645,RDW open data 2026-12; mass in running order
+,6K51,BMW 330i,190,1660,RDW open data 2026-12; mass in running order
+,6K71,BMW 330i xDrive,190,1722,RDW open data 2026-12; mass in running order
+,6L31,BMW 318d,,1678,RDW open data 2026-12; mass in running order
+,6L51,BMW 320d,,1658,RDW open data 2026-12; mass in running order
+,6L71,BMW 320d xDrive,,1725,RDW open data 2026-12; mass in running order
+,6L91,BMW 330d,195,1790,RDW open data 2026-12; mass in running order
+,6M11,BMW 330d xDrive,195,1828,RDW open data 2026-12; mass in running order
+,6M51,BMW 316D,,1678,RDW open data 2026-12; mass in running order
+,6M91,BMW 330d,,1845,RDW open data 2026-12; mass in running order
+,6N11,BMW M340i xDrive,,1862,RDW open data 2026-12; mass in running order
+,6N31,BMW 330e,,1905,RDW open data 2026-12; mass in running order
+,6N51,BMW 330d xDrive,,1905,RDW open data 2026-12; mass in running order
+,6N71,BMW 330e xDrive,,1965,RDW open data 2026-12; mass in running order
+,6N91,BMW 320e,,1900,RDW open data 2026-12; mass in running order
+,6S11,BMW 218i Active Tourer,,1452,RDW open data 2026-12; mass in running order
+,6S31,BMW 220i Active Tourer,,1485,RDW open data 2026-12; mass in running order
+,6S71,BMW 225I XDRIVE ACTIVE TOURER,170,1595,RDW open data 2026-12; mass in running order
+,6T51,BMW 216D ACTIVE TOURER,85,1500,RDW open data 2026-12; mass in running order
+,6T91,BMW 218d Active Tourer,,1540,RDW open data 2026-12; mass in running order
+,6U31,BMW 220D ACTIVE TOURER,,1552,RDW open data 2026-12; mass in running order
+,6U51,BMW 220D XDRIVE ACTIVE TOURER,,1615,RDW open data 2026-12; mass in running order
+,6V11,BMW 216i Gran Tourer,80,,RDW open data 2026-12; mass in running order
+,6V31,BMW 218i Gran Tourer,,1508,RDW open data 2026-12; mass in running order
+,6V51,BMW 220i Gran Tourer,,1590,RDW open data 2026-12; mass in running order
+,6V71,BMW 218i Gran Tourer,,,RDW open data 2026-12; mass in running order
+,6W51,BMW 216D GRAN TOURER,85,1585,RDW open data 2026-12; mass in running order
+,6W52,BMW 216D GRAN TOURER,85,1585,RDW open data 2026-12; mass in running order
+,6W91,BMW 218d Gran Tourer,,,RDW open data 2026-12; mass in running order
+,6X11,BMW 218D XDRIVE GRAN TOURER,,,RDW open data 2026-12; mass in running order
+,6X31,BMW 220D GRAN TOURER,,1658,RDW open data 2026-12; mass in running order
+,6X51,BMW 220d xDrive Gran Tourer,,1718,RDW open data 2026-12; mass in running order
+,6Y31,BMW 225xe iPerformance,,1748,RDW open data 2026-12; mass in running order
+,71AA,BMW X1 sDrive20i,,1565,RDW open data 2026-12; mass in running order
+,71AB,BMW X1 xDrive25e,,1820,RDW open data 2026-12; mass in running order
+,71AC,BMW X1 sDrive18d,,1598,RDW open data 2026-12; mass in running order
+,71AD,BMW X1 sDrive20d,,1628,RDW open data 2026-12; mass in running order
+,71AG,BMW 520i,,1685,RDW open data 2026-12; mass in running order
+,71AM,BMW 220d xDrive,140,1640,RDW open data 2026-12; mass in running order
+,71AP,BMW 430i xDrive,180,1680,RDW open data 2026-12; mass in running order
+,71AV,BMW 430i xDrive,180,1775,RDW open data 2026-12; mass in running order
+,71AW,BMW i4 eDrive40,,2125,RDW open data 2026-12; mass in running order
+,71BB,MINI Clubman Cooper D,,1522,RDW open data 2026-12; mass in running order
+,71BJ,BMW 540i xDrive,,1820,RDW open data 2026-12; mass in running order
+,71BM,BMW 540i xDrive,,1925,RDW open data 2026-12; mass in running order
+,71BX,BMW 220i Active Tourer,,1595,RDW open data 2026-12; mass in running order
+,71CG,BMW 520e,,1975,RDW open data 2026-12; mass in running order
+,71CH,BMW M5 CS,467,1900,RDW open data 2026-12; mass in running order
+,71CY,BMW 330e xDrive,,1955,RDW open data 2026-12; mass in running order
+,71DB,BMW M440i xDrive,,2000,RDW open data 2026-12; mass in running order
+,71DH,MINI John Cooper Works,170,1335,RDW open data 2026-12; mass in running order
+,71DY,BMW 318i,115,1555,RDW open data 2026-12; mass in running order
+,71DZ,BMW 318i,115,1640,RDW open data 2026-12; mass in running order
+,71EG,BMW iX1 eDrive20,,1940,RDW open data 2026-12; mass in running order
+,71FF,BMW 320i xDrive,135,1655,RDW open data 2026-12; mass in running order
+,71FJ,BMW 530e,,2080,RDW open data 2026-12; mass in running order
+,71FY,BMW 330i xDrive,180,1735,RDW open data 2026-12; mass in running order
+,71GG,BMW 223 XDRIVE,,1640,RDW open data 2026-12; mass in running order
+,71GM,BMW iX2 xDrive30,,2095,RDW open data 2026-12; mass in running order
+,71GN,BMW iX2 eDrive20,,1960,RDW open data 2026-12; mass in running order
+,71GP,BMW X3 M50 xDrive,,2055,RDW open data 2026-12; mass in running order
+,71HB,BMW M440i xDrive,,1810,RDW open data 2026-12; mass in running order
+,71HD,BMW I4 M60 XDRIVE,,2285,RDW open data 2026-12; mass in running order
+,71HH,BMW i5 eDrive40,,2255,RDW open data 2026-12; mass in running order
+,71HY,BMW I7 60 XDRIVE,,2770,RDW open data 2026-12; mass in running order
+,71HZ,BMW 750e xDrive,,,RDW open data 2026-12; mass in running order
+,72AB,BMW X1 xDrive25e,,1820,RDW open data 2026-12; mass in running order
+,78FF,BMW 320i xDrive,135,1655,RDW open data 2026-12; mass in running order
+,7A21,BMW 740I,240,1800,RDW open data 2026-12; mass in running order
+,7A61,BMW 730d,,1950,RDW open data 2026-12; mass in running order
+,7A81,BMW 750I,330,1895,RDW open data 2026-12; mass in running order
+,7B01,BMW 750i xDrive,330,1945,RDW open data 2026-12; mass in running order
+,7B81,BMW 730d xDrive,,2010,RDW open data 2026-12; mass in running order
+,7C01,BMW 725D,,1800,RDW open data 2026-12; mass in running order
+,7C21,BMW 730d,,1838,RDW open data 2026-12; mass in running order
+,7C41,BMW 730d xDrive,,1910,RDW open data 2026-12; mass in running order
+,7C61,BMW 740d xDrive,235,1940,RDW open data 2026-12; mass in running order
+,7C81,BMW 750D XDRIVE,294,2020,RDW open data 2026-12; mass in running order
+,7D01,BMW 740E IPERFORMANCE,,1975,RDW open data 2026-12; mass in running order
+,7D21,BMW 740d xDrive,,2030,RDW open data 2026-12; mass in running order
+,7D61,BMW 745e,,2072,RDW open data 2026-12; mass in running order
+,7E21,BMW 740LI,240,1845,RDW open data 2026-12; mass in running order
+,7E41,BMW 740LI XDRIVE,240,1900,RDW open data 2026-12; mass in running order
+,7F01,BMW 750LI,330,1940,RDW open data 2026-12; mass in running order
+,7F21,BMW 750Li xDrive,330,1990,RDW open data 2026-12; mass in running order
+,7G41,BMW 730LD,,1882,RDW open data 2026-12; mass in running order
+,7G61,BMW 730LD XDRIVE,,1950,RDW open data 2026-12; mass in running order
+,7G81,BMW 740Ld xDrive,235,1982,RDW open data 2026-12; mass in running order
+,7H01,BMW 750LD XDRIVE,294,2055,RDW open data 2026-12; mass in running order
+,7H61,BMW M760LI XDRIVE,448,2255,RDW open data 2026-12; mass in running order
+,7H81,BMW 730LD,,1990,RDW open data 2026-12; mass in running order
+,7J01,BMW 740LE IPERFORMANCE,,2015,RDW open data 2026-12; mass in running order
+,7J21,BMW 740LE XDRIVE IPERFORMANCE,,2075,RDW open data 2026-12; mass in running order
+,7J41,BMW 730LD XDRIVE,,2050,RDW open data 2026-12; mass in running order
+,7K11,BMW 116i,80,1405,RDW open data 2026-12; mass in running order
+,7K31,BMW 118i,,1380,RDW open data 2026-12; mass in running order
+,7K32,BMW 118i,,1380,RDW open data 2026-12; mass in running order
+,7K51,BMW 120i,131,1465,RDW open data 2026-12; mass in running order
+,7L11,BMW M135i xDrive,225,1600,RDW open data 2026-12; mass in running order
+,7L51,BMW 128ti,195,1520,RDW open data 2026-12; mass in running order
+,7M71,BMW 116d,85,1455,RDW open data 2026-12; mass in running order
+,7M91,BMW 118d,,1490,RDW open data 2026-12; mass in running order
+,7N31,BMW 120d,140,1525,RDW open data 2026-12; mass in running order
+,7N51,BMW 120d xDrive,140,1590,RDW open data 2026-12; mass in running order
+,7R21,BMW 740I,,1840,RDW open data 2026-12; mass in running order
+,7R81,BMW 750i xDrive,390,2042,RDW open data 2026-12; mass in running order
+,7S21,BMW 730d,195,1900,RDW open data 2026-12; mass in running order
+,7S41,BMW 730d xDrive,,1955,RDW open data 2026-12; mass in running order
+,7S61,BMW 740d xDrive,235,1990,RDW open data 2026-12; mass in running order
+,7S81,BMW 750D XDRIVE,294,2035,RDW open data 2026-12; mass in running order
+,7T21,BMW 740LI,,1885,RDW open data 2026-12; mass in running order
+,7T41,BMW 740LI XDRIVE,,1938,RDW open data 2026-12; mass in running order
+,7U21,BMW 750Li xDrive,390,2085,RDW open data 2026-12; mass in running order
+,7U61,BMW M760LI XDRIVE,430,2295,RDW open data 2026-12; mass in running order
+,7U81,BMW 740Ld xDrive,,2075,RDW open data 2026-12; mass in running order
+,7V21,BMW 730LD,195,1945,RDW open data 2026-12; mass in running order
+,7V41,BMW 730LD XDRIVE,195,2005,RDW open data 2026-12; mass in running order
+,7V61,BMW 740Ld xDrive,235,2025,RDW open data 2026-12; mass in running order
+,7V81,BMW 750LD XDRIVE,294,2075,RDW open data 2026-12; mass in running order
+,7W21,BMW 745Le,,2115,RDW open data 2026-12; mass in running order
+,7W41,BMW 745Le xDrive,,2170,RDW open data 2026-12; mass in running order
+,7X41,BMW iX3,,2260,RDW open data 2026-12; mass in running order
+,7Z21,BMW i3,,1320,RDW open data 2026-12; mass in running order
+,7Z41,BMW i3,,1440,RDW open data 2026-12; mass in running order
+,7Z61,BMW i3s,,1340,RDW open data 2026-12; mass in running order
+,7Z81,BMW i3s,,1460,RDW open data 2026-12; mass in running order
+,81AP,BMW M440i,,1770,RDW open data 2026-12; mass in running order
+,81AZ,BMW 3.0 CSL,412,1710,RDW open data 2026-12; mass in running order
+,81BR,MINI Countryman Cooper S ALL4,131,1645,RDW open data 2026-12; mass in running order
+,81BZ,BMW X3 xDrive30d,,2010,RDW open data 2026-12; mass in running order
+,81CA,BMW X4 M40d,,2095,RDW open data 2026-12; mass in running order
+,81CE,BMW 316D,,1735,RDW open data 2026-12; mass in running order
+,81CH,BMW M5 Competition,,1970,RDW open data 2026-12; mass in running order
+,81CY,BMW 330e,,1900,RDW open data 2026-12; mass in running order
+,81DA,BMW M440i xDrive,,1845,RDW open data 2026-12; mass in running order
+,81DB,BMW 420i,,,RDW open data 2026-12; mass in running order
+,81DL,MINI Cooper SE,,1540,RDW open data 2026-12; mass in running order
+,81DP,BMW X3 M40i,,1985,RDW open data 2026-12; mass in running order
+,81EH,BMW i7 M70 xDrive,,2770,RDW open data 2026-12; mass in running order
+,81FF,BMW 330i xDrive,180,1670,RDW open data 2026-12; mass in running order
+,81FJ,BMW 530e xDrive,,2130,RDW open data 2026-12; mass in running order
+,81FK,BMW M5,,2512,RDW open data 2026-12; mass in running order
+,81FY,BMW M340i xDrive,,1870,RDW open data 2026-12; mass in running order
+,81GA,MINI COUNTRYMAN E,,1940,RDW open data 2026-12; mass in running order
+,81GC,MINI ACEMAN SE,,1785,RDW open data 2026-12; mass in running order
+,81GE,BMW 120,,1500,RDW open data 2026-12; mass in running order
+,81GM,BMW X2 M35i xDrive,221,1770,RDW open data 2026-12; mass in running order
+,81GN,BMW iX2 xDrive30,,2095,RDW open data 2026-12; mass in running order
+,81GV,BMW M5,,2552,RDW open data 2026-12; mass in running order
+,81HV,BMW X5 40D XDRIVE,,,RDW open data 2026-12; mass in running order
+,81HY,BMW i7 M70 xDrive,,2845,RDW open data 2026-12; mass in running order
+,81HZ,BMW M760e xDrive,,,RDW open data 2026-12; mass in running order
+,85BZ,BMW X3 xDrive30d,,2010,RDW open data 2026-12; mass in running order
+,85DP,BMW X3 M40i,,1985,RDW open data 2026-12; mass in running order
+,88FF,BMW 330i xDrive,180,1670,RDW open data 2026-12; mass in running order
+,8A11,BMW 320i,135,1515,RDW open data 2026-12; mass in running order
+,8A51,BMW 320i xDrive,135,1600,RDW open data 2026-12; mass in running order
+,8A71,BMW 330i,185,1558,RDW open data 2026-12; mass in running order
+,8B11,BMW 330i xDrive,185,1640,RDW open data 2026-12; mass in running order
+,8B31,BMW 340I,,1610,RDW open data 2026-12; mass in running order
+,8B71,BMW 340I XDRIVE,,1682,RDW open data 2026-12; mass in running order
+,8C11,BMW 318D XDRIVE,110,1575,RDW open data 2026-12; mass in running order
+,8C31,BMW 318d,,,RDW open data 2026-12; mass in running order
+,8C51,BMW 320d,,,RDW open data 2026-12; mass in running order
+,8C91,BMW 320d xDrive,,,RDW open data 2026-12; mass in running order
+,8D11,BMW 320D EFFICIENT DYNAMICS,120,,RDW open data 2026-12; mass in running order
+,8D51,BMW 320I EFFICIENT DYNAMICS,125,1485,RDW open data 2026-12; mass in running order
+,8E11,BMW 330E IPERFORMANCE,,1735,RDW open data 2026-12; mass in running order
+,8E31,BMW 318i,100,1488,RDW open data 2026-12; mass in running order
+,8F11,BMW 325D,,1558,RDW open data 2026-12; mass in running order
+,8F31,BMW 330d,,1642,RDW open data 2026-12; mass in running order
+,8F51,BMW 330d xDrive,,1708,RDW open data 2026-12; mass in running order
+,8F71,BMW 335D XDRIVE,230,1722,RDW open data 2026-12; mass in running order
+,8F91,BMW 316D,85,,RDW open data 2026-12; mass in running order
+,8G31,BMW 320i,135,1590,RDW open data 2026-12; mass in running order
+,8G32,BMW 320i,135,1590,RDW open data 2026-12; mass in running order
+,8G51,BMW 320i xDrive,135,1680,RDW open data 2026-12; mass in running order
+,8G71,BMW 330i,185,1628,RDW open data 2026-12; mass in running order
+,8G91,BMW 330i xDrive,185,1705,RDW open data 2026-12; mass in running order
+,8H11,BMW 340I,,1690,RDW open data 2026-12; mass in running order
+,8H31,BMW 340I XDRIVE,,1758,RDW open data 2026-12; mass in running order
+,8H51,BMW 318D XDRIVE,110,1645,RDW open data 2026-12; mass in running order
+,8H71,BMW 318d,,,RDW open data 2026-12; mass in running order
+,8H91,BMW 320d,,,RDW open data 2026-12; mass in running order
+,8J11,BMW 320d xDrive,,,RDW open data 2026-12; mass in running order
+,8J31,BMW 318D XDRIVE,105,1635,RDW open data 2026-12; mass in running order
+,8J51,BMW 325D,,1645,RDW open data 2026-12; mass in running order
+,8J71,BMW 335D XDRIVE,230,1765,RDW open data 2026-12; mass in running order
+,8J91,BMW 320D EFFICIENT DYNAMICS,120,,RDW open data 2026-12; mass in running order
+,8K11,BMW 318i,100,1555,RDW open data 2026-12; mass in running order
+,8K51,BMW 325D,,1625,RDW open data 2026-12; mass in running order
+,8K71,BMW 330d,,1710,RDW open data 2026-12; mass in running order
+,8K91,BMW 330d xDrive,,1772,RDW open data 2026-12; mass in running order
+,8L11,BMW 335D XDRIVE,230,1788,RDW open data 2026-12; mass in running order
+,8L51,BMW 316D,85,1578,RDW open data 2026-12; mass in running order
+,8L71,BMW 316D,85,,RDW open data 2026-12; mass in running order
+,8M91,BMW M3,,,RDW open data 2026-12; mass in running order
+,8P21,BMW i3,,1345,RDW open data 2026-12; mass in running order
+,8P61,BMW i3s,,1365,RDW open data 2026-12; mass in running order
+,8S11,BMW 420d,,,RDW open data 2026-12; mass in running order
+,8S31,BMW 425D,,1815,RDW open data 2026-12; mass in running order
+,8S71,BMW 435D XDRIVE,230,1952,RDW open data 2026-12; mass in running order
+,8T11,BMW 318d,,1658,RDW open data 2026-12; mass in running order
+,8T31,BMW 320d,,,RDW open data 2026-12; mass in running order
+,8T51,BMW 320d xDrive,,,RDW open data 2026-12; mass in running order
+,8T71,BMW 330d,,1762,RDW open data 2026-12; mass in running order
+,8T91,BMW 330d xDrive,,1825,RDW open data 2026-12; mass in running order
+,8U11,BMW 335D XDRIVE,230,1838,RDW open data 2026-12; mass in running order
+,8X11,BMW 318d,,1712,RDW open data 2026-12; mass in running order
+,8X31,BMW 320i,,1665,RDW open data 2026-12; mass in running order
+,8X51,BMW 320i xDrive,,1742,RDW open data 2026-12; mass in running order
+,8X71,BMW 330i,185,1698,RDW open data 2026-12; mass in running order
+,8X91,BMW 330i xDrive,185,1762,RDW open data 2026-12; mass in running order
+,8Y11,BMW 340I,,1740,RDW open data 2026-12; mass in running order
+,8Y31,BMW 340I XDRIVE,,1802,RDW open data 2026-12; mass in running order
+,8Y51,BMW 318d,,1658,RDW open data 2026-12; mass in running order
+,8Y71,BMW 320d,,1662,RDW open data 2026-12; mass in running order
+,8Y91,BMW 320d xDrive,,1728,RDW open data 2026-12; mass in running order
+,8Z11,BMW 325D,,1705,RDW open data 2026-12; mass in running order
+,AE01,BMW M8 Competition,,1968,RDW open data 2026-12; mass in running order
+,AE21,BMW 840i,,1798,RDW open data 2026-12; mass in running order
+,AE41,BMW 840i xDrive,,1858,RDW open data 2026-12; mass in running order
+,AL11,BMW 316I,77,1378,RDW open data 2026-12; mass in running order
+,AL12,BMW 3ER REIHE,77,1378,RDW open data 2026-12; mass in running order
+,AL31,BMW 3ER REIHE,,1378,RDW open data 2026-12; mass in running order
+,AL32,BMW 3ER REIHE,,1378,RDW open data 2026-12; mass in running order
+,AL71,BMW 3ER REIHE,,1462,RDW open data 2026-12; mass in running order
+,AL91,BMW 3ER REIHE,,,RDW open data 2026-12; mass in running order
+,AM11,BMW 3ER REIHE,110,1458,RDW open data 2026-12; mass in running order
+,AM31,BMW 3ER REIHE,,1465,RDW open data 2026-12; mass in running order
+,AM51,BMW 3ER REIHE,142,1488,RDW open data 2026-12; mass in running order
+,AM52,BMW 3ER REIHE,142,1488,RDW open data 2026-12; mass in running order
+,AN31,BMW 3ER REIHE,125,1465,RDW open data 2026-12; mass in running order
+,AP31,BMW 318i,,1438,RDW open data 2026-12; mass in running order
+,AP71,BMW 3ER REIHE,,1590,RDW open data 2026-12; mass in running order
+,AP72,BMW 3ER REIHE,110,1590,RDW open data 2026-12; mass in running order
+,AP91,BMW 3ER REIHE,,,RDW open data 2026-12; mass in running order
+,AR11,BMW 3ER REIHE,110,1518,RDW open data 2026-12; mass in running order
+,AR51,BMW 3ER REIHE,142,1570,RDW open data 2026-12; mass in running order
+,AS71,BMW 3ER REIHE,,1498,RDW open data 2026-12; mass in running order
+,AS72,BMW 3ER REIHE,110,1498,RDW open data 2026-12; mass in running order
+,AT31,BMW 3ER REIHE,141,1492,RDW open data 2026-12; mass in running order
+,AT32,BMW 3ER REIHE,141,1492,RDW open data 2026-12; mass in running order
+,AT51,BMW 3ER REIHE,85,1385,RDW open data 2026-12; mass in running order
+,AT52,BMW 3ER REIHE,85,1385,RDW open data 2026-12; mass in running order
+,AT71,BMW 3ER REIHE,,1488,RDW open data 2026-12; mass in running order
+,AT91,BMW 3ER REIHE,85,1470,RDW open data 2026-12; mass in running order
+,AU51,BMW 3ER REIHE,,1385,RDW open data 2026-12; mass in running order
+,AV11,BMW 3ER REIHE,,1482,RDW open data 2026-12; mass in running order
+,AV31,BMW 3ER REIHE,141,,RDW open data 2026-12; mass in running order
+,AV51,BMW 3ER REIHE,170,,RDW open data 2026-12; mass in running order
+,AW11,BMW 3ER REIHE,,1522,RDW open data 2026-12; mass in running order
+,AW31,BMW 3ER REIHE,141,,RDW open data 2026-12; mass in running order
+,AW51,BMW 3ER REIHE,170,,RDW open data 2026-12; mass in running order
+,AX31,BMW 3ER REIHE,85,1480,RDW open data 2026-12; mass in running order
+,AX51,BMW 3ER REIHE,,1488,RDW open data 2026-12; mass in running order
+,AX52,BMW 3ER REIHE,105,1488,RDW open data 2026-12; mass in running order
+,AX71,BMW 3ER REIHE,,1548,RDW open data 2026-12; mass in running order
+,AX72,BMW 3ER REIHE,,1548,RDW open data 2026-12; mass in running order
+,AY31,BMW 3ER REIHE,85,1400,RDW open data 2026-12; mass in running order
+,AY71,BMW 3ER REIHE,,1415,RDW open data 2026-12; mass in running order
+,AY72,BMW 3ER REIHE,105,1415,RDW open data 2026-12; mass in running order
+,BC21,BMW 840d xDrive,235,1905,RDW open data 2026-12; mass in running order
+,BC41,BMW M850i xDrive,390,1990,RDW open data 2026-12; mass in running order
+,BC61,BMW 840d xDrive,,1990,RDW open data 2026-12; mass in running order
+,BD11,BMW 3ER REIHE,,1488,RDW open data 2026-12; mass in running order
+,BD12,BMW 3ER REIHE,125,1488,RDW open data 2026-12; mass in running order
+,BD31,BMW 3ER REIHE,141,1512,RDW open data 2026-12; mass in running order
+,BD32,BMW 3ER REIHE,141,1512,RDW open data 2026-12; mass in running order
+,BD51,BMW 3ER REIHE,170,1522,RDW open data 2026-12; mass in running order
+,BD52,BMW 3ER REIHE,170,1522,RDW open data 2026-12; mass in running order
+,BD91,BMW 3ER REIHE,,1415,RDW open data 2026-12; mass in running order
+,BE11,BMW 3ER REIHE,75,1310,RDW open data 2026-12; mass in running order
+,BE21,BMW 3ER REIHE,75,1350,RDW open data 2026-12; mass in running order
+,BE71,BMW 3ER REIHE,103,1335,RDW open data 2026-12; mass in running order
+,BE81,BMW 3ER REIHE,103,1375,RDW open data 2026-12; mass in running order
+,BF51,BMW 3ER REIHE,110,1368,RDW open data 2026-12; mass in running order
+,BF61,BMW 3ER REIHE,110,1402,RDW open data 2026-12; mass in running order
+,BF71,BMW 3ER REIHE,,1380,RDW open data 2026-12; mass in running order
+,BF72,BMW 3ER REIHE,,1380,RDW open data 2026-12; mass in running order
+,BF81,BMW 3ER REIHE,,1415,RDW open data 2026-12; mass in running order
+,BG11,BMW 3ER REIHE,142,1395,RDW open data 2026-12; mass in running order
+,BG21,BMW 3ER REIHE,142,1430,RDW open data 2026-12; mass in running order
+,BG91,BMW M3 3ER REIHE,236,1525,RDW open data 2026-12; mass in running order
+,BH31,BMW 3ER REIHE,85,1445,RDW open data 2026-12; mass in running order
+,BH41,BMW 3ER REIHE,85,1485,RDW open data 2026-12; mass in running order
+,BJ31,BMW 3ER REIHE,110,1482,RDW open data 2026-12; mass in running order
+,BJ41,BMW 3ER REIHE,110,1518,RDW open data 2026-12; mass in running order
+,BJ72,BMW 3ER REIHE,,1495,RDW open data 2026-12; mass in running order
+,BK71,BMW 3ER REIHE,142,1510,RDW open data 2026-12; mass in running order
+,BK81,BMW 328I,,1545,RDW open data 2026-12; mass in running order
+,BK82,BMW 3ER REIHE,142,1545,RDW open data 2026-12; mass in running order
+,BK91,BMW M3 3ER REIHE,236,1635,RDW open data 2026-12; mass in running order
+,BL31,BMW 3ER REIHE,,1378,RDW open data 2026-12; mass in running order
+,BL91,BMW M3,252,1570,RDW open data 2026-12; mass in running order
+,BL92,BMW M3,252,1570,RDW open data 2026-12; mass in running order
+,BL95,BMW M3 CSL,265,1460,RDW open data 2026-12; mass in running order
+,BM11,BMW 3ER REIHE,110,1458,RDW open data 2026-12; mass in running order
+,BM31,BMW 3ER REIHE,,1465,RDW open data 2026-12; mass in running order
+,BM51,BMW 3ER REIHE,142,1485,RDW open data 2026-12; mass in running order
+,BN11,BMW 3ER REIHE,,1482,RDW open data 2026-12; mass in running order
+,BN31,BMW 3ER REIHE,141,1502,RDW open data 2026-12; mass in running order
+,BN32,BMW 3ER REIHE,141,1502,RDW open data 2026-12; mass in running order
+,BN51,BMW 3ER REIHE,170,1522,RDW open data 2026-12; mass in running order
+,BN52,BMW 3ER REIHE,170,1522,RDW open data 2026-12; mass in running order
+,BP71,BMW 3ER REIHE,,1555,RDW open data 2026-12; mass in running order
+,BR31,BMW 323CI CABRIO,,1635,RDW open data 2026-12; mass in running order
+,BR91,BMW M3,252,1730,RDW open data 2026-12; mass in running order
+,BR92,BMW M3,252,1730,RDW open data 2026-12; mass in running order
+,BS11,BMW 3ER REIHE,,1612,RDW open data 2026-12; mass in running order
+,BS31,BMW 3ER REIHE,141,1635,RDW open data 2026-12; mass in running order
+,BS32,BMW 3ER REIHE,141,1635,RDW open data 2026-12; mass in running order
+,BS51,BMW 3ER REIHE,170,1678,RDW open data 2026-12; mass in running order
+,BS52,BMW 3ER REIHE,170,1678,RDW open data 2026-12; mass in running order
+,BS71,BMW 3ER REIHE,110,1680,RDW open data 2026-12; mass in running order
+,BT11,BMW Z4 2.2I,125,1342,RDW open data 2026-12; mass in running order
+,BT12,BMW Z4 2.2I,125,1342,RDW open data 2026-12; mass in running order
+,BT31,BMW Z4 2.5I,141,1350,RDW open data 2026-12; mass in running order
+,BT32,BMW Z4 2.5I,141,1350,RDW open data 2026-12; mass in running order
+,BT51,BMW Z4 3.0I,170,1375,RDW open data 2026-12; mass in running order
+,BT52,BMW Z4 3.0I,170,1375,RDW open data 2026-12; mass in running order
+,BT91,BMW M ROADSTER,252,1485,RDW open data 2026-12; mass in running order
+,BT92,BMW M ROADSTER,252,1485,RDW open data 2026-12; mass in running order
+,BU11,BMW Z4 2.5I,130,1360,RDW open data 2026-12; mass in running order
+,BU31,BMW Z4 2.5SI,,1378,RDW open data 2026-12; mass in running order
+,BU32,BMW Z4 2.5SI,160,1378,RDW open data 2026-12; mass in running order
+,BU51,BMW Z4 3.0SI,195,1400,RDW open data 2026-12; mass in running order
+,BV51,BMW 3ER REIHE,,1498,RDW open data 2026-12; mass in running order
+,BV71,BMW 3ER REIHE,,1400,RDW open data 2026-12; mass in running order
+,BV91,BMW 3ER REIHE,150,1622,RDW open data 2026-12; mass in running order
+,BW11,BMW 3ER REIHE,,1632,RDW open data 2026-12; mass in running order
+,BW31,BMW 3ER REIHE,141,1658,RDW open data 2026-12; mass in running order
+,BW32,BMW 3ER REIHE,141,1658,RDW open data 2026-12; mass in running order
+,BW51,BMW 3ER REIHE,170,1678,RDW open data 2026-12; mass in running order
+,BW52,BMW 3ER REIHE,170,1678,RDW open data 2026-12; mass in running order
+,BW71,BMW 3ER REIHE,,1598,RDW open data 2026-12; mass in running order
+,BW91,BMW 3ER REIHE,150,1785,RDW open data 2026-12; mass in running order
+,BX91,BMW 3ER REIHE,,1415,RDW open data 2026-12; mass in running order
+,BY71,BMW 3ER REIHE,,1598,RDW open data 2026-12; mass in running order
+,BY72,BMW 3ER REIHE,,1598,RDW open data 2026-12; mass in running order
+,BZ11,BMW Z4 2.0I,110,1295,RDW open data 2026-12; mass in running order
+,BZ12,BMW Z4 2.0I,110,1295,RDW open data 2026-12; mass in running order
+,CA01,BMW 3ER REIHE,85,1350,RDW open data 2026-12; mass in running order
+,CA71,BMW 3ER REIHE,75,1310,RDW open data 2026-12; mass in running order
+,CA81,BMW 3ER REIHE,75,1350,RDW open data 2026-12; mass in running order
+,CA91,BMW 3ER REIHE,85,1310,RDW open data 2026-12; mass in running order
+,CB51,BMW 3ER REIHE,110,1368,RDW open data 2026-12; mass in running order
+,CB61,BMW 3ER REIHE,110,1402,RDW open data 2026-12; mass in running order
+,CB71,BMW 3ER REIHE,,1380,RDW open data 2026-12; mass in running order
+,CB81,BMW 3ER REIHE,,1415,RDW open data 2026-12; mass in running order
+,CC11,BMW 3ER REIHE,85,1430,RDW open data 2026-12; mass in running order
+,CC21,BMW 3ER REIHE,85,1465,RDW open data 2026-12; mass in running order
+,CC31,BMW 3ER REIHE,105,1440,RDW open data 2026-12; mass in running order
+,CC41,BMW 3ER REIHE,105,1475,RDW open data 2026-12; mass in running order
+,CC51,BMW 3ER REIHE,66,1348,RDW open data 2026-12; mass in running order
+,CD11,BMW 3ER REIHE,142,1395,RDW open data 2026-12; mass in running order
+,CD21,BMW 3ER REIHE,142,1430,RDW open data 2026-12; mass in running order
+,CD71,BMW 3ER REIHE,103,1335,RDW open data 2026-12; mass in running order
+,CD81,BMW 3ER REIHE,103,1375,RDW open data 2026-12; mass in running order
+,CD91,BMW M3 3ER REIHE,236,1535,RDW open data 2026-12; mass in running order
+,CE11,BMW 3ER REIHE,75,1355,RDW open data 2026-12; mass in running order
+,CE21,BMW 3ER REIHE,75,1395,RDW open data 2026-12; mass in running order
+,CE31,BMW 3ER REIHE,85,1355,RDW open data 2026-12; mass in running order
+,CE32,BMW 3ER REIHE,85,1355,RDW open data 2026-12; mass in running order
+,CE41,BMW 3ER REIHE,85,1395,RDW open data 2026-12; mass in running order
+,CE51,BMW 3ER REIHE,110,1412,RDW open data 2026-12; mass in running order
+,CE61,BMW 3ER REIHE,110,1448,RDW open data 2026-12; mass in running order
+,CE71,BMW 3ER REIHE,,1440,RDW open data 2026-12; mass in running order
+,CE81,BMW 3ER REIHE,,1475,RDW open data 2026-12; mass in running order
+,CF01,BMW 3ER REIHE,105,1512,RDW open data 2026-12; mass in running order
+,CF11,BMW 3ER REIHE,142,1440,RDW open data 2026-12; mass in running order
+,CF21,BMW 3ER REIHE,142,,RDW open data 2026-12; mass in running order
+,CF51,BMW 3ER REIHE,66,1392,RDW open data 2026-12; mass in running order
+,CF91,BMW 3ER REIHE,105,1478,RDW open data 2026-12; mass in running order
+,CG11,BMW 3ER REIHE,75,1250,RDW open data 2026-12; mass in running order
+,CG12,BMW 3ER REIHE,75,1250,RDW open data 2026-12; mass in running order
+,CG21,BMW 3ER REIHE,75,1290,RDW open data 2026-12; mass in running order
+,CG31,BMW 3ER REIHE,,1330,RDW open data 2026-12; mass in running order
+,CG41,BMW 3ER REIHE,,1365,RDW open data 2026-12; mass in running order
+,CG51,BMW 3ER REIHE,,1255,RDW open data 2026-12; mass in running order
+,CG61,BMW 3ER REIHE,,1295,RDW open data 2026-12; mass in running order
+,CG71,BMW 318TI,103,1275,RDW open data 2026-12; mass in running order
+,CG81,BMW 3ER REIHE,103,1315,RDW open data 2026-12; mass in running order
+,CH11,BMW 3ER REIHE,75,1355,RDW open data 2026-12; mass in running order
+,CH31,BMW Z REIHE,142,1380,RDW open data 2026-12; mass in running order
+,CH32,BMW Z REIHE,142,1380,RDW open data 2026-12; mass in running order
+,CH71,BMW Z3,103,,RDW open data 2026-12; mass in running order
+,CH72,BMW Z3,103,,RDW open data 2026-12; mass in running order
+,CJ11,BMW Z3,85,,RDW open data 2026-12; mass in running order
+,CJ12,BMW Z3,85,,RDW open data 2026-12; mass in running order
+,CJ31,BMW Z3,141,1355,RDW open data 2026-12; mass in running order
+,CJ32,BMW Z3,141,1355,RDW open data 2026-12; mass in running order
+,CJ51,BMW 3ER REIHE,66,1280,RDW open data 2026-12; mass in running order
+,CK31,BMW Z REIHE,141,1375,RDW open data 2026-12; mass in running order
+,CK51,BMW Z REIHE,142,1395,RDW open data 2026-12; mass in running order
+,CK71,BMW Z REIHE,170,1420,RDW open data 2026-12; mass in running order
+,CK91,BMW M ROADSTER,236,1425,RDW open data 2026-12; mass in running order
+,CK92,BMW M Z REIHE,236,1425,RDW open data 2026-12; mass in running order
+,CL19,BMW M ROADSTER,,,RDW open data 2026-12; mass in running order
+,CL31,BMW Z REIHE,110,1365,RDW open data 2026-12; mass in running order
+,CL91,BMW M ROADSTER,239,1450,RDW open data 2026-12; mass in running order
+,CM11,BMW Z REIHE,,1295,RDW open data 2026-12; mass in running order
+,CM12,BMW Z3,87,1295,RDW open data 2026-12; mass in running order
+,CM91,BMW M Z REIHE,236,1445,RDW open data 2026-12; mass in running order
+,CM92,BMW M COUPE,236,1445,RDW open data 2026-12; mass in running order
+,CN11,BMW Z REIHE,,1370,RDW open data 2026-12; mass in running order
+,CN12,BMW Z REIHE,125,1370,RDW open data 2026-12; mass in running order
+,CN51,BMW Z REIHE,170,,RDW open data 2026-12; mass in running order
+,CN91,BMW M COUPE,239,1450,RDW open data 2026-12; mass in running order
+,CR61,BMW X5 xDrive40i,,,RDW open data 2026-12; mass in running order
+,CR62,BMW X5 xDrive40i,,,RDW open data 2026-12; mass in running order
+,CS11,BMW 3ER REIHE,77,1250,RDW open data 2026-12; mass in running order
+,CS21,BMW 3ER REIHE,77,1290,RDW open data 2026-12; mass in running order
+,CT31,BMW 3ER REIHE,,1330,RDW open data 2026-12; mass in running order
+,CT41,BMW 3ER REIHE,,1365,RDW open data 2026-12; mass in running order
+,CV01,BMW X5 M50d,294,,RDW open data 2026-12; mass in running order
+,CV41,BMW X5 XDRIVE25D,,,RDW open data 2026-12; mass in running order
+,CV61,BMW X5 xDrive30d,,,RDW open data 2026-12; mass in running order
+,CW01,BMW X7 M50d,294,2535,RDW open data 2026-12; mass in running order
+,CW21,BMW X7 xDrive40i,,2415,RDW open data 2026-12; mass in running order
+,CW81,BMW X7 XDRIVE30D,,2445,RDW open data 2026-12; mass in running order
+,CX61,BMW X7 M50i,390,2560,RDW open data 2026-12; mass in running order
+,CY01,BMW X6 M Competition,,2382,RDW open data 2026-12; mass in running order
+,CY61,BMW X6 xDrive40i,,2150,RDW open data 2026-12; mass in running order
+,CY81,BMW X6 M50i,390,2312,RDW open data 2026-12; mass in running order
+,DD11,BMW 5ER REIHE,,1485,RDW open data 2026-12; mass in running order
+,DD21,BMW 5ER REIHE,,1515,RDW open data 2026-12; mass in running order
+,DD31,BMW 5ER REIHE,,1495,RDW open data 2026-12; mass in running order
+,DD41,BMW 5ER REIHE,,1525,RDW open data 2026-12; mass in running order
+,DD42,BMW 5ER REIHE,120,1525,RDW open data 2026-12; mass in running order
+,DD51,BMW 5ER REIHE,,1525,RDW open data 2026-12; mass in running order
+,DD61,BMW 5ER REIHE,,1555,RDW open data 2026-12; mass in running order
+,DE11,BMW 5ER REIHE,,1635,RDW open data 2026-12; mass in running order
+,DE21,BMW 5ER REIHE,,1680,RDW open data 2026-12; mass in running order
+,DE51,BMW 5ER REIHE,,1670,RDW open data 2026-12; mass in running order
+,DE61,BMW 5ER REIHE,,1700,RDW open data 2026-12; mass in running order
+,DE62,BMW 5ER REIHE,,1700,RDW open data 2026-12; mass in running order
+,DE81,BMW 5ER REIHE,210,1875,RDW open data 2026-12; mass in running order
+,DE91,BMW M5,294,1795,RDW open data 2026-12; mass in running order
+,DF51,BMW 5ER REIHE,,1562,RDW open data 2026-12; mass in running order
+,DF71,BMW 5ER REIHE,105,1570,RDW open data 2026-12; mass in running order
+,DF81,BMW 5ER REIHE,105,1600,RDW open data 2026-12; mass in running order
+,DG71,BMW 5ER REIHE,105,1672,RDW open data 2026-12; mass in running order
+,DG81,BMW 5ER REIHE,105,1702,RDW open data 2026-12; mass in running order
+,DH11,BMW 5ER REIHE,,1580,RDW open data 2026-12; mass in running order
+,DH21,BMW 5ER REIHE,,1610,RDW open data 2026-12; mass in running order
+,DH31,BMW 5ER REIHE,,1590,RDW open data 2026-12; mass in running order
+,DH41,BMW 5ER REIHE,,1620,RDW open data 2026-12; mass in running order
+,DH51,BMW 5ER REIHE,,1625,RDW open data 2026-12; mass in running order
+,DH61,BMW 5ER REIHE,,1655,RDW open data 2026-12; mass in running order
+,DJ51,BMW 5ER REIHE,,1770,RDW open data 2026-12; mass in running order
+,DJ61,BMW 5ER REIHE,,1800,RDW open data 2026-12; mass in running order
+,DK11,BMW 518,,,RDW open data 2026-12; mass in running order
+,DL01,BMW 5ER REIHE,120,1670,RDW open data 2026-12; mass in running order
+,DL71,BMW 5ER REIHE,,1675,RDW open data 2026-12; mass in running order
+,DL81,BMW 5ER REIHE,,1685,RDW open data 2026-12; mass in running order
+,DL91,BMW 5ER REIHE,120,1660,RDW open data 2026-12; mass in running order
+,DM11,BMW 5ER REIHE,,1545,RDW open data 2026-12; mass in running order
+,DM21,BMW 5ER REIHE,,1575,RDW open data 2026-12; mass in running order
+,DM31,BMW 5ER REIHE,,1550,RDW open data 2026-12; mass in running order
+,DM41,BMW 5ER REIHE,,1580,RDW open data 2026-12; mass in running order
+,DM51,BMW 5ER REIHE,142,1575,RDW open data 2026-12; mass in running order
+,DM61,BMW 5ER REIHE,142,1605,RDW open data 2026-12; mass in running order
+,DM71,BMW 5ER REIHE,,1565,RDW open data 2026-12; mass in running order
+,DN11,BMW 5ER REIHE,180,1685,RDW open data 2026-12; mass in running order
+,DN21,BMW 5ER REIHE,180,1730,RDW open data 2026-12; mass in running order
+,DN51,BMW 5ER REIHE,210,1705,RDW open data 2026-12; mass in running order
+,DN61,BMW 5ER REIHE,210,1735,RDW open data 2026-12; mass in running order
+,DN81,BMW 5ER REIHE,210,1875,RDW open data 2026-12; mass in running order
+,DP01,BMW 5ER REIHE,120,1780,RDW open data 2026-12; mass in running order
+,DP51,BMW 5ER REIHE,142,1690,RDW open data 2026-12; mass in running order
+,DP61,BMW 5ER REIHE,142,1720,RDW open data 2026-12; mass in running order
+,DP71,BMW 5ER REIHE,,1785,RDW open data 2026-12; mass in running order
+,DP81,BMW 5ER REIHE,,1795,RDW open data 2026-12; mass in running order
+,DP91,BMW 5ER REIHE,120,1770,RDW open data 2026-12; mass in running order
+,DR11,BMW 5ER REIHE,,1645,RDW open data 2026-12; mass in running order
+,DR21,BMW 5ER REIHE,,1675,RDW open data 2026-12; mass in running order
+,DR22,BMW 5ER REIHE,,1675,RDW open data 2026-12; mass in running order
+,DR31,BMW 5ER REIHE,,1655,RDW open data 2026-12; mass in running order
+,DR41,BMW 5ER REIHE,,1685,RDW open data 2026-12; mass in running order
+,DR42,BMW 5ER REIHE,,1685,RDW open data 2026-12; mass in running order
+,DR51,BMW 5ER REIHE,210,1815,RDW open data 2026-12; mass in running order
+,DR61,BMW 5ER REIHE,210,1845,RDW open data 2026-12; mass in running order
+,DR71,BMW 5ER REIHE,,1670,RDW open data 2026-12; mass in running order
+,DS11,BMW 5ER REIHE,,1670,RDW open data 2026-12; mass in running order
+,DS21,BMW 520i,,1700,RDW open data 2026-12; mass in running order
+,DS31,BMW 5ER REIHE,141,1680,RDW open data 2026-12; mass in running order
+,DS41,BMW 5ER REIHE,141,1710,RDW open data 2026-12; mass in running order
+,DS42,BMW 5ER REIHE,141,1710,RDW open data 2026-12; mass in running order
+,DS51,BMW 5ER REIHE,170,1720,RDW open data 2026-12; mass in running order
+,DS61,BMW 5ER REIHE,170,1750,RDW open data 2026-12; mass in running order
+,DS62,BMW 5ER REIHE,170,1750,RDW open data 2026-12; mass in running order
+,DT11,BMW 5ER REIHE,,1570,RDW open data 2026-12; mass in running order
+,DT21,BMW 5ER REIHE,,1600,RDW open data 2026-12; mass in running order
+,DT31,BMW 5ER REIHE,141,1575,RDW open data 2026-12; mass in running order
+,DT41,BMW 5ER REIHE,141,1605,RDW open data 2026-12; mass in running order
+,DT51,BMW 5ER REIHE,170,1605,RDW open data 2026-12; mass in running order
+,DT61,BMW 5ER REIHE,170,1635,RDW open data 2026-12; mass in running order
+,DT62,BMW 5ER REIHE,170,1635,RDW open data 2026-12; mass in running order
+,DU51,BMW Z4 3.0SI,195,1410,RDW open data 2026-12; mass in running order
+,DU52,BMW Z4 3.0SI,195,1410,RDW open data 2026-12; mass in running order
+,DU91,BMW M COUPE,252,1495,RDW open data 2026-12; mass in running order
+,DU92,BMW M COUPE,252,1495,RDW open data 2026-12; mass in running order
+,DV51,BMW 320i,,1685,RDW open data 2026-12; mass in running order
+,DV71,BMW 318i,105,1670,RDW open data 2026-12; mass in running order
+,DW51,BMW 325I,,1745,RDW open data 2026-12; mass in running order
+,DX51,BMW 330i,200,1788,RDW open data 2026-12; mass in running order
+,DX71,BMW 335I,,1818,RDW open data 2026-12; mass in running order
+,DX91,BMW M3,309,1895,RDW open data 2026-12; mass in running order
+,DY31,BMW 320d,,1738,RDW open data 2026-12; mass in running order
+,DY51,BMW 325D,150,1822,RDW open data 2026-12; mass in running order
+,DY71,BMW 330d,180,1832,RDW open data 2026-12; mass in running order
+,DZ01,BMW M8 Competition,,2092,RDW open data 2026-12; mass in running order
+,DZ21,BMW 840i,,,RDW open data 2026-12; mass in running order
+,DZ41,BMW 840i xDrive,,1972,RDW open data 2026-12; mass in running order
+,EA31,BMW 6ER REIHE,200,1610,RDW open data 2026-12; mass in running order
+,EA51,BMW 6ER REIHE,270,1725,RDW open data 2026-12; mass in running order
+,EA71,BMW 6ER REIHE,210,1725,RDW open data 2026-12; mass in running order
+,EB31,BMW 6ER REIHE,200,1820,RDW open data 2026-12; mass in running order
+,EB51,BMW 6ER REIHE,270,1935,RDW open data 2026-12; mass in running order
+,EB71,BMW 6ER REIHE,210,1935,RDW open data 2026-12; mass in running order
+,ED91,BMW 3ER REIHE,150,1622,RDW open data 2026-12; mass in running order
+,EH11,BMW 6ER REIHE,270,1715,RDW open data 2026-12; mass in running order
+,EH12,BMW 6ER REIHE,270,1715,RDW open data 2026-12; mass in running order
+,EH31,BMW 6ER REIHE,190,1575,RDW open data 2026-12; mass in running order
+,EH32,BMW 6ER REIHE,190,1575,RDW open data 2026-12; mass in running order
+,EH71,BMW 6ER REIHE,245,1692,RDW open data 2026-12; mass in running order
+,EH91,BMW M6,373,1785,RDW open data 2026-12; mass in running order
+,EJ11,BMW Z8,294,1690,RDW open data 2026-12; mass in running order
+,EK11,BMW 6ER REIHE,270,1925,RDW open data 2026-12; mass in running order
+,EK12,BMW 6ER REIHE,270,1925,RDW open data 2026-12; mass in running order
+,EK31,BMW 6ER REIHE,190,1778,RDW open data 2026-12; mass in running order
+,EK32,BMW 6ER REIHE,190,1778,RDW open data 2026-12; mass in running order
+,EK71,BMW 6ER REIHE,245,1892,RDW open data 2026-12; mass in running order
+,EK72,BMW 6ER REIHE,245,1892,RDW open data 2026-12; mass in running order
+,EK91,BMW M6,373,2005,RDW open data 2026-12; mass in running order
+,EL71,BMW 3ER REIHE,85,1570,RDW open data 2026-12; mass in running order
+,EL91,BMW 3ER REIHE,135,1695,RDW open data 2026-12; mass in running order
+,EN11,BMW 3ER REIHE,,1530,RDW open data 2026-12; mass in running order
+,EN31,BMW 3ER REIHE,141,1558,RDW open data 2026-12; mass in running order
+,EN51,BMW 3ER REIHE,170,1592,RDW open data 2026-12; mass in running order
+,EP31,BMW 3ER REIHE,141,1665,RDW open data 2026-12; mass in running order
+,EP51,BMW 3ER REIHE,170,1690,RDW open data 2026-12; mass in running order
+,EP71,BMW 3ER REIHE,135,1778,RDW open data 2026-12; mass in running order
+,ER11,BMW 3ER REIHE,77,1400,RDW open data 2026-12; mass in running order
+,ER91,BMW 3ER REIHE,135,1602,RDW open data 2026-12; mass in running order
+,EU31,BMW 3ER REIHE,141,1595,RDW open data 2026-12; mass in running order
+,EU51,BMW 3ER REIHE,85,1470,RDW open data 2026-12; mass in running order
+,EU71,BMW 3ER REIHE,85,1488,RDW open data 2026-12; mass in running order
+,EV11,BMW 3ER REIHE,,1485,RDW open data 2026-12; mass in running order
+,EV31,BMW 3ER REIHE,141,1508,RDW open data 2026-12; mass in running order
+,EV51,BMW 3ER REIHE,170,,RDW open data 2026-12; mass in running order
+,EW51,BMW 3ER REIHE,170,1615,RDW open data 2026-12; mass in running order
+,EX31,BMW 3ER REIHE,85,1480,RDW open data 2026-12; mass in running order
+,EX51,BMW 3ER REIHE,,1490,RDW open data 2026-12; mass in running order
+,EX71,BMW 3ER REIHE,150,1790,RDW open data 2026-12; mass in running order
+,EX91,BMW 3ER REIHE,150,1695,RDW open data 2026-12; mass in running order
+,EY11,BMW 3ER REIHE,85,1380,RDW open data 2026-12; mass in running order
+,EY31,BMW 3ER REIHE,85,1400,RDW open data 2026-12; mass in running order
+,EY71,BMW 3ER REIHE,,1415,RDW open data 2026-12; mass in running order
+,EZ51,BMW 3ER REIHE,85,1385,RDW open data 2026-12; mass in running order
+,EZ71,BMW 3ER REIHE,,1385,RDW open data 2026-12; mass in running order
+,FA11,BMW X REIHE,170,2082,RDW open data 2026-12; mass in running order
+,FA12,BMW X REIHE,170,2082,RDW open data 2026-12; mass in running order
+,FA51,BMW X5,170,,RDW open data 2026-12; mass in running order
+,FA71,BMW X REIHE,135,2172,RDW open data 2026-12; mass in running order
+,FA72,BMW X REIHE,135,2172,RDW open data 2026-12; mass in running order
+,FA91,BMW X REIHE,265,2275,RDW open data 2026-12; mass in running order
+,FB31,BMW X REIHE,210,2185,RDW open data 2026-12; mass in running order
+,FB51,BMW X REIHE,235,,RDW open data 2026-12; mass in running order
+,FB71,BMW X REIHE,,2175,RDW open data 2026-12; mass in running order
+,FB72,BMW X REIHE,160,2175,RDW open data 2026-12; mass in running order
+,FB91,BMW X REIHE,255,2180,RDW open data 2026-12; mass in running order
+,FE41,BMW X5 XDRIVE30I,200,2100,RDW open data 2026-12; mass in running order
+,FE81,BMW X5 XDRIVE48I,261,,RDW open data 2026-12; mass in running order
+,FF01,BMW X5 XDRIVE35D,210,2185,RDW open data 2026-12; mass in running order
+,FF41,BMW X5 xDrive30d,,2165,RDW open data 2026-12; mass in running order
+,FF42,BMW X REIHE,,2165,RDW open data 2026-12; mass in running order
+,FG01,BMW X6 XDRIVE35D,210,2185,RDW open data 2026-12; mass in running order
+,FG02,BMW X REIHE,210,2185,RDW open data 2026-12; mass in running order
+,FG21,BMW X6 XDRIVE35I,,2145,RDW open data 2026-12; mass in running order
+,FG41,BMW X6 XDRIVE35I,,2145,RDW open data 2026-12; mass in running order
+,FG61,BMW X6 xDrive30d,,2150,RDW open data 2026-12; mass in running order
+,FG81,BMW X6 XDRIVE50I,,2265,RDW open data 2026-12; mass in running order
+,FH01,BMW X6 xDrive40d,225,2185,RDW open data 2026-12; mass in running order
+,FH21,BMW ACTIVEHYBRID X6,,2525,RDW open data 2026-12; mass in running order
+,FH61,BMW X6 xDrive30d,,2168,RDW open data 2026-12; mass in running order
+,FH81,BMW X6 M50D,280,2255,RDW open data 2026-12; mass in running order
+,FK41,Rolls-Royce GHOST,,2435,RDW open data 2026-12; mass in running order
+,FP31,BMW 5ER REIHE,150,1725,RDW open data 2026-12; mass in running order
+,FR11,BMW 528I,190,1730,RDW open data 2026-12; mass in running order
+,FR71,BMW 535I,225,1768,RDW open data 2026-12; mass in running order
+,FR72,BMW 535I,225,,RDW open data 2026-12; mass in running order
+,FR91,BMW 550I,300,1905,RDW open data 2026-12; mass in running order
+,FS11,BMW 523I,150,1712,RDW open data 2026-12; mass in running order
+,FS12,BMW 523I,150,1712,RDW open data 2026-12; mass in running order
+,FS51,BMW 528I,190,1720,RDW open data 2026-12; mass in running order
+,FU71,BMW 535I XDRIVE,225,1840,RDW open data 2026-12; mass in running order
+,FU91,BMW 550I XDRIVE,300,1975,RDW open data 2026-12; mass in running order
+,FV31,BMW 530d xDrive,,1865,RDW open data 2026-12; mass in running order
+,FV71,BMW M 550D XDRIVE,280,1970,RDW open data 2026-12; mass in running order
+,FV91,BMW M5,,1945,RDW open data 2026-12; mass in running order
+,FV92,BMW M5,,1945,RDW open data 2026-12; mass in running order
+,FW11,BMW 520d,,1698,RDW open data 2026-12; mass in running order
+,FW31,BMW 525D,150,1772,RDW open data 2026-12; mass in running order
+,FW51,BMW 530d,180,1792,RDW open data 2026-12; mass in running order
+,FW71,BMW 535D,220,1825,RDW open data 2026-12; mass in running order
+,FW91,BMW 520d,,1695,RDW open data 2026-12; mass in running order
+,FY21,BMW 840d xDrive,235,2030,RDW open data 2026-12; mass in running order
+,FY41,BMW M850i xDrive,390,2112,RDW open data 2026-12; mass in running order
+,FY61,BMW 840d xDrive,,2102,RDW open data 2026-12; mass in running order
+,FZ91,BMW ACTIVEHYBRID 5,,1925,RDW open data 2026-12; mass in running order
+,GE01,BMW 7ER REIHE,105,1828,RDW open data 2026-12; mass in running order
+,GE11,BMW 7ER REIHE,142,1765,RDW open data 2026-12; mass in running order
+,GE21,BMW 7ER REIHE,142,1790,RDW open data 2026-12; mass in running order
+,GE31,BMW 7ER REIHE,142,1785,RDW open data 2026-12; mass in running order
+,GE41,BMW 7ER REIHE,142,1805,RDW open data 2026-12; mass in running order
+,GE61,BMW 7ER REIHE,,1905,RDW open data 2026-12; mass in running order
+,GE81,BMW 7ER REIHE,,2035,RDW open data 2026-12; mass in running order
+,GF11,BMW 7ER REIHE,,1800,RDW open data 2026-12; mass in running order
+,GF21,BMW 7ER REIHE,,1830,RDW open data 2026-12; mass in running order
+,GF31,BMW 7ER REIHE,173,1830,RDW open data 2026-12; mass in running order
+,GF41,BMW 7ER REIHE,173,1875,RDW open data 2026-12; mass in running order
+,GF51,BMW 7ER REIHE,,1865,RDW open data 2026-12; mass in running order
+,GF61,BMW 7ER REIHE,,1915,RDW open data 2026-12; mass in running order
+,GF62,BMW 7ER REIHE,,1915,RDW open data 2026-12; mass in running order
+,GF71,BMW 7ER REIHE,210,1885,RDW open data 2026-12; mass in running order
+,GF81,BMW 7ER REIHE,210,1920,RDW open data 2026-12; mass in running order
+,GG01,BMW 7ER REIHE,240,2055,RDW open data 2026-12; mass in running order
+,GG21,BMW 7ER REIHE,240,2045,RDW open data 2026-12; mass in running order
+,GG41,BMW 7ER REIHE,175,1885,RDW open data 2026-12; mass in running order
+,GG42,BMW 7ER REIHE,175,1885,RDW open data 2026-12; mass in running order
+,GG81,BMW 7ER REIHE,210,1925,RDW open data 2026-12; mass in running order
+,GH01,BMW 7ER REIHE,210,2135,RDW open data 2026-12; mass in running order
+,GH41,BMW 7ER REIHE,142,1840,RDW open data 2026-12; mass in running order
+,GH61,BMW 7ER REIHE,175,1920,RDW open data 2026-12; mass in running order
+,GH81,BMW 7ER REIHE,210,1965,RDW open data 2026-12; mass in running order
+,GJ01,BMW 7ER REIHE,240,2110,RDW open data 2026-12; mass in running order
+,GJ21,BMW 7ER REIHE,,1855,RDW open data 2026-12; mass in running order
+,GJ41,BMW 7ER REIHE,173,1910,RDW open data 2026-12; mass in running order
+,GJ61,BMW 7ER REIHE,,1940,RDW open data 2026-12; mass in running order
+,GJ81,BMW 7ER REIHE,210,1958,RDW open data 2026-12; mass in running order
+,GK21,BMW 7ER REIHE,240,2090,RDW open data 2026-12; mass in running order
+,GK81,BMW 7ER REIHE,240,2215,RDW open data 2026-12; mass in running order
+,GK91,BMW 7ER REIHE,240,2260,RDW open data 2026-12; mass in running order
+,GL21,BMW 7ER REIHE,170,1872,RDW open data 2026-12; mass in running order
+,GL41,BMW 7ER REIHE,200,1952,RDW open data 2026-12; mass in running order
+,GL42,BMW 7ER REIHE,200,1952,RDW open data 2026-12; mass in running order
+,GL61,BMW 7ER REIHE,245,1965,RDW open data 2026-12; mass in running order
+,GL81,BMW 7ER REIHE,327,2172,RDW open data 2026-12; mass in running order
+,GM21,BMW 7ER REIHE,,1975,RDW open data 2026-12; mass in running order
+,GM41,BMW 7ER REIHE,190,2102,RDW open data 2026-12; mass in running order
+,GN21,BMW 7ER REIHE,170,1902,RDW open data 2026-12; mass in running order
+,GN41,BMW 7ER REIHE,200,1992,RDW open data 2026-12; mass in running order
+,GN61,BMW 7ER REIHE,245,2005,RDW open data 2026-12; mass in running order
+,GN81,BMW 7ER REIHE,327,2240,RDW open data 2026-12; mass in running order
+,GP61,BMW 745LI,245,3365,RDW open data 2026-12; mass in running order
+,GP81,BMW 760LI,327,3465,RDW open data 2026-12; mass in running order
+,GT21,BMW X6 xDrive30d,,2185,RDW open data 2026-12; mass in running order
+,GT61,BMW X6 M50D,294,2335,RDW open data 2026-12; mass in running order
+,GT81,BMW X6 xDrive30d,,2260,RDW open data 2026-12; mass in running order
+,GV01,BMW M8 Competition,,2062,RDW open data 2026-12; mass in running order
+,GV21,BMW 840i,,1882,RDW open data 2026-12; mass in running order
+,GV41,BMW 840i xDrive,,1940,RDW open data 2026-12; mass in running order
+,GV81,BMW M850i xDrive,390,2085,RDW open data 2026-12; mass in running order
+,GW01,BMW 840d xDrive,,2070,RDW open data 2026-12; mass in running order
+,GW41,BMW 840d xDrive,235,2000,RDW open data 2026-12; mass in running order
+,GY01,BMW X5 M,408,2380,RDW open data 2026-12; mass in running order
+,GZ01,BMW X6 M,408,2380,RDW open data 2026-12; mass in running order
+,HF11,BMW Z4 sDrive20i,,1502,RDW open data 2026-12; mass in running order
+,HF31,BMW Z4 sDrive30i,190,1518,RDW open data 2026-12; mass in running order
+,HF51,BMW Z4 M40i,250,1625,RDW open data 2026-12; mass in running order
+,HL01,BMW 7ER REIHE,327,2180,RDW open data 2026-12; mass in running order
+,HL21,BMW 7ER REIHE,190,1880,RDW open data 2026-12; mass in running order
+,HL61,BMW 7ER REIHE,225,1970,RDW open data 2026-12; mass in running order
+,HL81,BMW 750I,270,1985,RDW open data 2026-12; mass in running order
+,HM21,BMW 7ER REIHE,,1975,RDW open data 2026-12; mass in running order
+,HM41,BMW 7ER REIHE,,2015,RDW open data 2026-12; mass in running order
+,HM61,BMW 7ER REIHE,,2115,RDW open data 2026-12; mass in running order
+,HN01,BMW 7ER REIHE,327,2255,RDW open data 2026-12; mass in running order
+,HN21,BMW 7ER REIHE,190,1910,RDW open data 2026-12; mass in running order
+,HN61,BMW 7ER REIHE,225,2010,RDW open data 2026-12; mass in running order
+,HN81,BMW 7ER REIHE,270,2025,RDW open data 2026-12; mass in running order
+,HN82,BMW 7ER REIHE,270,2025,RDW open data 2026-12; mass in running order
+,HP41,BMW 760LI,400,3825,RDW open data 2026-12; mass in running order
+,HP81,BMW 760LI,327,3540,RDW open data 2026-12; mass in running order
+,HR91,BMW 550I,330,2000,RDW open data 2026-12; mass in running order
+,HS11,BMW X1 sDrive18i,100,1488,RDW open data 2026-12; mass in running order
+,HS71,BMW X1 sDrive20i,141,1560,RDW open data 2026-12; mass in running order
+,HS91,BMW X1 xDrive20i,141,1615,RDW open data 2026-12; mass in running order
+,HT11,BMW X1 xDrive25i,170,1615,RDW open data 2026-12; mass in running order
+,HT51,BMW X1 SDRIVE16D,85,1500,RDW open data 2026-12; mass in running order
+,HT71,BMW X1 sDrive18d,,1525,RDW open data 2026-12; mass in running order
+,HT91,BMW X1 xDrive18d,,1610,RDW open data 2026-12; mass in running order
+,HT92,BMW X1 xDrive18d,110,1610,RDW open data 2026-12; mass in running order
+,HU11,BMW X1 sDrive20d,,1565,RDW open data 2026-12; mass in running order
+,HU31,BMW X1 xDrive20d,,1620,RDW open data 2026-12; mass in running order
+,HU51,BMW X1 XDRIVE25D,170,1650,RDW open data 2026-12; mass in running order
+,JA11,BMW 520i,,1605,RDW open data 2026-12; mass in running order
+,JA31,BMW 520i,125,1605,RDW open data 2026-12; mass in running order
+,JA51,BMW 530i,185,1615,RDW open data 2026-12; mass in running order
+,JA71,BMW 530i xDrive,185,1670,RDW open data 2026-12; mass in running order
+,JA91,BMW 530e iPerformance,,1845,RDW open data 2026-12; mass in running order
+,JA92,BMW 530e iPerformance,,1845,RDW open data 2026-12; mass in running order
+,JB31,BMW 540i,,1670,RDW open data 2026-12; mass in running order
+,JB51,BMW 540i xDrive,,1735,RDW open data 2026-12; mass in running order
+,JB91,BMW M550i xDrive,340,1885,RDW open data 2026-12; mass in running order
+,JC31,BMW 520d,,1625,RDW open data 2026-12; mass in running order
+,JC51,BMW 520d xDrive,,1695,RDW open data 2026-12; mass in running order
+,JC71,BMW 525D,,1678,RDW open data 2026-12; mass in running order
+,JC91,BMW 530d,,1725,RDW open data 2026-12; mass in running order
+,JD11,BMW 530d xDrive,,1782,RDW open data 2026-12; mass in running order
+,JD51,BMW 540d xDrive,235,1820,RDW open data 2026-12; mass in running order
+,JD71,BMW M550D XDRIVE,294,1932,RDW open data 2026-12; mass in running order
+,JE31,BMW 520D EFFICIENT DYNAMICS,,1615,RDW open data 2026-12; mass in running order
+,JF01,BMW M5,,1940,RDW open data 2026-12; mass in running order
+,JF11,BMW 518D,,1655,RDW open data 2026-12; mass in running order
+,JF31,BMW 520d,,1670,RDW open data 2026-12; mass in running order
+,JF51,BMW 520d xDrive,,1725,RDW open data 2026-12; mass in running order
+,JG11,BMW X1 sDrive18i,,1490,RDW open data 2026-12; mass in running order
+,JG31,BMW X1 sDrive20i,141,1558,RDW open data 2026-12; mass in running order
+,JG32,BMW X1 sDrive20i,141,1558,RDW open data 2026-12; mass in running order
+,JG51,BMW X1 xDrive20i,141,1645,RDW open data 2026-12; mass in running order
+,JG91,BMW X1 xDrive25i,170,1655,RDW open data 2026-12; mass in running order
+,JH11,BMW X1 SDRIVE16D,85,1565,RDW open data 2026-12; mass in running order
+,JH51,BMW X1 sDrive18d,,1598,RDW open data 2026-12; mass in running order
+,JH71,BMW X1 xDrive18d,,1668,RDW open data 2026-12; mass in running order
+,JH91,BMW X1 sDrive20d,,1615,RDW open data 2026-12; mass in running order
+,JJ11,BMW X1 xDrive20d,,1690,RDW open data 2026-12; mass in running order
+,JJ31,BMW X1 XDRIVE25D,170,1695,RDW open data 2026-12; mass in running order
+,JK51,BMW 520i,,1615,RDW open data 2026-12; mass in running order
+,JL11,BMW 520i,,1705,RDW open data 2026-12; mass in running order
+,JL31,BMW 530i,185,1715,RDW open data 2026-12; mass in running order
+,JL51,BMW 530i xDrive,185,1770,RDW open data 2026-12; mass in running order
+,JM11,BMW 540i xDrive,,1840,RDW open data 2026-12; mass in running order
+,JM71,BMW 520d,,1732,RDW open data 2026-12; mass in running order
+,JM91,BMW 520d xDrive,,1810,RDW open data 2026-12; mass in running order
+,JN11,BMW 525D,,1772,RDW open data 2026-12; mass in running order
+,JN31,BMW 530d,,1825,RDW open data 2026-12; mass in running order
+,JN51,BMW 530d xDrive,,1875,RDW open data 2026-12; mass in running order
+,JN71,BMW 540d xDrive,235,1922,RDW open data 2026-12; mass in running order
+,JN91,BMW M550D XDRIVE,294,2030,RDW open data 2026-12; mass in running order
+,JP11,BMW 518D,,1765,RDW open data 2026-12; mass in running order
+,JP31,BMW 520d,,1760,RDW open data 2026-12; mass in running order
+,JP32,BMW 520d,140,1760,RDW open data 2026-12; mass in running order
+,JP51,BMW 520d xDrive,,1825,RDW open data 2026-12; mass in running order
+,JP91,BMW 530e xDrive iPerformance,,1935,RDW open data 2026-12; mass in running order
+,JR11,BMW 520i,,1615,RDW open data 2026-12; mass in running order
+,JR31,BMW 530i,185,1615,RDW open data 2026-12; mass in running order
+,JR71,BMW 530i xDrive,185,1680,RDW open data 2026-12; mass in running order
+,JS11,BMW 540i,250,1705,RDW open data 2026-12; mass in running order
+,JS31,BMW 540i xDrive,250,1765,RDW open data 2026-12; mass in running order
+,JS71,BMW M550i xDrive,390,1945,RDW open data 2026-12; mass in running order
+,JT11,BMW 520i,,1735,RDW open data 2026-12; mass in running order
+,JT31,BMW 530i,185,1725,RDW open data 2026-12; mass in running order
+,JT51,BMW 530i xDrive,185,1785,RDW open data 2026-12; mass in running order
+,JT71,BMW 540i xDrive,250,1845,RDW open data 2026-12; mass in running order
+,JT91,BMW 520i,,1710,RDW open data 2026-12; mass in running order
+,JT92,BMW 520i,135,1710,RDW open data 2026-12; mass in running order
+,JU01,BMW X5 M Competition,,2398,RDW open data 2026-12; mass in running order
+,JU41,BMW X5 M50i,390,,RDW open data 2026-12; mass in running order
+,JU81,BMW X5 xDrive30d,,,RDW open data 2026-12; mass in running order
+,JV21,BMW 630i,190,1795,RDW open data 2026-12; mass in running order
+,JV41,BMW 640i,,1845,RDW open data 2026-12; mass in running order
+,JV61,BMW 640i xDrive,,1910,RDW open data 2026-12; mass in running order
+,JW01,BMW 640d xDrive,235,2010,RDW open data 2026-12; mass in running order
+,JW61,BMW 630D,,1900,RDW open data 2026-12; mass in running order
+,JW81,BMW 630d xDrive,,1955,RDW open data 2026-12; mass in running order
+,JX01,BMW 640i xDrive,250,1915,RDW open data 2026-12; mass in running order
+,JX21,BMW 620D,,1840,RDW open data 2026-12; mass in running order
+,JX41,BMW 620D XDRIVE,,1905,RDW open data 2026-12; mass in running order
+,JX61,BMW 630i,190,1795,RDW open data 2026-12; mass in running order
+,JX81,BMW 640i,250,1845,RDW open data 2026-12; mass in running order
+,JY01,BMW 620D XDRIVE,,1965,RDW open data 2026-12; mass in running order
+,JY21,BMW 630D,,2005,RDW open data 2026-12; mass in running order
+,JY41,BMW 630d xDrive,,2065,RDW open data 2026-12; mass in running order
+,JY61,BMW 640d xDrive,,2085,RDW open data 2026-12; mass in running order
+,JY81,BMW 620D,,1910,RDW open data 2026-12; mass in running order
+,JZ11,MINI Clubman One,75,1408,RDW open data 2026-12; mass in running order
+,JZ31,MINI Clubman Cooper,100,1410,RDW open data 2026-12; mass in running order
+,JZ51,MINI Clubman Cooper S,,1465,RDW open data 2026-12; mass in running order
+,JZ71,MINI Clubman Cooper S ALL4,,1555,RDW open data 2026-12; mass in running order
+,JZ91,MINI Clubman JCW ALL4,225,1628,RDW open data 2026-12; mass in running order
+,KA01,BMW 760I,400,2180,RDW open data 2026-12; mass in running order
+,KA41,BMW 740I,240,1935,RDW open data 2026-12; mass in running order
+,KA81,BMW 750I,300,2020,RDW open data 2026-12; mass in running order
+,KB01,BMW 760LI,400,2250,RDW open data 2026-12; mass in running order
+,KB41,BMW 740LI,240,1970,RDW open data 2026-12; mass in running order
+,KB81,BMW 750LI,300,2055,RDW open data 2026-12; mass in running order
+,KC01,BMW 740d xDrive,225,2025,RDW open data 2026-12; mass in running order
+,KC61,BMW 750i xDrive,300,2105,RDW open data 2026-12; mass in running order
+,KC81,BMW 750Li xDrive,300,2135,RDW open data 2026-12; mass in running order
+,KD71,BMW 320i,,1455,RDW open data 2026-12; mass in running order
+,KD91,BMW 318i,105,1445,RDW open data 2026-12; mass in running order
+,KE51,BMW 325I,,1520,RDW open data 2026-12; mass in running order
+,KF51,BMW 325I XDRIVE,160,1615,RDW open data 2026-12; mass in running order
+,KF71,BMW 330i xDrive,200,1648,RDW open data 2026-12; mass in running order
+,KF91,BMW 335I XDRIVE,,1688,RDW open data 2026-12; mass in running order
+,KG51,BMW 330i,200,1552,RDW open data 2026-12; mass in running order
+,KG71,BMW 335I,,1608,RDW open data 2026-12; mass in running order
+,KG91,BMW M3,,,RDW open data 2026-12; mass in running order
+,KG92,BMW M3,,,RDW open data 2026-12; mass in running order
+,KH31,BMW 320d xDrive,,1598,RDW open data 2026-12; mass in running order
+,KK31,BMW 320d,,1500,RDW open data 2026-12; mass in running order
+,KK51,BMW 325D,150,1600,RDW open data 2026-12; mass in running order
+,KK71,BMW 330d,180,1608,RDW open data 2026-12; mass in running order
+,KK91,BMW 335D,210,1645,RDW open data 2026-12; mass in running order
+,KM21,BMW 730d,,1940,RDW open data 2026-12; mass in running order
+,KM41,BMW 730LD,,1975,RDW open data 2026-12; mass in running order
+,KM81,BMW 740D,225,1950,RDW open data 2026-12; mass in running order
+,KN91,BMW 550I,330,1905,RDW open data 2026-12; mass in running order
+,KP91,BMW 550I XDRIVE,330,1955,RDW open data 2026-12; mass in running order
+,KR01,BMW X5 XDRIVE35I,,2105,RDW open data 2026-12; mass in running order
+,KR61,BMW X5 XDRIVE50I,330,,RDW open data 2026-12; mass in running order
+,KS01,BMW X5 SDRIVE25D,,2070,RDW open data 2026-12; mass in running order
+,KS21,BMW X5 XDRIVE25D,,2115,RDW open data 2026-12; mass in running order
+,KS41,BMW X5 xDrive30d,,2145,RDW open data 2026-12; mass in running order
+,KS42,BMW X5 xDrive30d,,2145,RDW open data 2026-12; mass in running order
+,KS61,BMW X5 xDrive40d,230,2185,RDW open data 2026-12; mass in running order
+,KS81,BMW X5 M50d,280,2265,RDW open data 2026-12; mass in running order
+,KT01,BMW X5 XDRIVE40E,,2305,RDW open data 2026-12; mass in running order
+,KT02,BMW X5 XDRIVE40E,,2305,RDW open data 2026-12; mass in running order
+,KT41,BMW X5 SDRIVE25D,,2070,RDW open data 2026-12; mass in running order
+,KT61,BMW X5 M,423,2350,RDW open data 2026-12; mass in running order
+,KU21,BMW X6 XDRIVE35I,,2100,RDW open data 2026-12; mass in running order
+,KU61,BMW X6 XDRIVE50I,330,2245,RDW open data 2026-12; mass in running order
+,KV21,BMW X6 xDrive30d,,2140,RDW open data 2026-12; mass in running order
+,KV41,BMW X6 xDrive40d,230,2180,RDW open data 2026-12; mass in running order
+,KV61,BMW X6 M50D,280,2260,RDW open data 2026-12; mass in running order
+,KW81,BMW X6 M,423,2340,RDW open data 2026-12; mass in running order
+,KX61,BMW ACTIVEHYBRID 7,,2120,RDW open data 2026-12; mass in running order
+,KX81,BMW ACTIVEHYBRID 7 L,,2145,RDW open data 2026-12; mass in running order
+,LK21,BMW 7ER REIHE,300,3755,RDW open data 2026-12; mass in running order
+,LL11,BMW Z4 SDRIVE18I,115,1482,RDW open data 2026-12; mass in running order
+,LL31,BMW Z4 sDrive20i,,1482,RDW open data 2026-12; mass in running order
+,LL51,BMW Z4 SDRIVE28I,180,1485,RDW open data 2026-12; mass in running order
+,LM11,BMW Z4 SDRIVE 35IS,250,1600,RDW open data 2026-12; mass in running order
+,LM12,BMW Z4 SDRIVE 35IS,250,1600,RDW open data 2026-12; mass in running order
+,LM31,BMW Z4 SDRIVE 23I,150,1492,RDW open data 2026-12; mass in running order
+,LM32,BMW Z4 SDRIVE 23I,150,1492,RDW open data 2026-12; mass in running order
+,LM51,BMW Z4 SDRIVE 30I,190,1498,RDW open data 2026-12; mass in running order
+,LM52,BMW Z REIHE,190,1498,RDW open data 2026-12; mass in running order
+,LM71,BMW Z4 SDRIVE 35I,225,1590,RDW open data 2026-12; mass in running order
+,LM72,BMW Z REIHE,225,1590,RDW open data 2026-12; mass in running order
+,LN31,MINI Clubman Cooper,100,1385,RDW open data 2026-12; mass in running order
+,LN71,MINI Clubman Cooper S,,1450,RDW open data 2026-12; mass in running order
+,LR51,MINI CLUBMAN COOPER SD,,1470,RDW open data 2026-12; mass in running order
+,LR71,MINI CLUBMAN ONE D,85,1408,RDW open data 2026-12; mass in running order
+,LR91,MINI Clubman Cooper D,,1415,RDW open data 2026-12; mass in running order
+,LS01,BMW X5 XDRIVE25D,,2115,RDW open data 2026-12; mass in running order
+,LU31,MINI Clubman Cooper S ALL4,,1530,RDW open data 2026-12; mass in running order
+,LU71,MINI CLUBMAN COOPER SD ALL4,,1540,RDW open data 2026-12; mass in running order
+,LU91,MINI Clubman One,75,1385,RDW open data 2026-12; mass in running order
+,LV11,MINI Clubman One,75,1415,RDW open data 2026-12; mass in running order
+,LV31,MINI Clubman Cooper,100,1418,RDW open data 2026-12; mass in running order
+,LV71,MINI Clubman Cooper S,,1475,RDW open data 2026-12; mass in running order
+,LV72,MINI Clubman Cooper S,,1475,RDW open data 2026-12; mass in running order
+,LV91,MINI CLUBMAN JOHN COOPER WORKS,170,1558,RDW open data 2026-12; mass in running order
+,LW31,BMW 640i,235,1748,RDW open data 2026-12; mass in running order
+,LW71,BMW 640i,235,1915,RDW open data 2026-12; mass in running order
+,LX31,BMW 6ER REIHE,300,1845,RDW open data 2026-12; mass in running order
+,LX51,BMW 650I XDRIVE,300,1920,RDW open data 2026-12; mass in running order
+,LX71,BMW 640D,230,1795,RDW open data 2026-12; mass in running order
+,LX91,BMW M6,,1925,RDW open data 2026-12; mass in running order
+,LY11,BMW 640i xDrive,235,1840,RDW open data 2026-12; mass in running order
+,LZ31,BMW 650I,300,2015,RDW open data 2026-12; mass in running order
+,LZ51,BMW 650I XDRIVE,300,2055,RDW open data 2026-12; mass in running order
+,LZ71,BMW 640D,230,1935,RDW open data 2026-12; mass in running order
+,LZ91,BMW M6,,2055,RDW open data 2026-12; mass in running order
+,ME31,MINI ONE,,1155,RDW open data 2026-12; mass in running order
+,ME32,MINI One,,1155,RDW open data 2026-12; mass in running order
+,MF31,MINI COOPER,,1160,RDW open data 2026-12; mass in running order
+,MF32,MINI COOPER,88,1160,RDW open data 2026-12; mass in running order
+,MF71,MINI COOPER S,,1218,RDW open data 2026-12; mass in running order
+,MF72,MINI COOPER S,,1218,RDW open data 2026-12; mass in running order
+,MF91,MINI John Cooper Works,155,1205,RDW open data 2026-12; mass in running order
+,MG31,MINI COOPER D,80,1180,RDW open data 2026-12; mass in running order
+,MG51,MINI ONE D,66,1165,RDW open data 2026-12; mass in running order
+,MH31,MINI ONE CLUBMAN,70,1235,RDW open data 2026-12; mass in running order
+,MH91,MINI JOHN COOPER WORKS CLUBMAN,155,1302,RDW open data 2026-12; mass in running order
+,ML31,MINI COOPER CLUBMAN,,1240,RDW open data 2026-12; mass in running order
+,ML32,MINI COOPER CLUBMAN,88,1240,RDW open data 2026-12; mass in running order
+,MM31,MINI COOPER S CLUBMAN,,1292,RDW open data 2026-12; mass in running order
+,MM32,MINI COOPER S CLUBMAN,,1292,RDW open data 2026-12; mass in running order
+,MM91,MINI JOHN COOPER WORKS CLUBMAN,155,1280,RDW open data 2026-12; mass in running order
+,MN51,MINI COOPER D CLUBMAN,80,1265,RDW open data 2026-12; mass in running order
+,MR31,MINI COOPER CABRIO,,1260,RDW open data 2026-12; mass in running order
+,MR32,MINI COOPER CABRIO,88,1260,RDW open data 2026-12; mass in running order
+,MR91,MINI JOHNCOOPERWORKS CABRIO,155,1328,RDW open data 2026-12; mass in running order
+,MS31,MINI COOPER S CABRIO,,1318,RDW open data 2026-12; mass in running order
+,MS32,MINI COOPER S CABRIO,,1318,RDW open data 2026-12; mass in running order
+,MS91,MINI JOHN COOPER WORKS CABRIO,155,1305,RDW open data 2026-12; mass in running order
+,MT11,BMW 523I,150,1798,RDW open data 2026-12; mass in running order
+,MU71,BMW 535I,225,1842,RDW open data 2026-12; mass in running order
+,MU91,BMW 550I,300,1975,RDW open data 2026-12; mass in running order
+,MW51,BMW 535I XDRIVE,225,1915,RDW open data 2026-12; mass in running order
+,MW91,BMW 530d xDrive,,1940,RDW open data 2026-12; mass in running order
+,MX11,BMW 520d,,1788,RDW open data 2026-12; mass in running order
+,MX12,BMW 520d,,1788,RDW open data 2026-12; mass in running order
+,MX31,BMW 525D,150,1842,RDW open data 2026-12; mass in running order
+,MX51,BMW 530d,180,1878,RDW open data 2026-12; mass in running order
+,MX71,BMW 535D,220,1915,RDW open data 2026-12; mass in running order
+,MY51,BMW 528I,190,1810,RDW open data 2026-12; mass in running order
+,MY91,BMW M 550D XDRIVE,280,2065,RDW open data 2026-12; mass in running order
+,MZ71,BMW 530i,200,1810,RDW open data 2026-12; mass in running order
+,NA31,BMW 5ER REIHE,125,1568,RDW open data 2026-12; mass in running order
+,NA51,BMW 525I,141,1568,RDW open data 2026-12; mass in running order
+,NA71,BMW 5ER REIHE,170,1575,RDW open data 2026-12; mass in running order
+,NA72,BMW 5ER REIHE,170,1575,RDW open data 2026-12; mass in running order
+,NB11,BMW 5ER REIHE,225,1725,RDW open data 2026-12; mass in running order
+,NB31,BMW 545 I,245,1708,RDW open data 2026-12; mass in running order
+,NB32,BMW 5ER REIHE,245,1708,RDW open data 2026-12; mass in running order
+,NB51,BMW 5ER REIHE,270,,RDW open data 2026-12; mass in running order
+,NB91,BMW M5,373,1842,RDW open data 2026-12; mass in running order
+,NB92,BMW M5,373,1842,RDW open data 2026-12; mass in running order
+,NC31,BMW 5ER REIHE,,1590,RDW open data 2026-12; mass in running order
+,NC32,BMW 5ER REIHE,120,1590,RDW open data 2026-12; mass in running order
+,NC51,BMW 5ER REIHE,,1665,RDW open data 2026-12; mass in running order
+,NC71,BMW 5ER REIHE,,1678,RDW open data 2026-12; mass in running order
+,NC91,BMW 5ER REIHE,200,1735,RDW open data 2026-12; mass in running order
+,ND71,BMW 5ER REIHE,200,,RDW open data 2026-12; mass in running order
+,NE31,BMW 5ER REIHE,130,1555,RDW open data 2026-12; mass in running order
+,NE51,BMW 5ER REIHE,,1560,RDW open data 2026-12; mass in running order
+,NE71,BMW 5ER REIHE,190,,RDW open data 2026-12; mass in running order
+,NF31,BMW 5ER REIHE,160,1672,RDW open data 2026-12; mass in running order
+,NF71,BMW 5ER REIHE,190,1672,RDW open data 2026-12; mass in running order
+,NG51,BMW 5ER REIHE,141,1660,RDW open data 2026-12; mass in running order
+,NH31,BMW 5ER REIHE,245,1798,RDW open data 2026-12; mass in running order
+,NH51,BMW 5ER REIHE,270,1825,RDW open data 2026-12; mass in running order
+,NJ31,BMW 5ER REIHE,,1680,RDW open data 2026-12; mass in running order
+,NJ51,BMW 5ER REIHE,,1755,RDW open data 2026-12; mass in running order
+,NJ71,BMW 5ER REIHE,,1768,RDW open data 2026-12; mass in running order
+,NJ91,BMW 5ER REIHE,200,1830,RDW open data 2026-12; mass in running order
+,NJ92,BMW 5ER REIHE,200,1830,RDW open data 2026-12; mass in running order
+,NK71,BMW 5ER REIHE,200,1700,RDW open data 2026-12; mass in running order
+,NK72,BMW 5ER REIHE,200,1700,RDW open data 2026-12; mass in running order
+,NL31,BMW 5ER REIHE,130,1645,RDW open data 2026-12; mass in running order
+,NL51,BMW 5ER REIHE,,1650,RDW open data 2026-12; mass in running order
+,NL71,BMW 5ER REIHE,190,1660,RDW open data 2026-12; mass in running order
+,NM71,BMW 5ER REIHE,170,1742,RDW open data 2026-12; mass in running order
+,NN51,BMW 5ER REIHE,160,1768,RDW open data 2026-12; mass in running order
+,NN71,BMW 5ER REIHE,190,1768,RDW open data 2026-12; mass in running order
+,NP71,BMW 5ER REIHE,170,1838,RDW open data 2026-12; mass in running order
+,NR71,BMW 5ER REIHE,,1665,RDW open data 2026-12; mass in running order
+,NR72,BMW 5ER REIHE,170,1665,RDW open data 2026-12; mass in running order
+,NS71,BMW 5ER REIHE,,1755,RDW open data 2026-12; mass in running order
+,NT31,BMW 5ER REIHE,,1550,RDW open data 2026-12; mass in running order
+,NU31,BMW 5ER REIHE,140,1588,RDW open data 2026-12; mass in running order
+,NU71,BMW 5ER REIHE,,1595,RDW open data 2026-12; mass in running order
+,NU91,BMW 5ER REIHE,200,,RDW open data 2026-12; mass in running order
+,NV31,BMW 5ER REIHE,160,1710,RDW open data 2026-12; mass in running order
+,NV71,BMW 5ER REIHE,200,1720,RDW open data 2026-12; mass in running order
+,NW31,BMW 5ER REIHE,225,1730,RDW open data 2026-12; mass in running order
+,NW51,BMW 5ER REIHE,270,,RDW open data 2026-12; mass in running order
+,NX11,BMW 5ER REIHE,,1590,RDW open data 2026-12; mass in running order
+,NX31,BMW 5ER REIHE,,1590,RDW open data 2026-12; mass in running order
+,NX32,BMW 5ER REIHE,130,1590,RDW open data 2026-12; mass in running order
+,NX51,BMW 5ER REIHE,145,1662,RDW open data 2026-12; mass in running order
+,NX71,BMW 5ER REIHE,,1665,RDW open data 2026-12; mass in running order
+,NX91,BMW 5ER REIHE,210,1735,RDW open data 2026-12; mass in running order
+,NY51,BMW 5ER REIHE,145,1750,RDW open data 2026-12; mass in running order
+,NY71,BMW 5ER REIHE,173,1770,RDW open data 2026-12; mass in running order
+,PA31,BMW X REIHE,110,1730,RDW open data 2026-12; mass in running order
+,PA71,BMW X REIHE,141,1828,RDW open data 2026-12; mass in running order
+,PA72,BMW X REIHE,141,1828,RDW open data 2026-12; mass in running order
+,PA91,BMW 1,170,,RDW open data 2026-12; mass in running order
+,PB11,BMW X REIHE,110,1820,RDW open data 2026-12; mass in running order
+,PB51,BMW X REIHE,150,,RDW open data 2026-12; mass in running order
+,PC31,BMW X3 2.0I,110,1730,RDW open data 2026-12; mass in running order
+,PC71,BMW X3 2.5SI,,1818,RDW open data 2026-12; mass in running order
+,PC91,BMW X3 3.0SI,200,,RDW open data 2026-12; mass in running order
+,PC92,BMW X3 3.0SI,200,,RDW open data 2026-12; mass in running order
+,PD11,BMW X3 2.0D,110,1820,RDW open data 2026-12; mass in running order
+,PD12,BMW X3 2.0D,110,1820,RDW open data 2026-12; mass in running order
+,PD51,BMW X REIHE,,1882,RDW open data 2026-12; mass in running order
+,PD71,BMW X3 3.0SD,210,1950,RDW open data 2026-12; mass in running order
+,PD91,BMW X3 3.0D,,1882,RDW open data 2026-12; mass in running order
+,PE11,BMW X REIHE,,1820,RDW open data 2026-12; mass in running order
+,PE12,BMW X REIHE,130,1820,RDW open data 2026-12; mass in running order
+,PE71,BMW X REIHE,,1815,RDW open data 2026-12; mass in running order
+,PF31,BMW 316I,90,1425,RDW open data 2026-12; mass in running order
+,PF51,BMW 318i,,1450,RDW open data 2026-12; mass in running order
+,PF52,BMW 318i,105,1450,RDW open data 2026-12; mass in running order
+,PG11,BMW 318d,,1498,RDW open data 2026-12; mass in running order
+,PG31,BMW 320i,,1460,RDW open data 2026-12; mass in running order
+,PH11,BMW 3ER REIHE,160,1520,RDW open data 2026-12; mass in running order
+,PH31,BMW 325I,,1520,RDW open data 2026-12; mass in running order
+,PK31,BMW 325I XDRIVE,160,1625,RDW open data 2026-12; mass in running order
+,PK91,BMW M3 CRT,331,1655,RDW open data 2026-12; mass in running order
+,PL11,BMW 330i xDrive,200,1660,RDW open data 2026-12; mass in running order
+,PL31,BMW 3ER REIHE,,1728,RDW open data 2026-12; mass in running order
+,PL51,BMW 335I XDRIVE,,1698,RDW open data 2026-12; mass in running order
+,PM11,BMW 330i,200,1560,RDW open data 2026-12; mass in running order
+,PM51,BMW 335I,,1618,RDW open data 2026-12; mass in running order
+,PM71,BMW 3ER REIHE,,1618,RDW open data 2026-12; mass in running order
+,PM91,BMW M3,309,1690,RDW open data 2026-12; mass in running order
+,PM92,BMW M3,309,1690,RDW open data 2026-12; mass in running order
+,PN11,BMW 3ER REIHE,,1512,RDW open data 2026-12; mass in running order
+,PN12,BMW 3ER REIHE,105,1512,RDW open data 2026-12; mass in running order
+,PN31,BMW 3ER REIHE,,1512,RDW open data 2026-12; mass in running order
+,PN51,BMW 3ER REIHE,145,1605,RDW open data 2026-12; mass in running order
+,PN71,BMW 335D,210,1655,RDW open data 2026-12; mass in running order
+,PN91,BMW 325D,150,1608,RDW open data 2026-12; mass in running order
+,PP11,BMW 320d,,1500,RDW open data 2026-12; mass in running order
+,PP31,BMW 320d xDrive,,1608,RDW open data 2026-12; mass in running order
+,PP51,BMW 320d,120,1495,RDW open data 2026-12; mass in running order
+,PP52,BMW 320d,120,1495,RDW open data 2026-12; mass in running order
+,PP71,BMW 3ER REIHE,,1608,RDW open data 2026-12; mass in running order
+,PP91,BMW 330d xDrive,180,1718,RDW open data 2026-12; mass in running order
+,PR31,BMW 3ER REIHE,85,1475,RDW open data 2026-12; mass in running order
+,PR51,BMW 316D,85,1475,RDW open data 2026-12; mass in running order
+,PR91,BMW 330d,180,1618,RDW open data 2026-12; mass in running order
+,PT11,BMW 5ER REIHE,,1650,RDW open data 2026-12; mass in running order
+,PU31,BMW 5ER REIHE,140,1680,RDW open data 2026-12; mass in running order
+,PU71,BMW 5ER REIHE,,1692,RDW open data 2026-12; mass in running order
+,PV31,BMW 5ER REIHE,160,1805,RDW open data 2026-12; mass in running order
+,PV71,BMW 5ER REIHE,200,1805,RDW open data 2026-12; mass in running order
+,PV91,BMW M5,373,1955,RDW open data 2026-12; mass in running order
+,PW51,BMW 5ER REIHE,270,1835,RDW open data 2026-12; mass in running order
+,PX11,BMW 5ER REIHE,,1685,RDW open data 2026-12; mass in running order
+,PX31,BMW 5ER REIHE,,1685,RDW open data 2026-12; mass in running order
+,PX51,BMW 5ER REIHE,145,1750,RDW open data 2026-12; mass in running order
+,PX71,BMW 5ER REIHE,,1755,RDW open data 2026-12; mass in running order
+,PX91,BMW 5ER REIHE,210,1835,RDW open data 2026-12; mass in running order
+,PY51,BMW 5ER REIHE,145,1850,RDW open data 2026-12; mass in running order
+,PY71,BMW 5ER REIHE,173,1850,RDW open data 2026-12; mass in running order
+,RA31,MINI ONE,66,1135,RDW open data 2026-12; mass in running order
+,RA32,MINI ONE,66,1135,RDW open data 2026-12; mass in running order
+,RB11,MINI ONE D,,1182,RDW open data 2026-12; mass in running order
+,RC31,MINI COOPER,85,1145,RDW open data 2026-12; mass in running order
+,RC32,MINI COOPER,85,1145,RDW open data 2026-12; mass in running order
+,RD31,MINI ONE,66,1240,RDW open data 2026-12; mass in running order
+,RD32,MINI ONE,66,1240,RDW open data 2026-12; mass in running order
+,RE31,MINI COOPER S,,1225,RDW open data 2026-12; mass in running order
+,RE32,MINI COOPER S,,1225,RDW open data 2026-12; mass in running order
+,RE91,MINI COOPER S,160,1195,RDW open data 2026-12; mass in running order
+,RE92,MINI COOPER S,160,1195,RDW open data 2026-12; mass in running order
+,RF31,MINI COOPER,85,1258,RDW open data 2026-12; mass in running order
+,RF32,MINI COOPER,85,1258,RDW open data 2026-12; mass in running order
+,RH31,MINI COOPER S,,1325,RDW open data 2026-12; mass in running order
+,RH32,MINI COOPER S,,1325,RDW open data 2026-12; mass in running order
+,RJ51,MINI COOPER D,82,1380,RDW open data 2026-12; mass in running order
+,RJ71,MINI COOPER ALL4,90,1455,RDW open data 2026-12; mass in running order
+,RS11,MINI COOPER D,82,1400,RDW open data 2026-12; mass in running order
+,RS71,MINI COOPER SD,,1405,RDW open data 2026-12; mass in running order
+,RS91,MINI COOPER SD ALL4,,1480,RDW open data 2026-12; mass in running order
+,SN01,BMW 5ER GRAN TURISMO REIHE,330,2145,RDW open data 2026-12; mass in running order
+,SN21,BMW 535I,225,2015,RDW open data 2026-12; mass in running order
+,SN41,BMW 550I,300,2135,RDW open data 2026-12; mass in running order
+,SN61,BMW 530d,180,2035,RDW open data 2026-12; mass in running order
+,SN62,BMW 5ER GRAN TURISMO REIHE,180,2035,RDW open data 2026-12; mass in running order
+,SN81,BMW 535D,220,2045,RDW open data 2026-12; mass in running order
+,SP01,BMW 5ER GRAN TURISMO REIHE,330,2215,RDW open data 2026-12; mass in running order
+,SP21,BMW 535I XDRIVE,225,2070,RDW open data 2026-12; mass in running order
+,SP41,BMW 550I XDRIVE,300,2205,RDW open data 2026-12; mass in running order
+,SP61,BMW 5ER GRAN TURISMO REIHE,180,2090,RDW open data 2026-12; mass in running order
+,SP81,BMW 535D XDRIVE,220,2110,RDW open data 2026-12; mass in running order
+,SR11,MINI One,55,1145,RDW open data 2026-12; mass in running order
+,SR31,MINI One,72,1160,RDW open data 2026-12; mass in running order
+,SR51,MINI One,72,1145,RDW open data 2026-12; mass in running order
+,SR81,MINI One,55,1145,RDW open data 2026-12; mass in running order
+,SS11,MINI Cooper,,1345,RDW open data 2026-12; mass in running order
+,SS12,MINI PACEMAN COOPER,,1345,RDW open data 2026-12; mass in running order
+,SS31,MINI COOPER ALL4,,1410,RDW open data 2026-12; mass in running order
+,SS51,MINI Cooper S,,1392,RDW open data 2026-12; mass in running order
+,SS71,MINI COOPER S ALL4,,1462,RDW open data 2026-12; mass in running order
+,SS91,MINI John Cooper Works,160,1485,RDW open data 2026-12; mass in running order
+,SU31,MINI Cooper,,1168,RDW open data 2026-12; mass in running order
+,SU91,MINI John Cooper Works,,1248,RDW open data 2026-12; mass in running order
+,SV31,MINI Cooper S,,1230,RDW open data 2026-12; mass in running order
+,SV91,MINI John Cooper Works,155,1220,RDW open data 2026-12; mass in running order
+,SW11,MINI ONE D,66,1165,RDW open data 2026-12; mass in running order
+,SW12,MINI ONE D,66,1165,RDW open data 2026-12; mass in running order
+,SW31,MINI COOPER D,82,1165,RDW open data 2026-12; mass in running order
+,SW32,MINI,82,1165,RDW open data 2026-12; mass in running order
+,SW51,MINI COOPER D,82,1195,RDW open data 2026-12; mass in running order
+,SW71,MINI COOPER SD,,1235,RDW open data 2026-12; mass in running order
+,SX11,MINI COOPER COUPE,,1188,RDW open data 2026-12; mass in running order
+,SX31,MINI COOPER S COUPE,,1252,RDW open data 2026-12; mass in running order
+,SX32,MINI,,1252,RDW open data 2026-12; mass in running order
+,SX51,MINI JOHN COOPER WORKS COUPE,155,1240,RDW open data 2026-12; mass in running order
+,SX71,MINI COOPER SD COUPE,,1260,RDW open data 2026-12; mass in running order
+,SX91,MINI JOHNCOOPERWORKS COUPE,155,1262,RDW open data 2026-12; mass in running order
+,SX92,MINI JOHNCOOPERWORKSCOUPE,155,1262,RDW open data 2026-12; mass in running order
+,SY11,MINI COOPER ROADSTER,,1215,RDW open data 2026-12; mass in running order
+,SY31,MINI COOPER S ROADSTER,,1270,RDW open data 2026-12; mass in running order
+,SY51,MINI JOHN COOPER WORKS ROADSTER,155,1260,RDW open data 2026-12; mass in running order
+,SY71,MINI COOPER SD ROADSTER,,1282,RDW open data 2026-12; mass in running order
+,SY91,MINI JOHNCOOPERWORKS ROADSTER,155,1280,RDW open data 2026-12; mass in running order
+,SZ01,BMW 5ER GRAN TURISMO REIHE,155,2015,RDW open data 2026-12; mass in running order
+,TA61,BMW X5 xDrive45e,,2510,RDW open data 2026-12; mass in running order
+,TA62,BMW X5 xDrive45e,,2510,RDW open data 2026-12; mass in running order
+,TB41,BMW X7 xDrive40d,,2545,RDW open data 2026-12; mass in running order
+,TC61,BMW X6 xDrive40d,,2290,RDW open data 2026-12; mass in running order
+,TD21,Rolls-Royce GHOST,420,2565,RDW open data 2026-12; mass in running order
+,TD41,Rolls-Royce GHOST EWB,420,2605,RDW open data 2026-12; mass in running order
+,TH41,BMW X5 xDrive40d,,,RDW open data 2026-12; mass in running order
+,TK21,Rolls-Royce SPECTRE,,2965,RDW open data 2026-12; mass in running order
+,TK41,Rolls-Royce BLACK BADGE SPECTRE,,2975,RDW open data 2026-12; mass in running order
+,TK81,Rolls-Royce BLACK BADGE SPECTRE,,3020,RDW open data 2026-12; mass in running order
+,TR38,BMW X3 SDRIVE20I,125,1755,RDW open data 2026-12; mass in running order
+,TR51,BMW X3 xDrive20i,135,1790,RDW open data 2026-12; mass in running order
+,TR55,BMW X3 xDrive20i,135,1790,RDW open data 2026-12; mass in running order
+,TR91,BMW X3 xDrive30i,185,1790,RDW open data 2026-12; mass in running order
+,TR95,BMW X3 xDrive30i,185,1790,RDW open data 2026-12; mass in running order
+,TS01,BMW X3 M Competition,,2058,RDW open data 2026-12; mass in running order
+,TS11,BMW X3 xDrive30e,,2065,RDW open data 2026-12; mass in running order
+,TS31,BMW X3 M40i,,1885,RDW open data 2026-12; mass in running order
+,TT61,Rolls-Royce PHANTOM,420,2660,RDW open data 2026-12; mass in running order
+,TU21,Rolls-Royce PHANTOM,420,2758,RDW open data 2026-12; mass in running order
+,TV41,Rolls-Royce CULLINAN,420,2735,RDW open data 2026-12; mass in running order
+,TV61,Rolls-Royce CULLINAN BLACK BADGE,441,2760,RDW open data 2026-12; mass in running order
+,TX11,BMW X3 SDRIVE18D,,1730,RDW open data 2026-12; mass in running order
+,TX15,BMW X3 SDRIVE18D,,1730,RDW open data 2026-12; mass in running order
+,TX31,BMW X3 xDrive20d,,1825,RDW open data 2026-12; mass in running order
+,TX35,BMW X3 xDrive20d,,1825,RDW open data 2026-12; mass in running order
+,TX51,BMW X3 XDRIVE25D,,1840,RDW open data 2026-12; mass in running order
+,TX55,BMW X3 XDRIVE25D,,1840,RDW open data 2026-12; mass in running order
+,TX71,BMW X3 xDrive30d,,1918,RDW open data 2026-12; mass in running order
+,TX75,BMW X3 xDrive30d,,1918,RDW open data 2026-12; mass in running order
+,TX91,BMW X3 M40d,240,1970,RDW open data 2026-12; mass in running order
+,TX95,BMW X3 M40d,240,1970,RDW open data 2026-12; mass in running order
+,TY11,BMW X3 xDrive20i,135,1808,RDW open data 2026-12; mass in running order
+,TY15,BMW X3 xDrive20i,135,1808,RDW open data 2026-12; mass in running order
+,TY51,BMW X3 xDrive30i,185,1825,RDW open data 2026-12; mass in running order
+,TY55,BMW X3 xDrive30i,185,1825,RDW open data 2026-12; mass in running order
+,TY91,BMW X3 M40i,265,1932,RDW open data 2026-12; mass in running order
+,TY95,BMW X3 M40i,265,1932,RDW open data 2026-12; mass in running order
+,UA71,BMW 120i,,1375,RDW open data 2026-12; mass in running order
+,UB11,BMW 130I,,1462,RDW open data 2026-12; mass in running order
+,UB31,BMW 118d,,1398,RDW open data 2026-12; mass in running order
+,UB51,BMW 120d,,1442,RDW open data 2026-12; mass in running order
+,UB71,BMW 116i,,1338,RDW open data 2026-12; mass in running order
+,UB91,BMW 118i,105,1352,RDW open data 2026-12; mass in running order
+,UC11,BMW 120i,125,1385,RDW open data 2026-12; mass in running order
+,UC31,BMW 125I,160,1478,RDW open data 2026-12; mass in running order
+,UC32,BMW 125I,160,1478,RDW open data 2026-12; mass in running order
+,UC71,BMW 1ER REIHE,,1562,RDW open data 2026-12; mass in running order
+,UC72,BMW 1ER REIHE,,1562,RDW open data 2026-12; mass in running order
+,UC91,BMW 135I,,1538,RDW open data 2026-12; mass in running order
+,UD11,BMW 120i,,1385,RDW open data 2026-12; mass in running order
+,UD51,BMW 130I,,1472,RDW open data 2026-12; mass in running order
+,UD52,BMW 1ER REIHE,,1472,RDW open data 2026-12; mass in running order
+,UD71,BMW 118d,,1408,RDW open data 2026-12; mass in running order
+,UD72,BMW 1ER REIHE,105,1408,RDW open data 2026-12; mass in running order
+,UD91,BMW 120d,,1452,RDW open data 2026-12; mass in running order
+,UE11,BMW 1ER REIHE,85,1340,RDW open data 2026-12; mass in running order
+,UE31,BMW 116i,,1348,RDW open data 2026-12; mass in running order
+,UE51,BMW 118i,105,1362,RDW open data 2026-12; mass in running order
+,UE71,BMW 1ER REIHE,100,1362,RDW open data 2026-12; mass in running order
+,UF11,BMW 116i,85,1300,RDW open data 2026-12; mass in running order
+,UF31,BMW 118i,95,1320,RDW open data 2026-12; mass in running order
+,UF32,BMW 118i,95,1320,RDW open data 2026-12; mass in running order
+,UF51,BMW 120i,110,1342,RDW open data 2026-12; mass in running order
+,UF91,BMW 130I,195,1458,RDW open data 2026-12; mass in running order
+,UF92,BMW 1ER REIHE,195,1458,RDW open data 2026-12; mass in running order
+,UG31,BMW 118d,,1385,RDW open data 2026-12; mass in running order
+,UG32,BMW 1ER REIHE,,1385,RDW open data 2026-12; mass in running order
+,UG51,BMW 120d,,1420,RDW open data 2026-12; mass in running order
+,UH11,BMW 123D,150,1495,RDW open data 2026-12; mass in running order
+,UH31,BMW 116i,,1352,RDW open data 2026-12; mass in running order
+,UH32,BMW 116i,90,1352,RDW open data 2026-12; mass in running order
+,UH51,BMW 116d,,1380,RDW open data 2026-12; mass in running order
+,UJ01,BMW X4 M Competition,,2058,RDW open data 2026-12; mass in running order
+,UJ11,BMW X4 xDrive20i,135,1795,RDW open data 2026-12; mass in running order
+,UJ31,BMW X4 xDrive30i,185,1795,RDW open data 2026-12; mass in running order
+,UJ51,BMW X4 M40i,260,1900,RDW open data 2026-12; mass in running order
+,UJ71,BMW X4 xDrive20i,135,1812,RDW open data 2026-12; mass in running order
+,UK11,BMW 123D,150,1488,RDW open data 2026-12; mass in running order
+,UK31,BMW 116i,,1342,RDW open data 2026-12; mass in running order
+,UK51,BMW 116d,,1370,RDW open data 2026-12; mass in running order
+,UL91,BMW 125I,160,1600,RDW open data 2026-12; mass in running order
+,UM11,BMW 118i,105,1508,RDW open data 2026-12; mass in running order
+,UM51,BMW 120i,,1520,RDW open data 2026-12; mass in running order
+,UM71,BMW 120d,,1590,RDW open data 2026-12; mass in running order
+,UM72,BMW 120d,,1590,RDW open data 2026-12; mass in running order
+,UM91,BMW 118d,,1562,RDW open data 2026-12; mass in running order
+,UN71,BMW 135I,,1675,RDW open data 2026-12; mass in running order
+,UN91,BMW 1ER REIHE,,1680,RDW open data 2026-12; mass in running order
+,UP11,BMW 123D,150,1615,RDW open data 2026-12; mass in running order
+,UR11,BMW 118d,,1408,RDW open data 2026-12; mass in running order
+,UR12,BMW 118d,105,1408,RDW open data 2026-12; mass in running order
+,UR31,BMW 120d,,1452,RDW open data 2026-12; mass in running order
+,UR51,BMW 123D,150,1492,RDW open data 2026-12; mass in running order
+,UR91,BMW 1ER REIHE M COUPE,250,1570,RDW open data 2026-12; mass in running order
+,US11,BMW 316I,90,1495,RDW open data 2026-12; mass in running order
+,US31,BMW 318i,,1520,RDW open data 2026-12; mass in running order
+,US91,BMW 320i,,1520,RDW open data 2026-12; mass in running order
+,UT31,BMW 318d,,1572,RDW open data 2026-12; mass in running order
+,UT71,BMW 325I,,1590,RDW open data 2026-12; mass in running order
+,UU11,BMW 335I XDRIVE,,1742,RDW open data 2026-12; mass in running order
+,UU51,BMW 325I XDRIVE,160,1725,RDW open data 2026-12; mass in running order
+,UU71,BMW 330i xDrive,200,1725,RDW open data 2026-12; mass in running order
+,UU91,BMW 3ER REIHE,,1798,RDW open data 2026-12; mass in running order
+,UV51,BMW 330i,200,1622,RDW open data 2026-12; mass in running order
+,UV71,BMW 3ER REIHE,,1698,RDW open data 2026-12; mass in running order
+,UV91,BMW 335I,,1678,RDW open data 2026-12; mass in running order
+,UW71,BMW 3ER REIHE,,1672,RDW open data 2026-12; mass in running order
+,UW91,BMW 330d xDrive,180,1782,RDW open data 2026-12; mass in running order
+,UX11,BMW 3ER REIHE,,1588,RDW open data 2026-12; mass in running order
+,UX31,BMW 3ER REIHE,,1588,RDW open data 2026-12; mass in running order
+,UX51,BMW 3ER REIHE,145,1670,RDW open data 2026-12; mass in running order
+,UX71,BMW 335D,210,1720,RDW open data 2026-12; mass in running order
+,UX91,BMW 325D,150,1672,RDW open data 2026-12; mass in running order
+,UY11,BMW 320d,,1588,RDW open data 2026-12; mass in running order
+,UY12,BMW 320d,,1588,RDW open data 2026-12; mass in running order
+,UY31,BMW 320d xDrive,,1672,RDW open data 2026-12; mass in running order
+,UY51,BMW 316D,85,1550,RDW open data 2026-12; mass in running order
+,UY71,BMW 320d,120,1580,RDW open data 2026-12; mass in running order
+,UY91,BMW 330d,180,1682,RDW open data 2026-12; mass in running order
+,UY92,BMW 330d,180,1682,RDW open data 2026-12; mass in running order
+,UZ11,BMW X3 SDRIVE18D,,1792,RDW open data 2026-12; mass in running order
+,UZ15,BMW X3 SDRIVE18D,,1792,RDW open data 2026-12; mass in running order
+,UZ31,BMW X3 xDrive20d,,1855,RDW open data 2026-12; mass in running order
+,UZ35,BMW X3 xDrive20d,,1855,RDW open data 2026-12; mass in running order
+,UZ71,BMW X3 M40d,,2095,RDW open data 2026-12; mass in running order
+,UZ75,BMW X3 M40d,,2095,RDW open data 2026-12; mass in running order
+,UZ91,BMW X3 xDrive30d,,,RDW open data 2026-12; mass in running order
+,UZ95,BMW X3 xDrive30d,,,RDW open data 2026-12; mass in running order
+,VA51,BMW 3ER REIHE,95,1450,RDW open data 2026-12; mass in running order
+,VA71,BMW 3ER REIHE,110,,RDW open data 2026-12; mass in running order
+,VA72,BMW 3ER REIHE,110,,RDW open data 2026-12; mass in running order
+,VA91,BMW M3,309,1690,RDW open data 2026-12; mass in running order
+,VA92,BMW M3,309,1690,RDW open data 2026-12; mass in running order
+,VB11,BMW 3ER REIHE,,1512,RDW open data 2026-12; mass in running order
+,VB31,BMW 3ER REIHE,190,1548,RDW open data 2026-12; mass in running order
+,VB32,BMW 3ER REIHE,190,1548,RDW open data 2026-12; mass in running order
+,VB71,BMW 3ER REIHE,225,1618,RDW open data 2026-12; mass in running order
+,VC11,BMW 3ER REIHE,,1505,RDW open data 2026-12; mass in running order
+,VC31,BMW 3ER REIHE,,1505,RDW open data 2026-12; mass in running order
+,VC51,BMW 3ER REIHE,145,1605,RDW open data 2026-12; mass in running order
+,VC91,BMW 3ER REIHE,,1618,RDW open data 2026-12; mass in running order
+,VD11,BMW 3ER REIHE,160,1625,RDW open data 2026-12; mass in running order
+,VD31,BMW 3ER REIHE,190,1662,RDW open data 2026-12; mass in running order
+,VD51,BMW 3ER REIHE,225,1728,RDW open data 2026-12; mass in running order
+,VD71,BMW 3ER REIHE,210,1655,RDW open data 2026-12; mass in running order
+,VD91,BMW 3ER REIHE,170,1718,RDW open data 2026-12; mass in running order
+,VE31,BMW 3ER REIHE,,1520,RDW open data 2026-12; mass in running order
+,VE32,BMW 3ER REIHE,160,1520,RDW open data 2026-12; mass in running order
+,VE51,BMW 3ER REIHE,160,1625,RDW open data 2026-12; mass in running order
+,VE71,BMW 3ER REIHE,200,1562,RDW open data 2026-12; mass in running order
+,VE72,BMW 3ER REIHE,200,1562,RDW open data 2026-12; mass in running order
+,VE91,BMW 3ER REIHE,200,1662,RDW open data 2026-12; mass in running order
+,VF31,BMW 3ER REIHE,90,1425,RDW open data 2026-12; mass in running order
+,VF51,BMW 3ER REIHE,,1450,RDW open data 2026-12; mass in running order
+,VF71,BMW 3ER REIHE,127,1425,RDW open data 2026-12; mass in running order
+,VF91,BMW 3ER REIHE,,1460,RDW open data 2026-12; mass in running order
+,VF92,BMW 3ER REIHE,125,1460,RDW open data 2026-12; mass in running order
+,VG11,BMW 3ER REIHE,,1505,RDW open data 2026-12; mass in running order
+,VG91,BMW 3ER REIHE,,1512,RDW open data 2026-12; mass in running order
+,VJ11,BMW X4 xDrive20d,,1815,RDW open data 2026-12; mass in running order
+,VJ31,BMW X4 XDRIVE25D,,1830,RDW open data 2026-12; mass in running order
+,VJ51,BMW X4 xDrive30d,,1915,RDW open data 2026-12; mass in running order
+,VJ71,BMW X4 M40d,240,1970,RDW open data 2026-12; mass in running order
+,VJ91,BMW X4 xDrive20d,,1865,RDW open data 2026-12; mass in running order
+,VL31,BMW X1 SDRIVE 18I,,1518,RDW open data 2026-12; mass in running order
+,VL51,BMW X1 XDRIVE 25I,160,1675,RDW open data 2026-12; mass in running order
+,VL91,BMW X1 sDrive20i,135,1572,RDW open data 2026-12; mass in running order
+,VM11,BMW X1 XDRIVE 28I,180,1662,RDW open data 2026-12; mass in running order
+,VM31,BMW X1 XDRIVE 28I,190,1685,RDW open data 2026-12; mass in running order
+,VM71,BMW X1 XDRIVE25D,160,1665,RDW open data 2026-12; mass in running order
+,VM91,BMW X1 xDrive20i,135,1658,RDW open data 2026-12; mass in running order
+,VN11,BMW X1 SDRIVE 18D,,1558,RDW open data 2026-12; mass in running order
+,VN31,BMW X1 SDRIVE 20D,,1570,RDW open data 2026-12; mass in running order
+,VN71,BMW X1 sDrive18d,,1562,RDW open data 2026-12; mass in running order
+,VN91,BMW X1 sDrive20d,,1570,RDW open data 2026-12; mass in running order
+,VP11,BMW X1 XDRIVE 18D,,1632,RDW open data 2026-12; mass in running order
+,VP31,BMW X1 XDRIVE 20D,,1655,RDW open data 2026-12; mass in running order
+,VP51,BMW X1 XDRIVE 23D,150,1665,RDW open data 2026-12; mass in running order
+,VP71,BMW X1 xDrive18d,,1645,RDW open data 2026-12; mass in running order
+,VP91,BMW X1 xDrive20d,,1655,RDW open data 2026-12; mass in running order
+,VR31,BMW 3ER REIHE,,1520,RDW open data 2026-12; mass in running order
+,VR51,BMW 3ER REIHE,95,1520,RDW open data 2026-12; mass in running order
+,VR52,BMW 3ER REIHE,95,1520,RDW open data 2026-12; mass in running order
+,VR71,BMW 3ER REIHE,110,1520,RDW open data 2026-12; mass in running order
+,VR72,BMW 3ER REIHE,110,1520,RDW open data 2026-12; mass in running order
+,VR91,BMW 3ER REIHE,,1520,RDW open data 2026-12; mass in running order
+,VR92,BMW 3ER REIHE,125,1520,RDW open data 2026-12; mass in running order
+,VS11,BMW 325I,,1570,RDW open data 2026-12; mass in running order
+,VS12,BMW 3ER REIHE,160,1570,RDW open data 2026-12; mass in running order
+,VS31,BMW 3ER REIHE,190,1622,RDW open data 2026-12; mass in running order
+,VS32,BMW 3ER REIHE,190,1622,RDW open data 2026-12; mass in running order
+,VS71,BMW 3ER REIHE,225,1698,RDW open data 2026-12; mass in running order
+,VS91,BMW 3ER REIHE,210,1720,RDW open data 2026-12; mass in running order
+,VS92,BMW 3ER REIHE,210,1720,RDW open data 2026-12; mass in running order
+,VT11,BMW 3ER REIHE,160,1705,RDW open data 2026-12; mass in running order
+,VT31,BMW 3ER REIHE,190,1725,RDW open data 2026-12; mass in running order
+,VT51,BMW 3ER REIHE,225,1798,RDW open data 2026-12; mass in running order
+,VT91,BMW 3ER REIHE,170,1782,RDW open data 2026-12; mass in running order
+,VU11,BMW 3ER REIHE,,1580,RDW open data 2026-12; mass in running order
+,VU31,BMW 3ER REIHE,,1588,RDW open data 2026-12; mass in running order
+,VU32,BMW 3ER REIHE,120,1588,RDW open data 2026-12; mass in running order
+,VU51,BMW 3ER REIHE,,1588,RDW open data 2026-12; mass in running order
+,VU71,BMW 3ER REIHE,145,1670,RDW open data 2026-12; mass in running order
+,VU91,BMW 3ER REIHE,,1678,RDW open data 2026-12; mass in running order
+,VU92,BMW 3ER REIHE,170,1678,RDW open data 2026-12; mass in running order
+,VV31,BMW 3ER REIHE,,1580,RDW open data 2026-12; mass in running order
+,VV51,BMW 3ER REIHE,160,1725,RDW open data 2026-12; mass in running order
+,VV71,BMW 3ER REIHE,200,1622,RDW open data 2026-12; mass in running order
+,VV91,BMW 3ER REIHE,200,1725,RDW open data 2026-12; mass in running order
+,VW11,BMW 3ER REIHE,,1580,RDW open data 2026-12; mass in running order
+,VY11,BMW X1 SDRIVE16D,85,1562,RDW open data 2026-12; mass in running order
+,VZ91,BMW X1 sDrive20d,120,1565,RDW open data 2026-12; mass in running order
+,WA71,BMW 3ER REIHE,,1450,RDW open data 2026-12; mass in running order
+,WA91,BMW 3 SERIES,180,1608,RDW open data 2026-12; mass in running order
+,WB31,BMW 3ER REIHE,,1510,RDW open data 2026-12; mass in running order
+,WB51,BMW 3ER REIHE,,1552,RDW open data 2026-12; mass in running order
+,WB52,BMW 3ER REIHE,,1552,RDW open data 2026-12; mass in running order
+,WB71,BMW 3ER REIHE,,1608,RDW open data 2026-12; mass in running order
+,WB72,BMW 3ER REIHE,,1608,RDW open data 2026-12; mass in running order
+,WB91,BMW 3ER REIHE,180,1708,RDW open data 2026-12; mass in running order
+,WC31,BMW 3ER REIHE,160,,RDW open data 2026-12; mass in running order
+,WC51,BMW 3ER REIHE,200,1652,RDW open data 2026-12; mass in running order
+,WC71,BMW 3ER REIHE,,1718,RDW open data 2026-12; mass in running order
+,WC91,BMW 3ER REIHE,170,1708,RDW open data 2026-12; mass in running order
+,WD11,BMW 3ER REIHE,,1508,RDW open data 2026-12; mass in running order
+,WD31,BMW 3ER REIHE,145,1595,RDW open data 2026-12; mass in running order
+,WD51,BMW 3ER REIHE,,1608,RDW open data 2026-12; mass in running order
+,WD71,BMW 3ER REIHE,210,1645,RDW open data 2026-12; mass in running order
+,WD91,BMW M3,309,1665,RDW open data 2026-12; mass in running order
+,WD92,BMW M3,309,1665,RDW open data 2026-12; mass in running order
+,WE31,BMW 3ER REIHE,,1510,RDW open data 2026-12; mass in running order
+,WE51,BMW 3ER REIHE,160,1615,RDW open data 2026-12; mass in running order
+,WE71,BMW 3ER REIHE,200,1550,RDW open data 2026-12; mass in running order
+,WE72,BMW 3ER REIHE,200,1550,RDW open data 2026-12; mass in running order
+,WE91,BMW 3ER REIHE,200,1652,RDW open data 2026-12; mass in running order
+,WG11,MINI One,75,1280,RDW open data 2026-12; mass in running order
+,WG31,MINI Cooper,100,1292,RDW open data 2026-12; mass in running order
+,WG71,MINI Cooper S,,1360,RDW open data 2026-12; mass in running order
+,WH31,MINI COOPER D,85,1330,RDW open data 2026-12; mass in running order
+,WH51,MINI COOPER SD,,1380,RDW open data 2026-12; mass in running order
+,WH71,MINI COOPER SD,,1415,RDW open data 2026-12; mass in running order
+,WH91,MINI John Cooper Works,170,1390,RDW open data 2026-12; mass in running order
+,WJ11,MINI One,75,1305,RDW open data 2026-12; mass in running order
+,WJ31,MINI Cooper,100,,RDW open data 2026-12; mass in running order
+,WJ51,MINI Cooper S,,1378,RDW open data 2026-12; mass in running order
+,WJ91,MINI John Cooper Works,170,1418,RDW open data 2026-12; mass in running order
+,WK71,BMW 3ER REIHE,,1685,RDW open data 2026-12; mass in running order
+,WK72,BMW 3ER REIHE,125,1685,RDW open data 2026-12; mass in running order
+,WL71,BMW 3ER REIHE,,1818,RDW open data 2026-12; mass in running order
+,WL91,BMW M3,309,1895,RDW open data 2026-12; mass in running order
+,WL92,BMW M3,309,1895,RDW open data 2026-12; mass in running order
+,WM31,BMW 3ER REIHE,,1738,RDW open data 2026-12; mass in running order
+,WM51,BMW 3ER REIHE,,1828,RDW open data 2026-12; mass in running order
+,WM52,BMW 3ER REIHE,170,1828,RDW open data 2026-12; mass in running order
+,WM71,BMW 3ER REIHE,145,1820,RDW open data 2026-12; mass in running order
+,WM91,BMW 3ER REIHE,180,1832,RDW open data 2026-12; mass in running order
+,WN31,BMW 3ER REIHE,,1745,RDW open data 2026-12; mass in running order
+,WN32,BMW 3ER REIHE,160,1745,RDW open data 2026-12; mass in running order
+,WN71,BMW 3ER REIHE,200,1788,RDW open data 2026-12; mass in running order
+,WW11,BMW X3 SDRIVE20I,125,1755,RDW open data 2026-12; mass in running order
+,WX31,BMW X3 xDrive20i,135,1790,RDW open data 2026-12; mass in running order
+,WX32,BMW X3 xDrive20i,135,1790,RDW open data 2026-12; mass in running order
+,WX51,BMW X3 XDRIVE28I,190,1820,RDW open data 2026-12; mass in running order
+,WX71,BMW X3 XDRIVE35I,225,1890,RDW open data 2026-12; mass in running order
+,WX72,BMW X3 XDRIVE35I,225,1885,RDW open data 2026-12; mass in running order
+,WX91,BMW X3 XDRIVE28I,180,1820,RDW open data 2026-12; mass in running order
+,WY11,BMW X3 SDRIVE 18D,,1745,RDW open data 2026-12; mass in running order
+,WY31,BMW X3 xDrive20d,,1795,RDW open data 2026-12; mass in running order
+,WY32,BMW X3 xDrive20d,,1795,RDW open data 2026-12; mass in running order
+,WY51,BMW X3 xDrive30d,,1890,RDW open data 2026-12; mass in running order
+,WY71,BMW X3 XDRIVE35D,230,1935,RDW open data 2026-12; mass in running order
+,WY91,BMW X3 SDRIVE20I,135,1755,RDW open data 2026-12; mass in running order
+,WZ31,BMW X3 SDRIVE18D,,1745,RDW open data 2026-12; mass in running order
+,WZ51,BMW X3 xDrive20d,,1812,RDW open data 2026-12; mass in running order
+,XA11,BMW 525D XDRIVE,,1795,RDW open data 2026-12; mass in running order
+,XA31,BMW 525D,,1722,RDW open data 2026-12; mass in running order
+,XA51,BMW 530d,,1765,RDW open data 2026-12; mass in running order
+,XA71,BMW 535D,230,1800,RDW open data 2026-12; mass in running order
+,XA91,BMW 535D XDRIVE,230,1870,RDW open data 2026-12; mass in running order
+,XB11,BMW 535D XDRIVE,230,1970,RDW open data 2026-12; mass in running order
+,XB31,BMW 525D,,1822,RDW open data 2026-12; mass in running order
+,XB51,BMW 530d,,1865,RDW open data 2026-12; mass in running order
+,XB71,BMW 535D,230,1900,RDW open data 2026-12; mass in running order
+,XB91,BMW 525D XDRIVE,,1895,RDW open data 2026-12; mass in running order
+,XC01,BMW 5ER GRAN TURISMO REIHE,,1950,RDW open data 2026-12; mass in running order
+,XC21,BMW 530d xDrive,190,2085,RDW open data 2026-12; mass in running order
+,XC41,BMW 535D XDRIVE,230,2115,RDW open data 2026-12; mass in running order
+,XC61,BMW 5ER GRAN TURISMO REIHE,,2015,RDW open data 2026-12; mass in running order
+,XC81,BMW 535D,230,2045,RDW open data 2026-12; mass in running order
+,XD11,MINI John Cooper Works,160,1492,RDW open data 2026-12; mass in running order
+,XD31,MINI COOPER D,82,1410,RDW open data 2026-12; mass in running order
+,XD51,MINI COOPER D COUNTRYMAN ALL4,82,1485,RDW open data 2026-12; mass in running order
+,XD71,MINI COOPER ALL4,90,1465,RDW open data 2026-12; mass in running order
+,XE51,MINI COOPER D CLUBMAN,82,1290,RDW open data 2026-12; mass in running order
+,XF31,MINI COOPER D CABRIO,82,1300,RDW open data 2026-12; mass in running order
+,XF32,MINI COOPER D CABRIO,82,1300,RDW open data 2026-12; mass in running order
+,XG11,BMW 520i,,1678,RDW open data 2026-12; mass in running order
+,XG12,BMW 520i,,1678,RDW open data 2026-12; mass in running order
+,XG31,BMW 528I,180,1690,RDW open data 2026-12; mass in running order
+,XH31,BMW 528I XDRIVE,180,1780,RDW open data 2026-12; mass in running order
+,XH71,BMW 530i,200,1720,RDW open data 2026-12; mass in running order
+,XJ11,MINI Clubman Cooper S ALL4,,1568,RDW open data 2026-12; mass in running order
+,XK31,MINI CLUBMAN ONE D,85,1452,RDW open data 2026-12; mass in running order
+,XK51,MINI Clubman Cooper D,,1488,RDW open data 2026-12; mass in running order
+,XK71,MINI CLUBMAN COOPER SD,,1525,RDW open data 2026-12; mass in running order
+,XK91,MINI CLUBMAN COOPER SD ALL4,,1585,RDW open data 2026-12; mass in running order
+,XL11,BMW 520i,,1785,RDW open data 2026-12; mass in running order
+,XL31,BMW 528I,180,1795,RDW open data 2026-12; mass in running order
+,XL32,BMW 528I,180,1795,RDW open data 2026-12; mass in running order
+,XL51,BMW 528I XDRIVE,180,1880,RDW open data 2026-12; mass in running order
+,XM51,MINI Cooper,100,1175,RDW open data 2026-12; mass in running order
+,XM71,MINI Cooper S,,1242,RDW open data 2026-12; mass in running order
+,XM91,MINI John Cooper Works,170,1288,RDW open data 2026-12; mass in running order
+,XM92,MINI John Cooper Works,170,1288,RDW open data 2026-12; mass in running order
+,XN11,MINI ONE D,70,1190,RDW open data 2026-12; mass in running order
+,XN31,MINI COOPER D,85,1218,RDW open data 2026-12; mass in running order
+,XN71,MINI One,75,1180,RDW open data 2026-12; mass in running order
+,XN91,MINI COOPER SD,,1258,RDW open data 2026-12; mass in running order
+,XP11,MINI One,55,1160,RDW open data 2026-12; mass in running order
+,XP31,MINI Cooper SE,,1440,RDW open data 2026-12; mass in running order
+,XP91,MINI One,55,1200,RDW open data 2026-12; mass in running order
+,XR11,MINI One,75,1218,RDW open data 2026-12; mass in running order
+,XR31,MINI Cooper,100,1212,RDW open data 2026-12; mass in running order
+,XR51,MINI Cooper S,,1282,RDW open data 2026-12; mass in running order
+,XR52,MINI Cooper S,141,1282,RDW open data 2026-12; mass in running order
+,XR91,MINI John Cooper Works,170,1320,RDW open data 2026-12; mass in running order
+,XS11,MINI One,75,1238,RDW open data 2026-12; mass in running order
+,XS51,MINI Cooper,100,1235,RDW open data 2026-12; mass in running order
+,XS52,MINI Cooper,100,1235,RDW open data 2026-12; mass in running order
+,XS71,MINI Cooper S,,1305,RDW open data 2026-12; mass in running order
+,XS91,MINI One,55,1225,RDW open data 2026-12; mass in running order
+,XT11,MINI ONE D,70,1250,RDW open data 2026-12; mass in running order
+,XT31,MINI COOPER D,85,1272,RDW open data 2026-12; mass in running order
+,XT32,MINI COOPER D,85,1272,RDW open data 2026-12; mass in running order
+,XT71,MINI COOPER SD,,1315,RDW open data 2026-12; mass in running order
+,XT91,MINI One,55,1255,RDW open data 2026-12; mass in running order
+,XU51,MINI One,75,1270,RDW open data 2026-12; mass in running order
+,XU71,MINI Cooper,100,1265,RDW open data 2026-12; mass in running order
+,XU91,MINI Cooper S,,1335,RDW open data 2026-12; mass in running order
+,XV11,MINI ONE D,70,1280,RDW open data 2026-12; mass in running order
+,XV31,MINI COOPER D,85,1292,RDW open data 2026-12; mass in running order
+,XV51,MINI COOPER SD,,1370,RDW open data 2026-12; mass in running order
+,XW11,BMW X4 xDrive20i,135,1812,RDW open data 2026-12; mass in running order
+,XW31,BMW X4 XDRIVE28I,180,1845,RDW open data 2026-12; mass in running order
+,XW51,BMW X4 XDRIVE35I,225,1892,RDW open data 2026-12; mass in running order
+,XW71,BMW X4 M40i,265,1918,RDW open data 2026-12; mass in running order
+,XX11,BMW X4 xDrive20d,,1815,RDW open data 2026-12; mass in running order
+,XX31,BMW X4 xDrive30d,,1898,RDW open data 2026-12; mass in running order
+,XX51,BMW X4 XDRIVE35D,230,1938,RDW open data 2026-12; mass in running order
+,XX91,MINI John Cooper Works GP,225,1330,RDW open data 2026-12; mass in running order
+,XY11,MINI ONE D,70,1225,RDW open data 2026-12; mass in running order
+,XY31,MINI COOPER D,85,1250,RDW open data 2026-12; mass in running order
+,XY51,MINI COOPER SD,,1315,RDW open data 2026-12; mass in running order
+,XZ01,Rolls-Royce WRAITH,,2435,RDW open data 2026-12; mass in running order
+,XZ81,Rolls-Royce DAWN,,2635,RDW open data 2026-12; mass in running order
+,YA01,BMW ACTIVEHYBRID 7,,2045,RDW open data 2026-12; mass in running order
+,YA41,BMW 760I,400,2182,RDW open data 2026-12; mass in running order
+,YA61,BMW 740I,235,1900,RDW open data 2026-12; mass in running order
+,YA81,BMW 750I,330,2015,RDW open data 2026-12; mass in running order
+,YB01,BMW 740d xDrive,230,2015,RDW open data 2026-12; mass in running order
+,YB61,BMW 750i xDrive,330,2075,RDW open data 2026-12; mass in running order
+,YB81,BMW 750D XDRIVE,280,2070,RDW open data 2026-12; mass in running order
+,YC21,BMW 730d,,1915,RDW open data 2026-12; mass in running order
+,YC41,BMW 730d xDrive,,1985,RDW open data 2026-12; mass in running order
+,YC81,BMW 740D,230,1940,RDW open data 2026-12; mass in running order
+,YE01,BMW ACTIVEHYBRID 7 L,,2070,RDW open data 2026-12; mass in running order
+,YE41,BMW 740LI,235,1920,RDW open data 2026-12; mass in running order
+,YE81,BMW 750LI,330,2035,RDW open data 2026-12; mass in running order
+,YF61,BMW 750LD XDRIVE,280,2095,RDW open data 2026-12; mass in running order
+,YF81,BMW 750Li xDrive,330,2110,RDW open data 2026-12; mass in running order
+,YG01,BMW 760LI,400,2260,RDW open data 2026-12; mass in running order
+,YG41,BMW 730LD,,1950,RDW open data 2026-12; mass in running order
+,YH11,BMW X2 sDrive18i,,1488,RDW open data 2026-12; mass in running order
+,YH31,BMW X2 sDrive20i,,1540,RDW open data 2026-12; mass in running order
+,YH51,BMW X2 xDrive20i,,1628,RDW open data 2026-12; mass in running order
+,YK11,BMW X2 SDRIVE16D,85,1560,RDW open data 2026-12; mass in running order
+,YK51,BMW X2 sDrive18d,,1595,RDW open data 2026-12; mass in running order
+,YK71,BMW X2 XDRIVE18D,,1668,RDW open data 2026-12; mass in running order
+,YK91,BMW X2 SDRIVE20D,,1618,RDW open data 2026-12; mass in running order
+,YL11,BMW X2 XDRIVE20D,,1678,RDW open data 2026-12; mass in running order
+,YL31,BMW X2 xDrive25d,170,1660,RDW open data 2026-12; mass in running order
+,YM11,BMW 650I XDRIVE,330,1930,RDW open data 2026-12; mass in running order
+,YM31,BMW 640d xDrive,230,1870,RDW open data 2026-12; mass in running order
+,YM91,BMW 650I,330,1870,RDW open data 2026-12; mass in running order
+,YN11,BMW X2 M35i,225,1688,RDW open data 2026-12; mass in running order
+,YN51,BMW X2 xDrive25d,170,1695,RDW open data 2026-12; mass in running order
+,YN91,BMW X2 xDrive25e,,1805,RDW open data 2026-12; mass in running order
+,YP11,BMW 650I XDRIVE,330,2055,RDW open data 2026-12; mass in running order
+,YP31,BMW 640d xDrive,230,2005,RDW open data 2026-12; mass in running order
+,YP51,BMW 640i xDrive,235,1985,RDW open data 2026-12; mass in running order
+,YP91,BMW 650I,330,2015,RDW open data 2026-12; mass in running order
+,YS31,MINI Countryman Cooper,100,1452,RDW open data 2026-12; mass in running order
+,YS51,MINI Countryman Cooper ALL4,100,1538,RDW open data 2026-12; mass in running order
+,YS91,MINI Countryman Cooper S,,1520,RDW open data 2026-12; mass in running order
+,YT11,MINI Countryman Cooper S ALL4,,1595,RDW open data 2026-12; mass in running order
+,YT71,MINI COUNTRYMAN ONE D,85,1460,RDW open data 2026-12; mass in running order
+,YT91,MINI COUNTRYMAN COOPER D,,1492,RDW open data 2026-12; mass in running order
+,YU11,MINI COUNTRYMAN COOPER D ALL4,,1568,RDW open data 2026-12; mass in running order
+,YU31,MINI COUNTRYMAN COOPER SD,,1540,RDW open data 2026-12; mass in running order
+,YU51,MINI Countryman Cooper SD ALL4,,1610,RDW open data 2026-12; mass in running order
+,YU71,MINI Countryman Cooper SE ALL4,,1755,RDW open data 2026-12; mass in running order
+,YV71,MINI Countryman One,75,1450,RDW open data 2026-12; mass in running order
+,YV91,MINI Countryman JCW ALL4,170,1622,RDW open data 2026-12; mass in running order
+,YW11,MINI Countryman One,75,1470,RDW open data 2026-12; mass in running order
+,YW31,MINI Countryman Cooper,100,1475,RDW open data 2026-12; mass in running order
+,YW32,MINI Countryman Cooper,100,1475,RDW open data 2026-12; mass in running order
+,YW51,MINI Countryman Cooper ALL4,100,1558,RDW open data 2026-12; mass in running order
+,YW71,MINI Countryman Cooper S,,1532,RDW open data 2026-12; mass in running order
+,YX11,MINI Countryman Cooper S ALL4,,1628,RDW open data 2026-12; mass in running order
+,YY31,MINI COUNTRYMAN COOPER D,,1552,RDW open data 2026-12; mass in running order
+,YY51,MINI COUNTRYMAN COOPER D ALL4,,1620,RDW open data 2026-12; mass in running order
+,YY71,MINI COUNTRYMAN COOPER SD,,1592,RDW open data 2026-12; mass in running order
+,YY91,MINI Countryman Cooper SD ALL4,,1658,RDW open data 2026-12; mass in running order
+,YZ11,MINI COUNTRYMAN ONE D,85,1518,RDW open data 2026-12; mass in running order
+,YZ91,MINI Countryman JCW ALL4,225,1675,RDW open data 2026-12; mass in running order
+,ZA31,MINI One,72,1355,RDW open data 2026-12; mass in running order
+,ZA32,MINI One,72,1355,RDW open data 2026-12; mass in running order
+,ZB31,MINI Cooper,,1355,RDW open data 2026-12; mass in running order
+,ZB32,MINI,,1355,RDW open data 2026-12; mass in running order
+,ZB51,MINI COOPER ALL4,,1420,RDW open data 2026-12; mass in running order
+,ZB71,MINI COOPER SD,,1410,RDW open data 2026-12; mass in running order
+,ZC31,MINI Cooper S,,1398,RDW open data 2026-12; mass in running order
+,ZC51,MINI COOPER S COUNTRYMAN ALL4,,1472,RDW open data 2026-12; mass in running order
+,ZC52,MINI COOPER S COUNTRYMAN ALL4,,1472,RDW open data 2026-12; mass in running order
+,ZD11,MINI ONE D,66,1385,RDW open data 2026-12; mass in running order
+,ZD31,MINI COOPER D,82,1385,RDW open data 2026-12; mass in running order
+,ZD51,MINI COOPER D COUNTRYMAN ALL4,82,1460,RDW open data 2026-12; mass in running order
+,ZD71,MINI COOPER SD ALL4,,1488,RDW open data 2026-12; mass in running order
+,ZE31,MINI ONE CLUBMAN,72,1230,RDW open data 2026-12; mass in running order
+,ZE32,MINI ONE CLUBMAN,72,1230,RDW open data 2026-12; mass in running order
+,ZF31,MINI COOPER CLUBMAN,,1235,RDW open data 2026-12; mass in running order
+,ZG31,MINI COOPER S CLUBMAN,,1292,RDW open data 2026-12; mass in running order
+,ZG91,MINI JOHN COOPER WORKS CLUBMAN,155,1280,RDW open data 2026-12; mass in running order
+,ZH11,MINI ONE D CLUBMAN,66,1260,RDW open data 2026-12; mass in running order
+,ZH51,MINI COOPER D CLUBMAN,82,1260,RDW open data 2026-12; mass in running order
+,ZH71,MINI COOPER SD CLUBMAN,,1320,RDW open data 2026-12; mass in running order
+,ZM31,MINI ONE CABRIO,72,1255,RDW open data 2026-12; mass in running order
+,ZN31,MINI COOPER CABRIO,,1260,RDW open data 2026-12; mass in running order
+,ZN32,MINI COOPER CABRIO,,1260,RDW open data 2026-12; mass in running order
+,ZP31,MINI COOPER S CABRIO,,1318,RDW open data 2026-12; mass in running order
+,ZP91,MINI JOHN COOPER WORKS CABRIO,155,1305,RDW open data 2026-12; mass in running order
+,ZP92,MINI JOHN COOPER WORKS CABRIO,155,1305,RDW open data 2026-12; mass in running order
+,ZR31,MINI COOPER D CABRIO,82,1275,RDW open data 2026-12; mass in running order
+,ZR32,MINI COOPER D CABRIO,82,1275,RDW open data 2026-12; mass in running order
+,ZR71,MINI COOPER SD CABRIO,,1332,RDW open data 2026-12; mass in running order
+,ZV41,BMW X5 XDRIVE35I,,2145,RDW open data 2026-12; mass in running order
+,ZV81,BMW X5 XDRIVE50I,,,RDW open data 2026-12; mass in running order
+,ZW41,BMW X5 xDrive30d,,2168,RDW open data 2026-12; mass in running order
+,ZW61,BMW X5 xDrive40d,225,2185,RDW open data 2026-12; mass in running order
+,ZW81,BMW X5 M50d,280,2225,RDW open data 2026-12; mass in running order
