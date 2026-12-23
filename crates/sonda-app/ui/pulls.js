@@ -63,12 +63,21 @@ function pullTrace(whole, pull) {
   };
 }
 
+// The estimate of power in an open pull is joined from a few points. Under this
+// many of them each is drawn, so that the line is not read as measured throughout.
+const DOTTED_UNDER = 30;
+
+function dotted(trace) {
+  const readings = trace.actual.filter((value) => !isMissing(value)).length;
+  return { ...trace, dotted: readings < DOTTED_UNDER };
+}
+
 // The analysis of one pull: every trace cut to it. A trace with no sample there is
 // left out, so its panel is not drawn empty. A break in a line is a row, not a sample.
 function pullData(data, pull) {
   const cut = (trace) => pullTrace(trace, pull);
   const held = (trace) => trace.actual.some((value) => !isMissing(value));
-  const power = data.power && data.power.trace ? cut(data.power.trace) : null;
+  const power = data.power && data.power.trace ? dotted(cut(data.power.trace)) : null;
   return {
     ...data, traces: data.traces.map(cut).filter(held), dropped: droppedPanels([pull]),
     power: data.power && { ...data.power, trace: power && held(power) ? power : null },

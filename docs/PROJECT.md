@@ -293,7 +293,8 @@ App:
 - Each pull has its own `traces` in the report: the charted values round it as
   they were read, by the id of their trace. The traces of the whole recording
   are thinned to about 800 points, which over a long drive leaves a pull with a
-  handful; an open pull is drawn from its own. The estimate of power has none.
+  handful; an open pull is drawn from its own. The estimate of power has none,
+  and in an open pull each of its points is drawn when there are under 30.
 - The window shows the drop (`ui/drops.js`) as the design system's ScreenPad sets
   out. The summary has two rows, the pulls with a drop and the pulls with a
   deviation, each with its own shape, and never says nought for a check that

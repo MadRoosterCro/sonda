@@ -123,9 +123,9 @@ function panelRow(t, panel, chart) {
   const name = el("span", "sd-pick__l", panel.label);
   name.append(el("small", "", panelNote(t, panel)));
   const aside = el("span");
+  if (panel.falls) aside.append(status("danger", t.drop.short));
   if (panel.deviates) aside.append(status("danger", t.deviation));
-  else if (panel.falls) aside.append(status("danger", t.drop.short));
-  else if (locked) aside.append(el("span", "caption muted", t.panelLast));
+  if (!panel.marked && locked) aside.append(el("span", "caption muted", t.panelLast));
   item.append(box, name, aside);
   item.addEventListener("click", (event) => {
     if (event.target !== box && !box.disabled) box.click();

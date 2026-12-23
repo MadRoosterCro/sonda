@@ -217,7 +217,7 @@ function panelCanvas(t, panel, view) {
 // Waits for every face the picture is written in. A face the screen has not shown
 // yet is not loaded by itself, and a canvas does not wait for it.
 async function pictureFonts(about, colors) {
-  const told = about.said.flatMap((line) => Object.values(line));
+  const told = about.said.flatMap((line) => Object.values(line)).filter(Boolean);
   const texts = [...Object.values(about), ...told];
   const said = texts.filter((value) => typeof value === "string").join(" ");
   const names = about.panels.flatMap((panel) => [panel.label, panel.unit]).join(" ");
@@ -291,11 +291,12 @@ function drawBand(ctx, t, about, top, [room, font, color]) {
   ctx.restore();
 }
 
-// A sentence under the charts: what it is of in bold, then where and how far.
+// A sentence under the charts: what it is of in bold, when it has that, then where
+// and how far.
 function drawSaid(ctx, line, top, colors) {
   const m = PICTURE;
   const y = top + m.textLine / 2;
-  const lead = `${line.lead}: `;
+  const lead = line.lead ? `${line.lead}: ` : "";
   pictureText(ctx, lead, m.pad, y, `600 ${m.textSize}px ${colors.font}`, colors.ink);
   const x = m.pad + ctx.measureText(lead).width;
   pictureText(ctx, line.text, x, y, `400 ${m.textSize}px ${colors.font}`, colors.ink);

@@ -155,6 +155,15 @@ test("the summary counts deviations and values, and names the largest", () => {
   assert.equal(three.count, 3);
   assert.equal(three.facts[1].n, "1");
   assert.equal(three.detail, "largest: boost pressure \u221261%");
+  // a drop is not said to stand without a deviation when one is outside the pulls
+  const rail = { id: "rail", before: 2, after: 1, percent: 50 };
+  const far = [{ from: 10, to: 16, drop: fallen(13, [rail]) }];
+  assert.equal(told(en, [{ ...boost, label: "Boost pressure" }], "en", far).facts[1].n, "0");
+  assert.equal(
+    told(en, [{ ...boost, label: "Boost pressure" }], "en", far).detail,
+    "largest: boost pressure \u221261%",
+  );
+  assert.ok(told(en, [calm], "en", far).detail.startsWith(en.drop.dropNoDeviation));
   assert.deepEqual(counted(hr, [egr, calm], "hr"), {
     count: 1, said: "odstupanje na 1 veličini", detail: "najveće: EGR +38 %",
   });
@@ -868,6 +877,14 @@ test("one pull is cut from the recording with its seconds counted from its start
   // a deviation that begins before the shown seconds is cut to them, others are left out
   assert.deepEqual(cut.traces[0].gaps, [{ from: -1, to: 1, percent: -30 }]);
   assert.deepEqual(plain(ui("pullSpan")(pull)), [-1, 5]);
+  // the estimate of power says when it is joined from so few points that each is drawn
+  const few = { id: "wheel_power", t: [10, 11, 12], actual: [1, null, 2], gaps: [] };
+  const many = { ...few, t: Array.from({ length: 40 }, (_, i) => 10 + i / 10) };
+  many.actual = many.t.map(() => 1);
+  const power = (one) => ui("pullData")({ traces: [], power: { trace: one } }, pull).power.trace;
+  assert.equal(power(few).dotted, true);
+  assert.equal(power(many).dotted, false);
+  assert.equal(ui("DOTTED_UNDER"), 30);
   // the pull's own readings stand in for the thinned ones of the whole recording
   const own = { t: [9.5, 10, 10.5, 11, 16], actual: [2, 3, 3.5, 4, 9], setpoint: [1, 1, 1, 1, 1] };
   const dense = plain(ui("pullTrace")(trace, { ...pull, traces: { boost: own } }));
@@ -1089,13 +1106,13 @@ test("a deviation belongs to the pull it touches, or to none", () => {
   const t = ui("STRINGS").hr.analysis;
   const entry = { trace: { label: "Tlak punjenja" }, gap: { from: 21.5, to: 24 }, pull: 1 };
   const place = (one) => plain(ui("findingPlace")(t, one, pulls, "hr"));
-  const named = "Odstupanje \u00b7 Tlak punjenja";
-  assert.deepEqual(place(entry), [`vuča 2 \u00b7 ${named}`, "1,5\u20134 s"]);
-  assert.deepEqual(place({ ...entry, pull: -1 }), [named, "21,5\u201324 s"]);
+  const named = "Tlak punjenja";
+  assert.deepEqual(place(entry), ["vuča 2 \u00b7 Odstupanje \u00b7 1,5\u20134 s", named]);
+  assert.deepEqual(place({ ...entry, pull: -1 }), ["Odstupanje \u00b7 21,5\u201324 s", named]);
   // a drop is told by the value that fell furthest, at its second within the pull
   const falls = [{ id: "boost", percent: 13 }, { id: "maf", percent: 24.4 }];
   const drop = { drop: { state: "drop", at: 23.6, falls }, pull: 1, at: 23.6 };
-  assert.deepEqual(place(drop), ["vuča 2 \u00b7 Pad \u00b7 Protok zraka", "3,6 s"]);
+  assert.deepEqual(place(drop), ["vuča 2 \u00b7 Pad \u00b7 3,6 s", "Protok zraka"]);
   assert.equal(ui("findingPercent")(drop, "hr").replace(/\u00a0/g, " "), "\u221224 %");
   assert.equal(ui("findingPercent")(entry2(-38), "hr").replace(/\u00a0/g, " "), "\u221238 %");
 });
@@ -1138,9 +1155,19 @@ test("the summary never says nought for a drop that was not checked", () => {
   const said = (counts, deviating, lacking = []) => (
     plain(ui("summarySaid")(t, counts, deviating, lacking, "hr"))
   );
-  // why the drop came is not said: nothing here looks at what the engine asked for
-  assert.deepEqual(said(all, 0), []);
+  // a drop stands though no deviation was found; why it came is never said
+  assert.deepEqual(said(all, 0), [t.dropNoDeviation]);
   assert.deepEqual(said(all, 1), []);
+  // not when a deviation stands outside the pulls
+  assert.deepEqual(said({ ...all, gaps: 1 }, 0), []);
+  // each reason has its own sentence, the short pulls before the sparse readings
+  const mixed = { total: 9, drops: 1, checked: 3, why: { short: 1, missing: 0, sparse: 5 } };
+  assert.deepEqual(said(mixed, 2), [
+    "1 vuča je kraća od 4 s, pa pad u njoj nije provjeren.",
+    "5 vuča ima prerijetka očitanja, pa pad u njima nije provjeren.",
+  ]);
+  const sparse = { total: 3, drops: 0, checked: 0, why: { ...why, sparse: 3 } };
+  assert.deepEqual(said(sparse, 1), [t.allSparse]);
   assert.deepEqual(said({ ...all, drops: 0 }, 0), [t.nothing]);
   // nothing was checked: that nothing was found is not said
   assert.deepEqual(said(none, 0, ["rail", "maf"]), [
@@ -1175,7 +1202,8 @@ test("a pull on the strip says its drop, or why it was not checked, and its devi
   assert.deepEqual(said(fallen(3.6, falls), gaps), ["pad \u221224 %", "odstupanje \u221238 %"]);
   assert.deepEqual(said({ state: "steady" }), []);
   assert.deepEqual(said(unchecked("short")), ["pad nije provjeren: kraća od 4 s"]);
-  assert.deepEqual(said(unchecked("sparse")), ["pad nije provjeren"]);
+  assert.deepEqual(said(unchecked("sparse")), ["pad nije provjeren: prerijetka očitanja"]);
+  assert.deepEqual(said(unchecked("missing")), ["pad nije provjeren"]);
 });
 
 test("the marks under the strip stand under their pulls, apart when a pull has both", () => {
@@ -1237,7 +1265,12 @@ test("the table of a drop keeps the values that did not fall and those not recor
   const traces = [{ id: "rail", unit: "bar" }, { id: "boost", unit: "kPa" }];
   // a recorded value that could not be compared round the drop is not called missing
   const sparse = plain(ui("dropRows")(t, names, fallen(3.6, [rail]), traces, "hr"));
-  assert.deepEqual([sparse[1].said, sparse[2].said], ["pad nije provjeren", "nema u snimci"]);
+  assert.deepEqual([sparse[1].said, sparse[2].said], ["premalo očitanja", "nema u snimci"]);
+  // the two medians of a row have as many decimals as each other
+  const pair = (before, after) => plain(ui("levelPair")(before, after, "hr"));
+  assert.deepEqual(pair(2462, 1976.2), ["2.462,0", "1.976,2"]);
+  assert.deepEqual(pair(2462, 1976.04), ["2.462", "1.976"]);
+  assert.deepEqual(pair(null, 1976), ["\u2014", "1.976"]);
   const rows = plain(ui("dropRows")(t, names, fallen(3.6, [rail], [boost]), traces, "hr"));
   const told = rows.map((row) => [row.label, row.before, row.after, spaced(row.said), row.none]);
   assert.deepEqual(told, [
@@ -1282,12 +1315,36 @@ test("a picture and the print say an open pull's drop in one sentence", () => {
   const start = new Date(2026, 11, 23, 17, 40, 0);
   const rows = plain(ui("printedDrops")(names, pulls, start, "hr"));
   assert.deepEqual(rows.map((row) => row.map(spaced)), [
-    ["2", "17:41:12", "3,6 s", "tlak u railu \u221224 %, tlak punjenja \u221222 %"],
+    ["2", "17:41:12", "3,6 s", "Tlak u railu \u221224 %, Tlak punjenja \u221222 %"],
   ]);
+  // the deepest fall is named first, whatever order the values came in
+  const swapped = { ...pull, drop: fallen(75.62, [...falls].reverse()) };
+  assert.equal(ui("dropLine")(t, names, swapped, "hr").text, line.text);
+  // a picture of the whole recording says in how many pulls a drop is
+  const whole = (given) => plain(ui("dropsLine")(t, given, "hr"));
+  assert.deepEqual(whole(pulls), { lead: null, text: "Pad pod punim gasom u 1 od 2 vuča." });
+  const short = { from: 80, to: 82, drop: unchecked("short") };
+  assert.equal(whole([...pulls, short]).text, "Pad pod punim gasom u 1 od 2 provjerenih vuča.");
+  assert.equal(whole(pulls.slice(0, 1)), null);
   // the chart on paper is of the deepest fall
   const air = { id: "maf", percent: 31 };
   const deeper = { from: 90, to: 99, drop: fallen(94, [air]) };
   const deepest = plain(ui("deepestDrop")([...pulls, deeper]));
   assert.deepEqual([deepest.pull, deepest.fall.id], [2, "maf"]);
   assert.equal(ui("deepestDrop")(pulls.slice(0, 1)), null);
+});
+
+test("a dotted line has a point on every reading, another only on the lone ones", () => {
+  const colors = { actual: "#000", b: "#111", c: "#222" };
+  const values = [1, 2, null, 3, null, 4, 5];
+  const filter = (line) => {
+    const [, series] = ui("chartSeries")([line], colors);
+    return plain(series.points.filter({ data: [[], values] }, 1));
+  };
+  assert.deepEqual(filter({ dotted: true }), [0, 1, 3, 5, 6]);
+  assert.deepEqual(filter({}), [3]);
+  assert.equal(ui("chartSeries")([{}], colors)[1].points.filter({ data: [[], [1, 2]] }, 1), null);
+  // the commanded line of a value has only its lone samples too
+  const asked = ui("chartSeries")([{ setpoint: [1] }], colors)[2];
+  assert.deepEqual(plain(asked.points.filter({ data: [[], [], values] }, 2)), [3]);
 });

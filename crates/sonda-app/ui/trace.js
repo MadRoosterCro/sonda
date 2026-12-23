@@ -514,19 +514,25 @@ function lineStrokes(colors) {
 function chartSeries(lines, colors, scale = 1) {
   const quiet = { stroke: "transparent", width: 0, points: { show: false } };
   const strokes = lineStrokes(colors);
-  // no points but the samples that stand alone, which would otherwise not be seen
-  const lone = (plot, at) => {
-    const alone = loneSamples(plot.data[at]);
-    return alone.length ? alone : null;
+  // no points but the samples that stand alone, which would otherwise not be seen,
+  // and every sample of a line that says it is `dotted`
+  const marked = (line) => (plot, at) => {
+    const values = plot.data[at];
+    const every = values.map((value, index) => index).filter((index) => !isMissing(values[index]));
+    const shown = line.dotted ? every : loneSamples(values);
+    return shown.length ? shown : null;
   };
-  const drawn = (stroke) => ({
+  // a commanded line is never dotted
+  const drawn = (stroke, line = {}) => ({
     stroke,
-    points: { show: false, filter: lone, size: 2 * LONE_RADIUS * scale, width: 0, fill: stroke },
+    points: {
+      show: false, filter: marked(line), size: 2 * LONE_RADIUS * scale, width: 0, fill: stroke,
+    },
   });
   const series = [{}];
   const dash = DASH_SHAPE.map((part) => part * scale);
   lines.forEach((line, index) => {
-    series.push({ ...drawn(strokes[index]), width: LINE_WIDTH * scale });
+    series.push({ ...drawn(strokes[index], line), width: LINE_WIDTH * scale });
     if (!line.setpoint) return;
     const asked = index ? strokes[index] : colors.setpoint;
     const dashed = { ...drawn(asked), width: SETPOINT_WIDTH * scale, dash };
@@ -779,23 +785,23 @@ function steppedTime(times, time, forward, long) {
   return times[Math.min(times.length - 1, Math.max(0, index))];
 }
 
-// A finding as its row says it: the pull it is in, what kind it is and the value,
-// then its seconds, counted from the pull's start when it is in one. A drop is told
-// by the value that fell furthest.
+// A finding as the two parts of its row: the pull it is in, what kind it is and its
+// seconds, counted from the pull's start when it is in one, and then the value. A
+// drop is told by the value that fell furthest.
 function findingPlace(t, entry, pulls, locale) {
   const tenth = (value) => formatNumber(Math.round(value * 10) / 10, locale);
   const pull = pulls[entry.pull];
   const from = pull ? pull.from : 0;
-  const named = (kind, label) => (
-    [pull ? t.pullNamed(entry.pull + 1) : null, kind, label].filter(Boolean).join(DOT)
+  const first = (kind, seconds) => (
+    [pull ? t.pullNamed(entry.pull + 1) : null, kind, seconds].filter(Boolean).join(DOT)
   );
   if (entry.drop) {
     const label = t.panelNames[DROP_PANELS[worstFall(entry.drop).id]];
-    return [named(t.drop.short, label), `${tenth(entry.at - from)} s`];
+    return [first(t.drop.short, `${tenth(entry.at - from)} s`), label];
   }
   const { trace, gap } = entry;
   const range = `${tenth(gap.from - from)}\u2013${tenth(gap.to - from)} s`;
-  return [named(t.drop.deviation, trace.label), range];
+  return [first(t.drop.deviation, range), trace.label];
 }
 
 // How far off a finding is: a drop's deepest fall, a deviation's share.
@@ -804,15 +810,13 @@ function findingPercent(entry, locale) {
   return percentText(entry.gap.percent, locale);
 }
 
-// The middle of a row: the shape of its kind, the name, which gives way when the
-// row is narrow, and the seconds, which stay whole.
-function findingWhere(entry, [name, range]) {
-  const where = el("span", "dev-where");
-  where.append(
-    shapeMark(entry.drop ? "drop" : "dev"), el("span", "dev-name", name),
-    el("span", "dev-range", `\u00b7 ${range}`),
-  );
-  setTip(where, `${name}${DOT}${range}`);
+// The middle of a row: the shape of its kind with where and when, and the name of
+// the value, which goes to a line of its own when the row is narrow.
+function findingWhere(entry, [first, name]) {
+  const where = el("span", "sd-devlist__t");
+  const lead = el("span");
+  lead.append(shapeMark(entry.drop ? "drop" : "dev"), ` ${first}`);
+  where.append(lead, el("span", "sd-devlist__q", name));
   return where;
 }
 
@@ -1083,7 +1087,8 @@ function summaryOf(t, data, locale) {
   const gaps = allGaps(data.traces);
   // the car gave no setpoint: the deviation was not looked for
   const deviating = told.plain ? null : pulls.filter((pull) => gapsIn(gaps, pull).length).length;
-  const counts = dropCounts(pulls);
+  // a deviation outside every pull is one all the same
+  const counts = { ...dropCounts(pulls), gaps: gaps.length };
   const said = summarySaid(t.drop, counts, deviating, missingValues(data.traces), locale);
   return {
     count: pulls.length,

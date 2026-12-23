@@ -218,9 +218,12 @@ function analysisPicture(t, recording, pinned) {
     panels, span: seen.span, pinned, locale: t.locale,
     // the band of full throttle goes with a pull, which is drawn with a second around it
     full: at === null ? null : seen.full,
-    // the drop of an open pull is told before the largest deviation
+    // the drop of an open pull, or the drops of the whole recording, are told before
+    // the largest deviation
     said: [
-      dropLine(t.analysis.drop, t.analysis.panelNames, pulls[at], t.locale),
+      at === null
+        ? dropsLine(t.analysis.drop, pulls, t.locale)
+        : dropLine(t.analysis.drop, t.analysis.panelNames, pulls[at], t.locale),
       deviationLine(t.picture, panels, t.locale, allGaps(shownTraces(seen.data)).length),
     ].filter(Boolean),
     drops: drawnDrops(t.analysis.drop, pulls, at, t.locale),

@@ -94,9 +94,11 @@ function summaryFacts(t, counts, deviating, locale) {
   return [drop, deviation];
 }
 
+// `counts.gaps` is how many deviations the whole recording has.
 // What the figures of the summary mean, as sentences: why a check was not made,
-// and that finding nothing confirms nothing. Why a drop came is not said: whether
-// the engine asked for less is not looked at.
+// that a drop stands though no deviation was found, and that finding nothing
+// confirms nothing. Why a drop came is never said: whether the engine asked for
+// less is not looked at.
 function summarySaid(t, counts, deviating, lacking, locale) {
   const said = [];
   if (counts.why.missing) said.push(t.missing(noneOf(t, lacking.map((id) => t.values[id]))));
@@ -104,6 +106,13 @@ function summarySaid(t, counts, deviating, lacking, locale) {
   if (counts.why.short) {
     said.push(formOf((rule) => t.shortPulls(rule, short), counts.why.short, locale));
   }
+  if (counts.why.sparse === counts.total) said.push(t.allSparse);
+  else if (counts.why.sparse) {
+    const sparse = formatNumber(counts.why.sparse, locale);
+    said.push(formOf((rule) => t.sparsePulls(rule, sparse), counts.why.sparse, locale));
+  }
+  // not beside a deviation that stands outside the pulls
+  if (counts.drops && deviating === 0 && !counts.gaps) said.push(t.dropNoDeviation);
   if (counts.checked && !counts.drops && deviating === 0) said.push(t.nothing);
   return said;
 }
@@ -114,7 +123,7 @@ function pullFindings(t, pull, gaps, locale) {
   const said = [];
   if (hasDrop(pull)) said.push(t.tipDrop(fallText(worstFall(pull.drop).percent, locale)));
   if (pull.drop.state === "unchecked") {
-    said.push(pull.drop.why === "short" ? t.tipShort : t.tipUnchecked);
+    said.push({ short: t.tipShort, sparse: t.tipSparse }[pull.drop.why] || t.tipUnchecked);
   }
   if (gaps.length) {
     const worst = gaps.reduce((a, b) => (Math.abs(b.percent) > Math.abs(a.percent) ? b : a));
@@ -157,20 +166,45 @@ function secondsInto(pull, locale) {
   return formatNumber(Math.round((pull.drop.at - pull.from) * 10) / 10, locale);
 }
 
-// The values that fell in a drop, each named as inside a sentence with how far it
-// fell. `names` are the names of the panels.
-function fallsSaid(names, drop, locale) {
-  return drop.falls.map((fall) => {
-    const name = midSentence(names[DROP_PANELS[fall.id]], locale);
-    return `${name} ${fallText(fall.percent, locale)}`;
+// The values that fell in a drop with how far each fell, the deepest first.
+// `names` are the names of the panels; inside a sentence they start small.
+function fallsSaid(names, drop, locale, inSentence) {
+  return [...drop.falls].sort((a, b) => b.percent - a.percent).map((fall) => {
+    const name = names[DROP_PANELS[fall.id]];
+    const said = inSentence ? midSentence(name, locale) : name;
+    return `${said} ${fallText(fall.percent, locale)}`;
   });
+}
+
+// Under a picture of the whole recording: in how many of its pulls a drop is, of
+// those that were checked when not all were. Null when there is none.
+function dropsLine(t, pulls, locale) {
+  const counts = dropCounts(pulls);
+  if (!counts.drops) return null;
+  const figure = (value) => formatNumber(value, locale);
+  const all = counts.checked === counts.total;
+  const said = all ? t.inPulls : t.inChecked;
+  return { lead: null, text: said(figure(counts.drops), figure(counts.checked)) };
+}
+
+// A median before a drop and the one after it, written with as many decimals as
+// each other.
+function levelPair(before, after, locale) {
+  const tenths = (value) => Math.round(value * 10) / 10;
+  const whole = [before, after].every((value) => Number.isInteger(tenths(value)));
+  const digits = whole ? 0 : 1;
+  const format = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: digits, maximumFractionDigits: digits,
+  });
+  return [before, after].map((value) => (Number.isFinite(value) ? format.format(value) : DASH));
 }
 
 // The drop of an open pull as the one sentence under a picture: the values that
 // fell and how far, and when. Null when the pull has none.
 function dropLine(t, names, pull, locale) {
   if (!pull || !hasDrop(pull)) return null;
-  const said = [...fallsSaid(names, pull.drop, locale), t.after(secondsInto(pull, locale))];
+  const fell = fallsSaid(names, pull.drop, locale, true);
+  const said = [...fell, t.after(secondsInto(pull, locale))];
   return { lead: t.name, text: said.join(", ") };
 }
 
@@ -220,10 +254,10 @@ function dropRows(t, names, drop, traces, locale) {
     const held = drop.held.find((one) => one.id === id);
     const level = fall || held;
     // recorded, but read too seldom round the drop to compare: that is said as it is
-    const said = trace ? t.tipUnchecked : t.notRecorded;
+    const said = trace ? t.fewReadings : t.notRecorded;
     if (!trace || !level) return { label, before: DASH, after: DASH, said, none: true };
-    const figure = (value) => `${formatNumber(value, locale)} ${trace.unit}`;
-    const [before, after] = [figure(level.before), figure(level.after)];
+    const [before, after] = levelPair(level.before, level.after, locale)
+      .map((figure) => `${figure} ${trace.unit}`);
     if (!fall) return { label, before, after, said: t.noDrop, none: true };
     return { label, before, after, said: fallText(fall.percent, locale), none: false };
   });

@@ -295,7 +295,7 @@ function printedDrop(a, data, locale) {
   const figure = el("figure", "sd-trace");
   const head = el("div", "sd-trace__head");
   const number = formatNumber(found.pull + 1, locale);
-  const fell = `${a.drop.short} ${fallText(found.fall.percent, locale)}`;
+  const fell = a.drop.tipDrop(fallText(found.fall.percent, locale));
   const title = [trace.label, trace.unit, a.drop.inPull(number), fell].join(DOT);
   head.append(el("span", "sd-trace__title", title));
   figure.append(head, printChart(a, trace, locale, pull.drop.at - pull.from));
