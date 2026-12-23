@@ -62,7 +62,8 @@ function hatchPattern(color, ratio) {
 }
 
 // How tall the picture is and where each part starts, from what it holds.
-function pictureLayout(panels, withDeviation, withBand) {
+// `lines` is how many sentences stand under the charts.
+function pictureLayout(panels, lines, withBand) {
   const m = PICTURE;
   const head = m.pad;
   const band = head + m.titleLine + m.subLine + m.headRoom + m.headRule + m.gap;
@@ -75,10 +76,10 @@ function pictureLayout(panels, withDeviation, withBand) {
   for (let index = 0; index < panels; index += 1) tops.push(first + index * (panel + m.panelGap));
   const axis = panelHeight({ timed: true }) - panelHeight({ timed: false });
   const chartsEnd = first + panels * panel + Math.max(panels - 1, 0) * m.panelGap + axis;
-  const deviation = withDeviation ? chartsEnd + m.gap : null;
-  const foot = (withDeviation ? deviation + m.textLine : chartsEnd) + m.gap;
+  const said = lines ? chartsEnd + m.gap : null;
+  const foot = (lines ? said + lines * m.textLine : chartsEnd) + m.gap;
   const height = foot + m.footRule + m.footRoom + m.footLine + m.pad;
-  return { head, band: withBand ? band : null, tops, deviation, foot, height };
+  return { head, band: withBand ? band : null, tops, said, foot, height };
 }
 
 // A name as it stands inside a sentence: with a small first letter, unless it is an
@@ -216,7 +217,7 @@ function panelCanvas(t, panel, view) {
 // Waits for every face the picture is written in. A face the screen has not shown
 // yet is not loaded by itself, and a canvas does not wait for it.
 async function pictureFonts(about, colors) {
-  const told = Object.values(about.deviation || {});
+  const told = about.said.flatMap((line) => Object.values(line));
   const texts = [...Object.values(about), ...told];
   const said = texts.filter((value) => typeof value === "string").join(" ");
   const names = about.panels.flatMap((panel) => [panel.label, panel.unit]).join(" ");
@@ -233,7 +234,7 @@ async function drawPicture(t, about) {
   const colors = lightColors();
   await pictureFonts(about, colors);
   const banded = Boolean(about.full && about.full.length);
-  const layout = pictureLayout(about.panels.length, Boolean(about.deviation), banded);
+  const layout = pictureLayout(about.panels.length, about.said.length, banded);
   const canvas = document.createElement("canvas");
   canvas.width = m.width * m.density;
   canvas.height = layout.height * m.density;
@@ -247,6 +248,7 @@ async function drawPicture(t, about) {
   const inner = m.width - 2 * m.pad;
   const view = {
     locale: about.locale, span: about.span, nowLabel: about.nowLabel, scale,
+    drops: about.drops,
     width: inner * scale, room: nameRoom(about.panels),
     still: {
       colors, pinned: about.pinned, fill: hatchPattern(colors.danger, m.density),
@@ -257,11 +259,13 @@ async function drawPicture(t, about) {
   for (const [index, panel] of about.panels.entries()) {
     const top = layout.tops[index];
     pictureText(ctx, panelTitle(t, panel), m.pad, top + m.nameLine / 2, name, colors.muted);
-    const timed = { ...view, timed: index === about.panels.length - 1 };
+    const timed = { ...view, first: index === 0, timed: index === about.panels.length - 1 };
     const chart = await panelCanvas(t, panel, timed);
     ctx.drawImage(chart, m.pad, top + m.nameLine + m.nameRoom, inner, panelHeight(timed));
   }
-  if (about.deviation) drawDeviation(ctx, about, layout.deviation, colors);
+  about.said.forEach((line, index) => {
+    drawSaid(ctx, line, layout.said + index * m.textLine, colors);
+  });
   drawFoot(ctx, about, layout.foot, colors);
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(PNG))), PNG);
@@ -287,14 +291,14 @@ function drawBand(ctx, t, about, top, [room, font, color]) {
   ctx.restore();
 }
 
-// "Deviation:" in bold, then where and how far.
-function drawDeviation(ctx, about, top, colors) {
+// A sentence under the charts: what it is of in bold, then where and how far.
+function drawSaid(ctx, line, top, colors) {
   const m = PICTURE;
   const y = top + m.textLine / 2;
-  const lead = `${about.deviation.lead}: `;
+  const lead = `${line.lead}: `;
   pictureText(ctx, lead, m.pad, y, `600 ${m.textSize}px ${colors.font}`, colors.ink);
   const x = m.pad + ctx.measureText(lead).width;
-  pictureText(ctx, about.deviation.text, x, y, `400 ${m.textSize}px ${colors.font}`, colors.ink);
+  pictureText(ctx, line.text, x, y, `400 ${m.textSize}px ${colors.font}`, colors.ink);
 }
 
 // The button that saves the chart as a picture: an icon on the screen, an icon and

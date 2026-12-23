@@ -72,7 +72,9 @@ function rowTime(t, recording, view) {
   // the pulls are known once the recording was analysed
   if (!view.live && recording.pulls !== null) {
     const pulls = counted(t.pullCountWords, recording.pulls, view.locale);
-    node.append(el("span", "sd-item__pulls", pulls));
+    const drops = recording.drops === null
+      ? [] : [t.withDrop(formatNumber(recording.drops, view.locale))];
+    node.append(el("span", "sd-item__pulls", [pulls, ...drops].join(DOT)));
   }
   if (view.live) node.append(status("live", t.live));
   else if (recording.sim) node.append(status("caution", t.simulated));

@@ -248,8 +248,9 @@ function printChartLines(t, trace, scale) {
   ].filter(Boolean);
 }
 
-// One trace drawn for paper: a deviation is a hatched band, never a colour.
-function printChart(t, trace, locale) {
+// One trace drawn for paper: a deviation is a hatched band, never a colour, and a
+// drop a line down the chart at the second `drop`.
+function printChart(t, trace, locale, drop) {
   const box = PRINT_CHART;
   const scale = printScale(trace);
   const chart = svg("svg", { viewBox: `0 0 ${box.width} ${box.height}`, role: "img" });
@@ -271,6 +272,10 @@ function printChart(t, trace, locale) {
     const band = { class: "gap", x: from, y: box.top, width: to - from, height: floor - box.top };
     chart.append(svg("rect", band));
   }
+  if (drop !== undefined) {
+    const x = scale.x(drop);
+    chart.append(svg("line", { class: "drop", x1: x, x2: x, y1: box.top, y2: floor }));
+  }
   const seconds = (value) => `${formatNumber(Math.round(value), locale)} s`;
   chart.append(
     ...printChartLines(t, trace, scale),
@@ -280,15 +285,40 @@ function printChart(t, trace, locale) {
   return chart;
 }
 
+// The chart of the deepest drop: the value that fell furthest, over its pull, with
+// a line at the second of the drop. Null when no pull has a drop.
+function printedDrop(a, data, locale) {
+  const found = deepestDrop(data.pulls || []);
+  const pull = found && data.pulls[found.pull];
+  const trace = pull && pullData(data, pull).traces.find((one) => one.id === found.fall.id);
+  if (!trace) return null;
+  const figure = el("figure", "sd-trace");
+  const head = el("div", "sd-trace__head");
+  const number = formatNumber(found.pull + 1, locale);
+  const fell = `${a.drop.short} ${fallText(found.fall.percent, locale)}`;
+  const title = [trace.label, trace.unit, a.drop.inPull(number), fell].join(DOT);
+  head.append(el("span", "sd-trace__title", title));
+  figure.append(head, printChart(a, trace, locale, pull.drop.at - pull.from));
+  return figure;
+}
+
 function printAnalysis(t, data) {
   const a = t.analysis;
   const told = summaryOf(a, data, t.locale);
   const said = el("div");
+  const pulls = data.pulls || [];
+  // a recording with pulls is told by them, as on screen
+  const words = told.facts ? formOf(a.pullWords, pulls.length, t.locale) : told.said;
   // "3 deviations across 2 values", but "No deviations" without its nought
-  const counted = told.count ? `${formatNumber(told.count, t.locale)} ${told.said}` : told.said;
+  const counted = told.count ? `${formatNumber(told.count, t.locale)} ${words}` : words;
   const detail = told.detail ? capital(told.detail) : "";
   const closed = detail && !detail.endsWith(".") ? `${detail}.` : detail;
-  said.append(el("b", "", told.plain || counted), closed ? ` ${closed}` : "");
+  // the two rows stand between the count and what they mean
+  const facts = told.facts ? [summaryList(told.facts)] : [];
+  said.append(el("b", "", told.plain || counted), ...facts, closed ? ` ${closed}` : "");
+  const start = startOf(data.name);
+  const rows = printedDrops(a.panelNames, pulls, start, t.locale);
+  const table = rows.length ? printTable(a.drop.printed, rows, []) : null;
   const figures = printedTraces(data.traces, PRINT_CHARTS).map((trace) => {
     const figure = el("figure", "sd-trace");
     const head = el("div", "sd-trace__head");
@@ -298,8 +328,9 @@ function printAnalysis(t, data) {
     figure.append(head, printChart(a, trace, t.locale));
     return figure;
   });
-  const when = titleText(t.shelf, startOf(data.name), t.locale);
-  return printSection(`${t.print.analysis} \u00b7 ${when}`, said, ...figures);
+  const when = titleText(t.shelf, start, t.locale);
+  const deepest = printedDrop(a, data, t.locale);
+  return printSection(`${t.print.analysis} \u00b7 ${when}`, said, table, deepest, ...figures);
 }
 
 // The whole page. `results` is what the screens read. `about` holds what is known of

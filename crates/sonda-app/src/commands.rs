@@ -229,6 +229,15 @@ fn progress_json(step: &Progress) -> Value {
 ///
 /// `emit` gets each step and returns whether to go on; a stopped read saves nothing.
 /// When an earlier report of the same car is in `out`, each fault says if it is new.
+/// In how many of an analysis' pulls a drop was found, or `None` when none of them
+/// could be checked: that is not the same as none with a drop.
+pub fn drops_found(pulls: &[Value]) -> Option<u64> {
+    let state = |pull: &Value| pull["drop"]["state"].as_str().map(str::to_owned);
+    let states: Vec<String> = pulls.iter().filter_map(state).collect();
+    let checked = states.iter().any(|state| state != "unchecked");
+    checked.then(|| states.iter().filter(|state| *state == "drop").count() as u64)
+}
+
 pub fn read_faults(request: &Request, out: &Path, emit: &mut dyn FnMut(Value) -> bool) -> Reply {
     let (options, mut session) = connect(request)?;
     let mut report =
@@ -1030,6 +1039,18 @@ mod tests {
             None
         );
         assert_eq!(recording_name(&json!({ "kind": "recording" })), None);
+    }
+
+    #[test]
+    fn the_pulls_with_a_drop_are_counted_only_where_one_was_checked() {
+        let pull = |state: &str| json!({ "drop": { "state": state } });
+        assert_eq!(
+            drops_found(&[pull("drop"), pull("steady"), pull("drop")]),
+            Some(2)
+        );
+        assert_eq!(drops_found(&[pull("steady"), pull("unchecked")]), Some(0));
+        assert_eq!(drops_found(&[pull("unchecked"), pull("unchecked")]), None);
+        assert_eq!(drops_found(&[]), None);
     }
 
     #[test]

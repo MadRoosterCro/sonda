@@ -218,9 +218,12 @@ function analysisPicture(t, recording, pinned) {
     panels, span: seen.span, pinned, locale: t.locale,
     // the band of full throttle goes with a pull, which is drawn with a second around it
     full: at === null ? null : seen.full,
-    deviation: deviationLine(
-      t.picture, panels, t.locale, allGaps(shownTraces(seen.data)).length,
-    ),
+    // the drop of an open pull is told before the largest deviation
+    said: [
+      dropLine(t.analysis.drop, t.analysis.panelNames, pulls[at], t.locale),
+      deviationLine(t.picture, panels, t.locale, allGaps(shownTraces(seen.data)).length),
+    ].filter(Boolean),
+    drops: drawnDrops(t.analysis.drop, pulls, at, t.locale),
     footLeft: [recording.name, sampleText(recording, t.locale)].filter(Boolean).join(DOT),
     footRight: pictureStamp(t),
   };
@@ -470,8 +473,10 @@ async function analyse(name) {
   else state.results.analysis = data;
   // the core notes the same for the next start
   const listed = recordingNamed(name);
-  if (listed && data && data.pulls && listed.pulls !== data.pulls.length) {
-    listed.pulls = data.pulls.length;
+  const drops = data && data.pulls ? dropsListed(data.pulls) : null;
+  const news = (pulls) => listed.pulls !== pulls.length || listed.drops !== drops;
+  if (listed && data && data.pulls && news(data.pulls)) {
+    [listed.pulls, listed.drops] = [data.pulls.length, drops];
     drawShelf(true);
   }
   shelf.lang = lang;

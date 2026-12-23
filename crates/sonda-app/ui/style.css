@@ -166,6 +166,10 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 /* The way to Settings beside the button that starts a recording. */
 #rec-rate { align-self: center; }
 #rec-rate a { color: var(--signal-strong); }
+/* The summary's facts and what they mean stand beside the count of pulls. */
+.sd-summary:has(.sd-summary__facts) { align-items: start; }
+.sd-summary__facts + .sd-summary__d { grid-column: 2; }
+.dev-where .sd-mark { align-self: center; }
 /* A mark under a figure of a recording is as wide as its words. */
 .sd-rec .sd-status { align-self: flex-start; justify-self: start; }
 /* The state of a recording beside the title of its screen. */
@@ -204,7 +208,7 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
    its heading has no room for the hint. */
 .sd-pulls { container-type: inline-size; }
 @container (max-width: 520px) {
-  .sd-pulls__head span { display: none; }
+  .sd-pulls__head span:not(.sd-pulls__legend) { display: none; }
 }
 /* a deviation stays on one line: its name is cut short before its seconds part */
 .dev-where { display: flex; gap: var(--space-1); min-width: 0; white-space: nowrap; }

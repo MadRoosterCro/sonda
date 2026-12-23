@@ -379,7 +379,7 @@ fn analyse_recording(
     if let Some(pulls) = report["pulls"].as_array() {
         let library = app.state::<Library>();
         let mut figures = library.figures.lock().unwrap_or_else(|e| e.into_inner());
-        figures.note_pulls(&name, pulls.len() as u64);
+        figures.note_pulls(&name, pulls.len() as u64, commands::drops_found(pulls));
     }
     Ok(report)
 }

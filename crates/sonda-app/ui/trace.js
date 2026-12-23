@@ -661,6 +661,7 @@ function chartOptions(t, lines, view, onMoment) {
       for (const line of lines.filter((one) => one.setpoint)) {
         drawGaps(plot, line, colors, locale);
       }
+      drawDrops(plot, lines, view, colors);
       if (lines.length > 1) drawNames(plot, t, lines, colors, locale);
       else drawLabels(plot, t, lines[0], colors, locale);
       const time = cursorTime(plot, lines[0].t);
@@ -778,46 +779,62 @@ function steppedTime(times, time, forward, long) {
   return times[Math.min(times.length - 1, Math.max(0, index))];
 }
 
-// The list of marked stretches beside the large charts. A click goes to one.
-// A deviation as its row says it: the pull it is in and the value, then its seconds,
-// counted from the pull's start when it is in one.
-function gapPlace(t, entry, pulls, locale) {
+// A finding as its row says it: the pull it is in, what kind it is and the value,
+// then its seconds, counted from the pull's start when it is in one. A drop is told
+// by the value that fell furthest.
+function findingPlace(t, entry, pulls, locale) {
   const tenth = (value) => formatNumber(Math.round(value * 10) / 10, locale);
-  const { trace, gap } = entry;
   const pull = pulls[entry.pull];
   const from = pull ? pull.from : 0;
+  const named = (kind, label) => (
+    [pull ? t.pullNamed(entry.pull + 1) : null, kind, label].filter(Boolean).join(DOT)
+  );
+  if (entry.drop) {
+    const label = t.panelNames[DROP_PANELS[worstFall(entry.drop).id]];
+    return [named(t.drop.short, label), `${tenth(entry.at - from)} s`];
+  }
+  const { trace, gap } = entry;
   const range = `${tenth(gap.from - from)}\u2013${tenth(gap.to - from)} s`;
-  const name = pull ? [t.pullNamed(entry.pull + 1), trace.label].join(DOT) : trace.label;
-  return [name, range];
+  return [named(t.drop.deviation, trace.label), range];
 }
 
-// The middle of a row: the name gives way when the row is narrow, the seconds stay
-// whole.
-function gapWhere([name, range]) {
+// How far off a finding is: a drop's deepest fall, a deviation's share.
+function findingPercent(entry, locale) {
+  if (entry.drop) return fallText(worstFall(entry.drop).percent, locale);
+  return percentText(entry.gap.percent, locale);
+}
+
+// The middle of a row: the shape of its kind, the name, which gives way when the
+// row is narrow, and the seconds, which stay whole.
+function findingWhere(entry, [name, range]) {
   const where = el("span", "dev-where");
-  where.append(el("span", "dev-name", name), el("span", "dev-range", `\u00b7 ${range}`));
+  where.append(
+    shapeMark(entry.drop ? "drop" : "dev"), el("span", "dev-name", name),
+    el("span", "dev-range", `\u00b7 ${range}`),
+  );
   setTip(where, `${name}${DOT}${range}`);
   return where;
 }
 
-// `gaps` are the deviations of the whole recording, each with the index of its
-// pull, or -1. `goTo` takes the one that was clicked.
-function gapPane(t, gaps, pulls, locale, goTo) {
+// The list of findings beside the charts: the deviations and the drops of the whole
+// recording, each with the index of its pull, or -1. `goTo` takes the one that was
+// clicked.
+function findingPane(t, found, pulls, locale, goTo) {
   const pane = el("section", "sd-pane shelf-flat");
   const head = el("div", "sd-pane__head");
   const row = el("div", "sd-pane__row");
-  const count = formatNumber(gaps.length, locale);
-  row.append(el("span", "sd-pane__title", `${t.deviations} \u00b7 ${count}`));
+  const count = formatNumber(found.length, locale);
+  row.append(el("span", "sd-pane__title", `${t.drop.findings} \u00b7 ${count}`));
   head.append(row);
   const list = el("ul", "sd-devlist");
-  list.setAttribute("aria-label", t.deviations);
-  gaps.forEach((entry, index) => {
+  list.setAttribute("aria-label", t.drop.findings);
+  found.forEach((entry, index) => {
     const item = el("li");
     if (goTo) item.tabIndex = 0;
     item.append(
       el("span", "sd-devlist__n", String(index + 1)),
-      gapWhere(gapPlace(t, entry, pulls, locale)),
-      el("span", "sd-devlist__v", percentText(entry.gap.percent, locale)),
+      findingWhere(entry, findingPlace(t, entry, pulls, locale)),
+      el("span", "sd-devlist__v", findingPercent(entry, locale)),
     );
     list.append(item);
     // without a chart there is nowhere to go: the row is only read
@@ -885,8 +902,8 @@ function stackedPanels(t, shown, view, onTime) {
   const panels = el("div", "trace-panels");
   const roomy = { ...view, room: view.room || nameRoom(shown) };
   const charts = shown.map((panel, index) => {
-    const timed = index === shown.length - 1;
-    const { holder, chart } = chartHolder(t, panel, { ...roomy, timed }, onTime);
+    const [first, timed] = [index === 0, index === shown.length - 1];
+    const { holder, chart } = chartHolder(t, panel, { ...roomy, first, timed }, onTime);
     panels.append(panelLabel(t, panel), holder);
     return chart;
   });
@@ -965,17 +982,19 @@ function panelFigure(t, data, common, chart) {
   const seen = chartView(data, chart);
   const all = recordingPanels(t, seen.data);
   const shown = drawnPanels(all, chart.shown, chart.large ? PANEL_MAX : PANELS_SMALL);
-  const view = { locale: common.locale, span: seen.span };
+  const pulls = data.pulls || [];
+  const drops = drawnDrops(t.drop, pulls, chart.pull, common.locale);
+  const view = { locale: common.locale, span: seen.span, drops };
   if (shown.length) view.room = readRoom(t, shown, common.locale);
   const figure = el("figure", chart.large ? "sd-trace sd-trace--expanded" : "sd-trace");
   const [head, tools] = chartHead(t, data, chart, common.locale);
   const size = sizeButton(t, chart.large ? "collapse" : "expand", chart.resize);
   const gaps = recordingGaps(data);
-  const pulls = data.pulls || [];
+  const found = findingsOf(gaps, pulls);
   if (!shown.length) {
     tools.append(size);
     figure.append(head, emptyPanels(t));
-    if (gaps.length) figure.append(gapPane(t, gaps, pulls, common.locale, null));
+    if (found.length) figure.append(findingPane(t, found, pulls, common.locale, null));
     return figure;
   }
   const cursor = { time: null, pinned: null };
@@ -996,6 +1015,7 @@ function panelFigure(t, data, common, chart) {
   if (pulls.length) {
     const strip = {
       open: chart.pull, go: chart.setPull, start: startOf(data.name), locale: common.locale,
+      gaps,
     };
     const whole = sharedSpan(shownTraces(data));
     cursor.panels.prepend(pullStrip(t, pulls, whole, [AXIS_ROOM, view.room], strip));
@@ -1004,15 +1024,21 @@ function panelFigure(t, data, common, chart) {
   body.append(cursor.panels);
   if (chart.large) largeControls(t, shownTraces(seen.data), cursor);
   else cursor.panels.addEventListener("dblclick", chart.resize);
-  // a click on a deviation opens its pull, or puts the cursor on it when it is shown
+  // a click on a finding opens its pull, or puts the cursor on it when it is shown
   const goTo = (entry) => {
     const pull = entry.pull < 0 ? null : entry.pull;
     if (pull !== chart.pull) return chart.setPull(pull);
     // of a deviation that runs past the shown seconds, the middle of what is shown
     const within = (at) => Math.min(Math.max(at - seen.start, seen.span[0]), seen.span[1]);
-    return cursorTo(cursor, (within(entry.gap.from) + within(entry.gap.to)) / 2);
+    const [from, to] = entry.drop ? [entry.at, entry.at] : [entry.gap.from, entry.gap.to];
+    return cursorTo(cursor, (within(from) + within(to)) / 2);
   };
-  if (gaps.length) body.append(gapPane(t, gaps, pulls, common.locale, goTo));
+  if (found.length) body.append(findingPane(t, found, pulls, common.locale, goTo));
+  const open = pulls[chart.pull];
+  if (open && hasDrop(open)) {
+    const told = { traces: shownTraces(data), names: t.panelNames, locale: common.locale };
+    body.append(dropPane(t.drop, open, chart.pull, told));
+  }
   figure.append(head, body);
   framePicture(figure, common, chart.picture, chart.pictureActions);
   return figure;
@@ -1043,23 +1069,26 @@ function sharedSpan(traces) {
   return [Math.min(...times), Math.max(...times)];
 }
 
-// What the analysis counted, never a diagnosis: how many deviations in how many
-// values, and the largest. `plain` stands in where nothing could be compared.
+// What the analysis counted, never a diagnosis. A recording with pulls is told by
+// them: in how many a drop is and in how many a deviation, as `facts`, and under
+// them what that means. One without is told as a whole: how many deviations in how
+// many values, and the largest. `plain` stands in where nothing could be compared.
 function summaryOf(t, data, locale) {
   const told = deviationsSaid(t, data.traces, locale);
   const pulls = data.pulls || [];
-  // nothing could be compared: the pulls are still counted
-  if (told.plain) {
-    if (!pulls.length) return { plain: [t.noPulls, told.plain].join(DOT) };
-    const said = formOf(t.pullWords, pulls.length, locale);
-    return { count: pulls.length, said, detail: told.plain };
+  if (!pulls.length) {
+    if (told.plain) return { plain: [t.noPulls, told.plain].join(DOT) };
+    return { ...told, detail: [t.noPulls, told.detail].filter(Boolean).join(DOT) };
   }
-  // without a pull the recording is told as a whole, and that it has none
-  if (!pulls.length) return { ...told, detail: [t.noPulls, told.detail].filter(Boolean).join(DOT) };
+  const gaps = allGaps(data.traces);
+  // the car gave no setpoint: the deviation was not looked for
+  const deviating = told.plain ? null : pulls.filter((pull) => gapsIn(gaps, pull).length).length;
+  const counts = dropCounts(pulls);
+  const said = summarySaid(t.drop, counts, deviating, missingValues(data.traces), locale);
   return {
     count: pulls.length,
-    said: pullsSaid(t, allGaps(data.traces), pulls, locale),
-    detail: told.count ? told.detail : [told.said, told.detail].filter(Boolean).join(DOT),
+    facts: summaryFacts(t.drop, counts, deviating, locale),
+    detail: [...said, told.plain || told.detail].filter(Boolean).join(" "),
   };
 }
 
@@ -1085,7 +1114,7 @@ function deviationsSaid(t, traces, locale) {
 // themselves are in the list beside the charts.
 function panelOffers(t, data, chart) {
   const off = (panel) => !chart.shown.includes(panel.id) && chart.dismissed.includes(panel.id);
-  return recordingPanels(t, data).filter((panel) => panel.deviates && off(panel)).map((panel) => {
+  return recordingPanels(t, data).filter((panel) => panel.marked && off(panel)).map((panel) => {
     const show = () => chart.choose(
       { picks: chart.picks, dismissed: chart.dismissed.filter((id) => id !== panel.id) },
       "panels-open",
@@ -1103,15 +1132,15 @@ function renderAnalysis(t, data, common, chart) {
     summary = el("div", "sd-summary");
     summary.append(
       el("span", "sd-summary__n", formatNumber(told.count, common.locale)),
-      el("span", "sd-summary__t", told.said),
+      told.facts ? summaryList(told.facts) : el("span", "sd-summary__t", told.said),
       el("span", "sd-summary__d", told.detail),
     );
   }
-  const rule = el("p", "note", `${t.rule} ${t.pullRule}`);
+  const rules = howCounted(t.drop);
   const power = powerPanel(t, data, common.locale);
-  if (!data.traces.length) return [summary, rule, power, panel(el("h3", "", t.noTraces))];
+  if (!data.traces.length) return [summary, ...rules, power, panel(el("h3", "", t.noTraces))];
   const charts = panelFigure(t, data, common, chart);
-  return [summary, rule, power, charts, ...panelOffers(t, data, chart)].filter(Boolean);
+  return [summary, ...rules, power, charts, ...panelOffers(t, data, chart)].filter(Boolean);
 }
 
 // What the estimate says, or why there is none: a title, the share of the expected

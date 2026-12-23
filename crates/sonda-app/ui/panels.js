@@ -4,19 +4,24 @@
 // How many of the chosen panels the screen draws. The large view draws them all.
 const PANELS_SMALL = 2;
 
-// Every panel the core names, with its name, the traces this recording has for it
-// and whether one of them has a marked deviation.
+// Every panel the core names, with its name, the traces this recording has for it,
+// whether one of them `deviates` from its setpoint, whether one `falls` in a drop,
+// and so whether the panel is `marked`: such a panel shows itself. `data.dropped`
+// names the panels of the one pull that is shown; without it every pull counts.
 function recordingPanels(t, data) {
   const traces = shownTraces(data);
+  const dropped = data.dropped || droppedPanels(data.pulls || []);
   return data.panels.map((panel) => {
     const own = panel.traces
       .map((id) => traces.find((trace) => trace.id === id))
       .filter(Boolean)
       .map((trace) => ({ ...trace, estimate: panel.estimate }));
+    const deviates = own.some((trace) => trace.gaps.length > 0);
+    const falls = own.length > 0 && dropped.includes(panel.id);
     return {
       id: panel.id, unit: panel.unit, estimate: panel.estimate, traces: own,
       label: t.panelNames[panel.id], detail: t.panelDetails[panel.id] || null,
-      deviates: own.some((trace) => trace.gaps.length > 0),
+      deviates, falls, marked: deviates || falls,
     };
   });
 }
@@ -26,7 +31,7 @@ function recordingPanels(t, data) {
 // such a panel takes the place of the last one without a deviation. `dismissed` are
 // the panels the user turned off for this recording.
 function shownPicks(panels, picks, dismissed) {
-  const deviating = panels.filter((panel) => panel.deviates).map((panel) => panel.id);
+  const deviating = panels.filter((panel) => panel.marked).map((panel) => panel.id);
   let shown = picks.filter((id) => !dismissed.includes(id));
   for (const id of deviating.filter((one) => !dismissed.includes(one))) {
     if (shown.includes(id)) continue;
@@ -42,8 +47,8 @@ function shownPicks(panels, picks, dismissed) {
 // most, a panel with a deviation before one without, in the fixed order.
 function drawnPanels(panels, shown, limit) {
   const on = panels.filter((panel) => shown.includes(panel.id) && panel.traces.length);
-  const calm = on.filter((panel) => !panel.deviates);
-  const first = [...on.filter((panel) => panel.deviates), ...calm].slice(0, limit);
+  const calm = on.filter((panel) => !panel.marked);
+  const first = [...on.filter((panel) => panel.marked), ...calm].slice(0, limit);
   return on.filter((panel) => first.includes(panel));
 }
 
@@ -64,7 +69,7 @@ function sameChoice(a, b) {
 function toggledPanel(panel, chart) {
   const { picks, dismissed, shown } = chart;
   const back = dismissed.filter((id) => id !== panel.id);
-  if (panel.deviates) {
+  if (panel.marked) {
     return { picks, dismissed: shown.includes(panel.id) ? [...dismissed, panel.id] : back };
   }
   if (shown.includes(panel.id)) {
@@ -85,7 +90,7 @@ function toggledPanel(panel, chart) {
 // panel with a deviation does not change the choice.
 function panelLocked(panel, chart) {
   const only = chart.picks.length === 1 && chart.picks[0] === panel.id;
-  return chart.shown.length === 1 || (only && !panel.deviates);
+  return chart.shown.length === 1 || (only && !panel.marked);
 }
 
 // The menu stays open while its boxes are ticked, though the chart is drawn again.
@@ -119,6 +124,7 @@ function panelRow(t, panel, chart) {
   name.append(el("small", "", panelNote(t, panel)));
   const aside = el("span");
   if (panel.deviates) aside.append(status("danger", t.deviation));
+  else if (panel.falls) aside.append(status("danger", t.drop.short));
   else if (locked) aside.append(el("span", "caption muted", t.panelLast));
   item.append(box, name, aside);
   item.addEventListener("click", (event) => {

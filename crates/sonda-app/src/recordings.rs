@@ -59,6 +59,9 @@ struct Entry {
     /// How many pulls an analysis found in it. `None` until it was analysed.
     #[serde(default)]
     pulls: Option<u64>,
+    /// In how many of them it found a drop. `None` when none could be checked.
+    #[serde(default)]
+    drops: Option<u64>,
 }
 
 /// Figures of recordings already read, so a long list is not read again each time
@@ -100,16 +103,17 @@ impl Cache {
         self.write();
     }
 
-    /// Notes how many pulls an analysis found in the listed recording `name`, so
-    /// that its row can say so. The count goes with the file as it was listed: a
-    /// file changed since then is read anew by the next list, without it.
-    pub fn note_pulls(&mut self, name: &str, pulls: u64) {
+    /// Notes how many pulls an analysis found in the listed recording `name` and in
+    /// how many of them a drop, so that its row can say so. The counts go with the
+    /// file as it was listed: a file changed since then is read anew by the next
+    /// list, without them.
+    pub fn note_pulls(&mut self, name: &str, pulls: u64, drops: Option<u64>) {
         self.load();
-        let news = |e: &&mut Entry| e.pulls != Some(pulls);
+        let news = |e: &&mut Entry| e.pulls != Some(pulls) || e.drops != drops;
         let Some(entry) = self.entries.get_mut(name).filter(news) else {
             return;
         };
-        entry.pulls = Some(pulls);
+        (entry.pulls, entry.drops) = (Some(pulls), drops);
         self.write();
     }
 
@@ -170,17 +174,19 @@ fn listed(folder: &Path, key: &str, name: &str, cache: &Cache) -> Option<(Value,
         .map(|entry| entry.figures)
         .or_else(|| figures_of(&path, size));
     let pulls = known.and_then(|entry| entry.pulls);
+    let drops = known.and_then(|entry| entry.drops);
     let entry = figures.map(|figures| Entry {
         size,
         modified_ms,
         figures,
         pulls,
+        drops,
     });
     let row = json!({
         "name": name, "size": size,
         "rows": figures.map(|f| f.rows),
         "durationS": figures.and_then(|f| f.duration_s),
-        "pulls": pulls,
+        "pulls": pulls, "drops": drops,
     });
     Some((row, entry))
 }
@@ -497,17 +503,23 @@ mod tests {
         put(&out, A, BODY);
         let mut cache = Cache::kept_in(file.clone());
         // not known before an analysis, and not noted for a file that was never listed
-        cache.note_pulls(A, 5);
+        cache.note_pulls(A, 5, None);
         assert!(list(&out.0, &mut cache)["recordings"][0]["pulls"].is_null());
-        cache.note_pulls(A, 13);
+        cache.note_pulls(A, 13, None);
         assert_eq!(list(&out.0, &mut cache)["recordings"][0]["pulls"], 13);
+        // no pull could be checked for a drop: that is not none with a drop
+        assert!(list(&out.0, &mut cache)["recordings"][0]["drops"].is_null());
+        cache.note_pulls(A, 13, Some(11));
+        assert_eq!(list(&out.0, &mut cache)["recordings"][0]["drops"], 11);
         // a new start knows it from the cache file
         let mut again = Cache::kept_in(file);
         assert_eq!(list(&out.0, &mut again)["recordings"][0]["pulls"], 13);
+        assert_eq!(list(&out.0, &mut again)["recordings"][0]["drops"], 11);
         // another file under the same name was not analysed: the count is not its own
         put(&out, A, &format!("{BODY}x,13.0,900\n"));
-        again.note_pulls(B, 2);
+        again.note_pulls(B, 2, Some(1));
         assert!(list(&out.0, &mut again)["recordings"][0]["pulls"].is_null());
+        assert!(list(&out.0, &mut again)["recordings"][0]["drops"].is_null());
     }
 
     #[test]

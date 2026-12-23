@@ -66,7 +66,7 @@ function pullData(data, pull) {
   const held = (trace) => trace.actual.some((value) => !isMissing(value));
   const power = data.power && data.power.trace ? cut(data.power.trace) : null;
   return {
-    ...data, traces: data.traces.map(cut).filter(held),
+    ...data, traces: data.traces.map(cut).filter(held), dropped: droppedPanels([pull]),
     power: data.power && { ...data.power, trace: power && held(power) ? power : null },
   };
 }
@@ -82,10 +82,9 @@ function pullStep(count, shown, forward) {
   return shown === null ? null : Math.max(shown - 1, 0);
 }
 
-// What the summary says of the pulls: how many, and in how many a deviation is.
-function pullsSaid(t, gaps, pulls, locale) {
-  const hit = pulls.filter((pull) => gaps.some(({ gap }) => overlaps(gap, pull))).length;
-  return `${formOf(t.pullWords, pulls.length, locale)}, ${t.deviationIn(hit)}`;
+// The deviations within one pull.
+function gapsIn(gaps, pull) {
+  return gaps.filter(({ gap }) => overlaps(gap, pull)).map(({ gap }) => gap);
 }
 
 // The arrows round "2 / 14". They step among the pulls and stop at the first and last.
@@ -131,11 +130,12 @@ function pullPlaces(pulls, span) {
   });
 }
 
-// What a pull on the strip says: its number, when it began and how long it took.
-function pullWords(t, index, pull, start, locale) {
+// What a pull on the strip says: its number, when it began, how long it took and
+// what was `found` in it.
+function pullWords(t, index, pull, [start, locale], found) {
   const began = start ? new Date(start.getTime() + pull.from * MS_PER_SECOND) : null;
   const seconds = `${formatNumber(pull.to - pull.from, locale)} s`;
-  const facts = [index + 1, began ? timeText(began, locale, true) : null, seconds];
+  const facts = [index + 1, began ? timeText(began, locale, true) : null, seconds, ...found];
   return { label: t.pullLabel(facts.filter(Boolean)), tip: t.pullTip(facts.filter(Boolean)) };
 }
 
@@ -168,19 +168,21 @@ function numberPulls(track) {
 }
 
 // The strip above the panels: every pull of the recording on its time line, the
-// open one marked. `room` is what the charts keep free at their left and right, so
-// the strip lines up with them. `view` holds the open pull, how to open one, the
-// recording's start and the language.
+// open one marked, and under it the marks of what was found in each. `room` is what
+// the charts keep free at their left and right, so the strip lines up with them.
+// `view` holds the open pull, how to open one, the recording's start, the language
+// and the recording's deviations.
 function pullStrip(t, pulls, span, room, view) {
   const strip = el("div", "sd-pulls");
   strip.style.paddingLeft = `${room[0]}px`;
   strip.style.paddingRight = `${room[1]}px`;
   const head = el("div", "sd-pulls__head", t.pullsHead(formatNumber(pulls.length, view.locale)));
-  head.append(" ", el("span", "", t.pullsHint));
+  head.append(" ", el("span", "", t.pullsHint), stripLegend(t.drop));
   const track = el("div", "sd-pulls__track");
   const places = pullPlaces(pulls, span);
   pulls.forEach((pull, index) => {
-    const words = pullWords(t, index, pull, view.start, view.locale);
+    const found = pullFindings(t.drop, pull, gapsIn(view.gaps, pull), view.locale);
+    const words = pullWords(t, index, pull, [view.start, view.locale], found);
     const node = stripPull(words, places[index], index === view.open, () => view.go(index));
     // focus finds the pull again after the charts are drawn anew
     node.id = `${PULL_STRIP_ID}${index}`;
@@ -198,6 +200,7 @@ function pullStrip(t, pulls, span, room, view) {
   // two clicks on a pull are not a wish for the large view
   track.addEventListener("dblclick", (event) => event.stopPropagation());
   numberPulls(track);
-  strip.append(head, track);
+  const deviates = (pull) => gapsIn(view.gaps, pull).length > 0;
+  strip.append(head, track, stripMarkRow(stripMarks(pulls, places, deviates)));
   return strip;
 }

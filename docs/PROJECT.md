@@ -282,13 +282,24 @@ App:
   against the two seconds after it, while engine speed is not lower by more than
   a twentieth (a gear change). Of several moments the deepest is told. In the
   report each pull has `drop` with `state`: `drop` (with its second `at` and, for
-  each value that fell, the medians `before` and `after` and the `percent`),
+  each value that fell, the medians `before` and `after` and the `percent`; the
+  watched values that did not fall are in `held` with their medians),
   `steady`, or `unchecked` with `why`: `short` for a pull under four seconds,
   `missing` for a recording without engine speed or without two of the three
   values, `sparse` where they are read too seldom to compare anywhere in the
   pull. A fall of engine speed between two readings is taken for a gear change
-  too, since medians hide one in a gear where the speed climbs fast. The limits are Sonda's own,
-  taken from two recordings of one car; the window does not show the drop yet.
+  too, since medians hide one in a gear where the speed climbs fast. The limits
+  are Sonda's own, taken from two recordings of one car.
+- The window shows the drop (`ui/drops.js`) as the design system's ScreenPad sets
+  out. The summary has two rows, the pulls with a drop and the pulls with a
+  deviation, each with its own shape, and never says nought for a check that
+  was not made. The strip of pulls has a mark under each pull, the list beside
+  the charts holds drops and deviations together, and an open pull has the
+  drop's line, the levels before and after it and a table of the three values.
+  The panels of the values that fell show themselves, as one with a deviation
+  does. The saved picture and the printed page tell the drop too. The list of
+  recordings says in how many pulls a drop was found, kept beside the count of
+  pulls (`src/recordings.rs`), and nothing when no pull could be checked.
 - The window shows the pulls (`ui/pulls.js`). The summary counts them and says in
   how many a deviation is; a recording without one says "0 full-throttle pulls" and
   is told as before. The head of the charts starts with a switch between

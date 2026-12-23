@@ -463,11 +463,11 @@ fn series(table: &Table, name: &str) -> Vec<(f64, f64)> {
 }
 
 // What the drop check says of a pull: `state` is "drop", "steady" or "unchecked".
-// A drop has its second and, for each value that fell, its medians; a pull not
-// checked says `why`: "short", "missing" or "sparse".
+// A drop has its second and the medians of each value that fell and of each that
+// `held`; a pull not checked says `why`: "short", "missing" or "sparse".
 fn drop_json(checked: &Checked) -> Value {
-    let (at, falls) = match checked {
-        Checked::Drop { at, falls } => (at, falls),
+    let (at, falls, held) = match checked {
+        Checked::Drop { at, falls, held } => (at, falls, held),
         Checked::Steady => return json!({ "state": "steady" }),
         Checked::Unchecked(why) => return json!({ "state": "unchecked", "why": why.id() }),
     };
@@ -479,8 +479,11 @@ fn drop_json(checked: &Checked) -> Value {
             "percent": round2(fall.share() * 100.0),
         })
     };
-    let falls: Value = falls.iter().map(fall).collect();
-    json!({ "state": "drop", "at": round2(*at), "falls": falls })
+    let (falls, held): (Value, Value) = (
+        falls.iter().map(fall).collect(),
+        held.iter().map(fall).collect(),
+    );
+    json!({ "state": "drop", "at": round2(*at), "falls": falls, "held": held })
 }
 
 // The pulls of the recording, or null when it has no pedal to find them by.
@@ -737,6 +740,7 @@ mod tests {
         let rail = json!({ "id": "rail", "before": 2460.0, "after": 1940.0, "percent": 21.14 });
         assert_eq!(drop["falls"][0], rail);
         assert_eq!(drop["falls"][1]["id"], "maf");
+        assert_eq!(drop["held"], json!([]));
         // the air alone falling is not a drop
         assert_eq!(recording(2460.0), json!({ "state": "steady" }));
     }

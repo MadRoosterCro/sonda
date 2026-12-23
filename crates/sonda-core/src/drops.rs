@@ -46,8 +46,13 @@ impl Fall {
 /// What the check says of one pull.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Checked {
-    /// The values that fell together, and the second they fell at.
-    Drop { at: f64, falls: Vec<Fall> },
+    /// The second of the drop, the values that fell together at it, and the watched
+    /// values that `held` there: compared too, and not lower by the limit.
+    Drop {
+        at: f64,
+        falls: Vec<Fall>,
+        held: Vec<Fall>,
+    },
     /// Nothing fell.
     Steady,
     /// Nothing could be compared, and why.
@@ -169,7 +174,17 @@ pub fn check(pull: &Pull, watched: &[(&'static str, &Series)], speed: &Series) -
         return Checked::Steady;
     }
     let (at, falls) = found.swap_remove(found.len() / 2);
-    Checked::Drop { at, falls }
+    let fell = |id: &str| falls.iter().any(|fall| fall.id == id);
+    let level = |(id, series): &(&'static str, &Series)| {
+        let (before, after) = across(series, at)?;
+        Some(Fall { id, before, after })
+    };
+    let held = watched
+        .iter()
+        .filter(|(id, _)| !fell(id))
+        .filter_map(level)
+        .collect();
+    Checked::Drop { at, falls, held }
 }
 
 #[cfg(test)]
@@ -198,9 +213,25 @@ mod tests {
     fn two_values_falling_together_at_a_steady_engine_speed_are_a_drop() {
         let (rail, boost) = (step(2460.0, 1940.0, 4.0), step(265.0, 225.0, 4.0));
         let speed = step(3500.0, 3500.0, 0.0);
-        let Checked::Drop { at, falls } = checked(&rail, &boost, &speed) else {
+        let Checked::Drop { at, falls, held } = checked(&rail, &boost, &speed) else {
             panic!("no drop");
         };
+        assert!(held.is_empty());
+        // a third value that stays where it was is told as held
+        let air = step(166.0, 160.0, 4.0);
+        let three: [(&'static str, &Series); 3] =
+            [("rail", &rail), ("boost", &boost), ("maf", &air)];
+        let Checked::Drop { held, .. } = check(&PULL, &three, &speed) else {
+            panic!("no drop");
+        };
+        assert_eq!(
+            held,
+            [Fall {
+                id: "maf",
+                before: 166.0,
+                after: 160.0
+            }]
+        );
         // readings are a quarter of a second apart
         assert!((at - 4.0).abs() <= 0.25);
         assert_eq!(falls[0].id, "rail");
@@ -321,7 +352,7 @@ mod tests {
             &twice(260.0, 230.0, 170.0),
             &speed,
         );
-        let Checked::Drop { at, falls } = found else {
+        let Checked::Drop { at, falls, .. } = found else {
             panic!("no drop");
         };
         assert!((at - 7.5).abs() <= 0.25);
