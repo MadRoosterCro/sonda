@@ -39,6 +39,14 @@ for `cargo check`. Built dependencies are kept between runs. The app's code for
 macOS alone (the Settings menu item, keeping the computer awake) is not built there,
 so it is checked on a Mac before a commit.
 
+Installers are built only when asked for (`.github/workflows/release.yml`, read-only
+access to the repository): a push to the branch `release` builds for Windows, macOS
+and Linux, a push to `release-windows`, `release-macos` or `release-linux` builds for
+that one, and a run started by hand builds what it is told. Each build runs the tests
+on its own system first and bundles with a fixed version of the Tauri command.
+Nothing is published and nothing is signed: the installers stay with the run, to be
+downloaded from it.
+
 Run the app in development with `cargo run -p sonda-app`.
 
 `jscpd` looks for repeated code in `crates` and fails on any passage of 80 tokens or
