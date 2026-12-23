@@ -214,8 +214,12 @@ App:
   spreadsheet: `faults_*.csv` (a row per fault, and one for a module without any),
   `versions_*.csv` (a row per software unit) and `values_*.csv` (a row per value,
   then the values the car did not give). `src/export.rs` writes them. Column names
-  are English in every language. The files are UTF-8 with a byte order mark, comma
-  separated, with a decimal point. A cell that a spreadsheet would run as a formula
+  are English in every language. The files are UTF-8 with a byte order mark. In
+  English they are comma separated with a decimal point; in Croatian the cells are
+  parted by a semicolon and numbers have a decimal comma, which is what a spreadsheet
+  set up for Croatian opens in columns. Recordings (`drive_*.csv`) are always comma
+  separated with a decimal point, because Sonda reads them back. A cell that a
+  spreadsheet would run as a formula
   (text starting with `=`, `+`, `-` or `@`, also after blanks, or with a tab or a
   carriage return) gets a leading `'`. Hex codes are written with `0x` in front, so
   `08` or `123E45` stays text. A programming date from a software list that was not

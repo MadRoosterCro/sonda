@@ -241,7 +241,7 @@ pub fn read_faults(request: &Request, out: &Path, emit: &mut dyn FnMut(Value) ->
         ),
         (
             file_named("faults", options.sim, "csv"),
-            export::faults(&report),
+            export::faults(export::Style::of_language(), &report),
         ),
     ];
     let saved = save_all(Ok(out), &files);
@@ -284,7 +284,7 @@ pub fn read_versions(
         (file_named("versions", options.sim, "json"), pretty(&report)),
         (
             file_named("versions", options.sim, "csv"),
-            export::versions(&report),
+            export::versions(export::Style::of_language(), &report),
         ),
     ];
     let saved = save_all(Ok(out), &files);
@@ -329,7 +329,11 @@ pub fn read_pids(request: &Request, out: Result<&Path, &str>) -> Reply {
     let absent: Vec<Value> = missing(&signals).iter().map(pid_json).collect();
     let found: Vec<Value> = signals.iter().map(signal_json).collect();
     let reply = json!({ "engine": format!("{engine:02X}"), "signals": found, "missing": absent });
-    let table = export::values(&sonda_core::clock::iso_seconds(), &reply);
+    let table = export::values(
+        export::Style::of_language(),
+        &sonda_core::clock::iso_seconds(),
+        &reply,
+    );
     let files = [(file_named("values", options.sim, "csv"), table)];
     Ok(with_saved(reply, save_all(out, &files)))
 }

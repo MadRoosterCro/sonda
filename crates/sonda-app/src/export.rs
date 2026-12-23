@@ -1,7 +1,57 @@
 //! Tables of a read as CSV, for a spreadsheet. Column names are English in every
-//! language, so a file reads the same wherever it was made.
+//! language. What stands between cells and inside a number follows the language,
+//! so the file opens in columns in a spreadsheet set up for that language.
 
 use serde_json::Value;
+use sonda_core::i18n::{lang, Lang};
+
+/// How a table is written: what parts the cells and what marks a number's decimals.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Style {
+    /// Comma between cells, decimal point. What English spreadsheets expect.
+    Point,
+    /// Semicolon between cells, decimal comma. What Croatian spreadsheets expect.
+    Comma,
+}
+
+impl Style {
+    /// The style of the language in use.
+    pub fn of_language() -> Style {
+        Style::of(lang())
+    }
+
+    fn of(language: Lang) -> Style {
+        match language {
+            Lang::En => Style::Point,
+            Lang::Hr => Style::Comma,
+        }
+    }
+
+    fn gap(self) -> char {
+        match self {
+            Style::Point => ',',
+            Style::Comma => ';',
+        }
+    }
+
+    // A number the way this style writes it; anything else as `shown` gives it.
+    fn number(self, value: &Value) -> String {
+        let text = shown(value);
+        if self == Style::Comma && value.is_number() {
+            text.replace('.', ",")
+        } else {
+            text
+        }
+    }
+
+    fn is_number(self, text: &str) -> bool {
+        let text = text.trim();
+        match self {
+            Style::Point => text.parse::<f64>().is_ok(),
+            Style::Comma => !text.contains('.') && text.replace(',', ".").parse::<f64>().is_ok(),
+        }
+    }
+}
 
 /// A cell that begins with one of these is taken for a formula by spreadsheets,
 /// also after blanks. A tab or a carriage return in front does the same.
@@ -47,26 +97,26 @@ const VALUE_COLUMNS: [&str; 8] = [
     "time", "pid", "label", "method", "column", "value", "verified", "raw",
 ];
 
-// One cell: quoted when it holds a comma, a quote or a line break, and marked as
-// text when a spreadsheet would run it as a formula. A number stays a number.
-fn cell(text: &str) -> String {
+// One cell: quoted when it holds the style's gap, a quote or a line break, and marked
+// as text when a spreadsheet would run it as a formula. A number stays a number.
+fn cell(style: Style, text: &str) -> String {
     let risky = text.trim_start().starts_with(FORMULA_STARTS) || text.starts_with(CONTROL_STARTS);
-    let formula = risky && text.trim().parse::<f64>().is_err();
+    let formula = risky && !style.is_number(text);
     let text = if formula {
         format!("{TEXT_MARK}{text}")
     } else {
         text.to_string()
     };
-    if text.contains([',', '"', '\n', '\r']) {
+    if text.contains([style.gap(), '"', '\n', '\r']) {
         format!("\"{}\"", text.replace('"', "\"\""))
     } else {
         text
     }
 }
 
-fn line<S: AsRef<str>>(cells: &[S]) -> String {
-    let cells: Vec<String> = cells.iter().map(|c| cell(c.as_ref())).collect();
-    cells.join(",") + "\n"
+fn line<S: AsRef<str>>(style: Style, cells: &[S]) -> String {
+    let cells: Vec<String> = cells.iter().map(|c| cell(style, c.as_ref())).collect();
+    cells.join(&style.gap().to_string()) + "\n"
 }
 
 // A value as a cell: text as it is, a number or yes/no written out, nothing as empty.
@@ -97,19 +147,19 @@ fn joined(value: &Value, item: fn(&Value) -> String) -> String {
     items.join(PART_GAP)
 }
 
-fn heading(columns: &[&str]) -> String {
-    format!("{BYTE_ORDER_MARK}{}", line(columns))
+fn heading(style: Style, columns: &[&str]) -> String {
+    format!("{BYTE_ORDER_MARK}{}", line(style, columns))
 }
 
 // A last row that says the read is not the whole car, when the engine was silent.
-fn incomplete_row(report: &Value, head: &[String], columns: usize) -> String {
+fn incomplete_row(style: Style, report: &Value, head: &[String], columns: usize) -> String {
     if report["engine_silent"] != true {
         return String::new();
     }
     let mut cells = head.to_vec();
     cells.resize(columns - 1, String::new());
     cells.push(INCOMPLETE.to_string());
-    line(&cells)
+    line(style, &cells)
 }
 
 // The programming date and the note of a module. A date from a software list that
@@ -145,8 +195,8 @@ fn list<'a>(value: &'a Value, key: &str) -> &'a [Value] {
 
 /// The faults of a report, one row each. A module without faults has one row, so
 /// the file says it was read.
-pub fn faults(report: &Value) -> String {
-    let mut out = heading(&FAULT_COLUMNS);
+pub fn faults(style: Style, report: &Value) -> String {
+    let mut out = heading(style, &FAULT_COLUMNS);
     let head = [shown(&report["time"]), shown(&report["vin"])];
     for module in modules(report) {
         let place = [address(module), shown(&module["name"])];
@@ -154,7 +204,7 @@ pub fn faults(report: &Value) -> String {
         let faults = list(module, "faults");
         if faults.is_empty() {
             let empty = [const { String::new() }; 5];
-            out += &line(&[&head[..], &place, &empty, &[note]].concat());
+            out += &line(style, &[&head[..], &place, &empty, &[note]].concat());
             continue;
         }
         for fault in faults {
@@ -163,19 +213,19 @@ pub fn faults(report: &Value) -> String {
                 hex_code(&fault["status"]),
                 shown(&fault["kind"]),
                 joined(&fault["status_text"], shown),
-                shown(&fault["freeze_frame"]["km"]),
+                style.number(&fault["freeze_frame"]["km"]),
                 note.clone(),
             ];
-            out += &line(&[&head[..], &place, &cells].concat());
+            out += &line(style, &[&head[..], &place, &cells].concat());
         }
     }
-    out + &incomplete_row(report, &head, FAULT_COLUMNS.len())
+    out + &incomplete_row(style, report, &head, FAULT_COLUMNS.len())
 }
 
 /// The software of each module, one row per unit. A module without a list of units
 /// has one row with what else was read.
-pub fn versions(report: &Value) -> String {
-    let mut out = heading(&VERSION_COLUMNS);
+pub fn versions(style: Style, report: &Value) -> String {
+    let mut out = heading(style, &VERSION_COLUMNS);
     let head = [shown(&report["time"]), shown(&report["vin"])];
     for module in modules(report) {
         let (date, note) = dated(module);
@@ -188,7 +238,7 @@ pub fn versions(report: &Value) -> String {
         let units = list(module, "units");
         if units.is_empty() {
             let empty = [const { String::new() }; 3];
-            out += &line(&[&head[..], &start, &empty, &end].concat());
+            out += &line(style, &[&head[..], &start, &empty, &end].concat());
         }
         for unit in units {
             let cells = [
@@ -196,16 +246,16 @@ pub fn versions(report: &Value) -> String {
                 hex_code(&unit["id"]),
                 shown(&unit["version"]),
             ];
-            out += &line(&[&head[..], &start, &cells, &end].concat());
+            out += &line(style, &[&head[..], &start, &cells, &end].concat());
         }
     }
-    out + &incomplete_row(report, &head, VERSION_COLUMNS.len())
+    out + &incomplete_row(style, report, &head, VERSION_COLUMNS.len())
 }
 
 /// The live values of one read, one row per value, then the values the car did not
 /// give, with nothing but their name. `time` is when they were read.
-pub fn values(time: &str, reply: &Value) -> String {
-    let mut out = heading(&VALUE_COLUMNS);
+pub fn values(style: Style, time: &str, reply: &Value) -> String {
+    let mut out = heading(style, &VALUE_COLUMNS);
     for signal in list(reply, "signals") {
         let name = [
             time.to_string(),
@@ -217,15 +267,15 @@ pub fn values(time: &str, reply: &Value) -> String {
         if values.is_empty() {
             // answered but not understood: the raw answer is still worth a row
             let cells = [shown(&signal["method"]), String::new(), String::new()];
-            out += &line(&[&name[..], &cells, &end].concat());
+            out += &line(style, &[&name[..], &cells, &end].concat());
         }
         for value in values {
             let cells = [
                 shown(&signal["method"]),
                 shown(&value["column"]),
-                shown(&value["value"]),
+                style.number(&value["value"]),
             ];
-            out += &line(&[&name[..], &cells, &end].concat());
+            out += &line(style, &[&name[..], &cells, &end].concat());
         }
     }
     for absent in list(reply, "missing") {
@@ -235,7 +285,7 @@ pub fn values(time: &str, reply: &Value) -> String {
             shown(&absent["label"]),
         ];
         let empty = [const { String::new() }; 5];
-        out += &line(&[&name[..], &empty].concat());
+        out += &line(style, &[&name[..], &empty].concat());
     }
     out
 }
@@ -253,21 +303,21 @@ mod tests {
 
     #[test]
     fn a_cell_is_quoted_or_marked_only_when_it_has_to_be() {
-        assert_eq!(cell("plain text"), "plain text");
-        assert_eq!(cell("a,b"), "\"a,b\"");
-        assert_eq!(cell("say \"hi\""), "\"say \"\"hi\"\"\"");
-        assert_eq!(cell("two\nlines"), "\"two\nlines\"");
+        assert_eq!(cell(Style::Point, "plain text"), "plain text");
+        assert_eq!(cell(Style::Point, "a,b"), "\"a,b\"");
+        assert_eq!(cell(Style::Point, "say \"hi\""), "\"say \"\"hi\"\"\"");
+        assert_eq!(cell(Style::Point, "two\nlines"), "\"two\nlines\"");
         // a spreadsheet must not run what the car or a file name says
-        assert_eq!(cell("=SUM(A1)"), "'=SUM(A1)");
-        assert_eq!(cell("@cmd"), "'@cmd");
-        assert_eq!(cell("+1+1"), "'+1+1");
-        assert_eq!(cell("=1,2"), "\"'=1,2\"");
-        assert_eq!(cell("  =A1"), "'  =A1");
-        assert_eq!(cell("\t=A1"), "'\t=A1");
-        assert_eq!(cell("\rtext"), "\"'\rtext\"");
+        assert_eq!(cell(Style::Point, "=SUM(A1)"), "'=SUM(A1)");
+        assert_eq!(cell(Style::Point, "@cmd"), "'@cmd");
+        assert_eq!(cell(Style::Point, "+1+1"), "'+1+1");
+        assert_eq!(cell(Style::Point, "=1,2"), "\"'=1,2\"");
+        assert_eq!(cell(Style::Point, "  =A1"), "'  =A1");
+        assert_eq!(cell(Style::Point, "\t=A1"), "'\t=A1");
+        assert_eq!(cell(Style::Point, "\rtext"), "\"'\rtext\"");
         // a negative number is a number
-        assert_eq!(cell("-12.5"), "-12.5");
-        assert_eq!(cell(""), "");
+        assert_eq!(cell(Style::Point, "-12.5"), "-12.5");
+        assert_eq!(cell(Style::Point, ""), "");
     }
 
     #[test]
@@ -285,7 +335,7 @@ mod tests {
                 { "address": 0x29, "name": "DSC", "faults": [], "note": "refused: busy" },
             ],
         });
-        let csv = faults(&report);
+        let csv = faults(Style::Point, &report);
         let rows = rows(&csv);
         assert_eq!(rows[0], FAULT_COLUMNS.join(","));
         // codes carry a mark, so a spreadsheet does not read them as numbers
@@ -300,7 +350,10 @@ mod tests {
         assert!(plain
             .lines()
             .all(|row| row.split(',').count() == FAULT_COLUMNS.len()));
-        assert_eq!(faults(&json!({})), heading(&FAULT_COLUMNS));
+        assert_eq!(
+            faults(Style::Point, &json!({})),
+            heading(Style::Point, &FAULT_COLUMNS)
+        );
     }
 
     #[test]
@@ -310,8 +363,8 @@ mod tests {
             "modules": [{ "address": 0x40, "name": "BDC", "faults": [] }],
         });
         for (csv, columns) in [
-            (faults(&silent), FAULT_COLUMNS.len()),
-            (versions(&silent), VERSION_COLUMNS.len()),
+            (faults(Style::Point, &silent), FAULT_COLUMNS.len()),
+            (versions(Style::Point, &silent), VERSION_COLUMNS.len()),
         ] {
             let rows = rows(&csv);
             let last = rows.last().unwrap();
@@ -325,7 +378,7 @@ mod tests {
             assert_eq!(cells, columns);
         }
         let whole = json!({ "time": "t", "vin": "v", "engine_silent": false, "modules": [] });
-        assert_eq!(rows(&faults(&whole)).len(), 1);
+        assert_eq!(rows(&faults(Style::Point, &whole)).len(), 1);
     }
 
     #[test]
@@ -344,7 +397,7 @@ mod tests {
                   "layout_confirmed": false, "units": [] },
             ],
         });
-        let csv = versions(&report);
+        let csv = versions(Style::Point, &report);
         let rows = rows(&csv);
         assert_eq!(rows[0], VERSION_COLUMNS.join(","));
         let egs = "t,v,0x18,EGS,2023-04-24";
@@ -356,6 +409,32 @@ mod tests {
         let doubt = "\"software list not understood, date 2022-11-05 is not confirmed\"";
         assert_eq!(rows[4], format!("t,v,0x29,DSC,,,,,,,{doubt}"));
         assert_eq!(rows.len(), 5);
+    }
+
+    #[test]
+    fn the_croatian_style_parts_cells_by_semicolon_and_writes_a_decimal_comma() {
+        let reply = json!({
+            "signals": [{ "pid": "0B", "label": "a;b, c", "method": "obd", "verified": true,
+                "raw": "41", "values": [
+                    { "column": "x", "value": -2.5 },
+                    { "column": "1.5", "value": 7 },
+                    { "column": "y", "value": "v1.5" },
+                ]}],
+        });
+        assert_eq!(Style::of(Lang::Hr), Style::Comma);
+        assert_eq!(Style::of(Lang::En), Style::Point);
+        let csv = values(Style::Comma, "t", &reply);
+        let rows = rows(&csv);
+        assert_eq!(rows[0], VALUE_COLUMNS.join(";"));
+        // a negative number stays a number, and only the gap of this style is quoted
+        assert_eq!(rows[1], "t;0x0B;\"a;b, c\";obd;x;-2,5;true;0x41");
+        // text is left as it is: only a number gets the comma
+        assert_eq!(rows[2], "t;0x0B;\"a;b, c\";obd;1.5;7;true;0x41");
+        assert!(rows[3].ends_with(";y;v1.5;true;0x41"));
+        // what would run as a formula is still marked
+        assert_eq!(cell(Style::Comma, "-1.5"), "'-1.5");
+        assert_eq!(cell(Style::Comma, "=1;2"), "\"'=1;2\"");
+        assert_eq!(cell(Style::Point, "-1,5"), "\"'-1,5\"");
     }
 
     #[test]
@@ -372,7 +451,7 @@ mod tests {
             ],
             "missing": [{ "pid": "70", "label": "Boost control" }],
         });
-        let csv = values("2026-12-22T18:00:00", &reply);
+        let csv = values(Style::Point, "2026-12-22T18:00:00", &reply);
         let rows = rows(&csv);
         let at = "2026-12-22T18:00:00";
         assert_eq!(rows[0], VALUE_COLUMNS.join(","));
