@@ -229,12 +229,18 @@ function printChartLines(t, trace, scale) {
     const value = values ? lastValue(values) : null;
     return value === null ? null : scale.y(value);
   };
+  // a sample that no line reaches is a dot, as on screen
+  const dots = (values, name) => loneSamples(values).map((index) => (
+    svg("circle", { class: name, cx: xs[index], cy: scale.y(values[index]), r: LONE_RADIUS })
+  ));
   const [actual, commanded] = labelPlaces(end(trace.actual), end(trace.setpoint), LABEL_GAP);
   const x = PRINT_CHART.width - PRINT_CHART.right + 8;
   const name = (y, text, kind) => svg("text", { class: kind, x, y: y + 4 }, text);
   return [
     trace.setpoint ? line(trace.setpoint, "setpoint") : null,
     line(trace.actual, "actual"),
+    ...dots(trace.setpoint || [], "dot dot--ref"),
+    ...dots(trace.actual, "dot"),
     commanded === null ? null : name(commanded, t.setpoint, "lbl lbl--ref"),
     actual === null ? null : name(actual, t.actual, "lbl"),
   ].filter(Boolean);

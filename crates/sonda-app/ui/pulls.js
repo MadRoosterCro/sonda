@@ -59,11 +59,11 @@ function pullTrace(trace, pull) {
   };
 }
 
-// The analysis of one pull: every trace cut to it. A trace with no row there is left
-// out, so its panel is not drawn empty.
+// The analysis of one pull: every trace cut to it. A trace with no sample there is
+// left out, so its panel is not drawn empty. A break in a line is a row, not a sample.
 function pullData(data, pull) {
   const cut = (trace) => pullTrace(trace, pull);
-  const held = (trace) => trace.t.length > 0;
+  const held = (trace) => trace.actual.some((value) => !isMissing(value));
   const power = data.power && data.power.trace ? cut(data.power.trace) : null;
   return {
     ...data, traces: data.traces.map(cut).filter(held),

@@ -159,6 +159,9 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 /* The tooltip's pointer stays on its element when the bubble is moved off the
    window's edge. */
 .sd-tip::after { left: var(--tip-arrow, 50%); }
+/* A sample that no line reaches, on paper. */
+.sd-trace .dot { fill: var(--trace-actual); }
+.sd-trace .dot--ref { fill: var(--trace-setpoint); }
 /* A file name is one long word: it breaks inside the bubble, not out of it. */
 .sd-tip { overflow-wrap: anywhere; }
 /* The live chart: the page's own read button belongs to the table, not to it. */

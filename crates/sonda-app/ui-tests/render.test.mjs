@@ -670,9 +670,11 @@ test("one pull is cut from the recording with its seconds counted from its start
   };
   const pull = { from: 10, to: 14 };
   const far = { ...trace, id: "far", t: [0, 30], actual: [1, 2] };
-  const data = { traces: [trace, far], power: null };
+  // only the break of its line falls in the pull: that is no sample
+  const holed = { ...trace, id: "holed", t: [0, 12, 30], actual: [1, null, 2] };
+  const data = { traces: [trace, far, holed], power: null };
   const cut = plain(ui("pullData")(data, pull));
-  // a second before and after is kept, and a trace with no row there is left out
+  // a second before and after is kept, and a trace with no sample there is left out
   assert.deepEqual(cut.traces.map((one) => one.id), ["boost"]);
   assert.deepEqual(cut.traces[0].t, [-1, 0, 2, 4, 5]);
   assert.deepEqual(cut.traces[0].actual, [2, 3, 4, 5, 6]);
@@ -722,6 +724,70 @@ test("a tooltip replaces the native one and goes away with its text", () => {
   assert.deepEqual(plain(node.dataset), { tip: "Save chart as image", tipKeys: "\u2318\u21e7S" });
   assert.deepEqual(plain(set(node, "Menu").dataset), { tip: "Menu" });
   assert.deepEqual(plain(set(node, "").dataset), {});
+});
+
+test("under the cursor each line has its row, its setpoint the next, then how far off", () => {
+  const t = ui("STRINGS").hr.analysis;
+  // the platform puts its own kind of space before the percent sign
+  const even = (row) => ({ ...row, text: row.text.replace(/\s/g, " ") });
+  const spaced = (list) => plain(list).map(even);
+  const rows = (...args) => spaced(ui("readRows")(...args));
+  const boost = {
+    label: "Tlak punjenja", unit: "kPa", t: [0, 1, 2], actual: [180, 185, 190],
+    setpoint: [280, 280, 190], gaps: [{ from: 0, to: 1 }],
+  };
+  assert.deepEqual(rows(t, [boost], 1, "hr"), [
+    { kind: "actual", mark: 0, text: "Stvarno 185 kPa" },
+    { kind: "setpoint", text: "Zadano 280" },
+    { kind: "off", text: "\u221234 %" },
+  ]);
+  // outside the marked stretch there is no row for the difference
+  assert.equal(rows(t, [boost], 2, "hr").length, 2);
+  const pedal = { label: "Papučica", unit: "%", t: [0, 1, 2], actual: [10, 90, 91] };
+  const egr = { ...boost, label: "EGR", unit: "%", actual: [20, 16, 5], setpoint: [24, 24, 5] };
+  assert.deepEqual(rows(t, [pedal, egr], 1, "hr"), [
+    { kind: "actual", mark: 0, text: "Papučica 90 %" },
+    { kind: "actual", mark: 1, text: "EGR 16 %" },
+    { kind: "setpoint", text: "EGR zadano 24" },
+    { kind: "off", text: "\u221233 %" },
+  ]);
+  const off = ui("offAt");
+  const one = (actual, asked) => ({ ...boost, actual: [0, actual, 0], setpoint: [0, asked, 0] });
+  assert.equal(off(one(null, 280), 1), null);
+  assert.equal(off(one(185, 0), 1), null);
+  assert.equal(off(one(185, null), 1), null);
+  assert.equal(off(one(140, -280), 1), 150);
+  assert.equal(off(boost, null), null);
+  // the difference is of one row: a setpoint from another moment says nothing
+  const parted = { ...boost, t: [0, 0.5, 1], setpoint: [280, undefined, 280] };
+  assert.equal(rows(t, [parted], 0.5, "hr").length, 2);
+  // in a hole, where the line is broken, there is no figure
+  const holed = {
+    ...boost, t: [0, 0.6, 1.2], actual: [180, null, 190], setpoint: [280, null, 190],
+  };
+  assert.deepEqual(rows(t, [holed], 0.6, "hr"), [
+    { kind: "actual", mark: 0, text: "Stvarno" }, { kind: "setpoint", text: "Zadano" },
+  ]);
+  const near = ui("valueNear");
+  assert.equal(near([0, 0.6, 1.2], [180, null, 190], 0.5), null);
+  assert.equal(ui("rowNear")([0, 0.6, 1.2], [180, null, 190], 0.5), null);
+  assert.equal(near([0, 0.6, 1.2], [180, null, 190], 0.7), null);
+  // a sample is read at its own moment, with a break on either side of it
+  assert.equal(near([0, 0.6, 1.2, 1.8, 2.4], [180, null, 190, null, 200], 1.2), 190);
+  assert.equal(near([0, 0.6, 1.2], [180, null, 190], 0), 180);
+  assert.deepEqual(plain(ui("sampleTimes")([holed, { t: [0.3], actual: [1] }])), [0, 0.3, 1.2]);
+});
+
+test("a sample that no line reaches is found, to be drawn as a dot", () => {
+  const lone = ui("loneSamples");
+  assert.deepEqual(plain(lone([1, 2, null, 3, null, 4, 5])), [3]);
+  assert.deepEqual(plain(lone([7])), [0]);
+  assert.deepEqual(plain(lone([7, null, 8])), [0, 2]);
+  assert.deepEqual(plain(lone([1, 2, 3])), []);
+  assert.deepEqual(plain(lone([null, null])), []);
+  // moments only another line was read at do not part two samples, nor join them
+  assert.deepEqual(plain(lone([1, undefined, 2, undefined, null, undefined, 3])), [6]);
+  assert.deepEqual(plain(lone([])), []);
 });
 
 test("a tooltip knows its element again after a redraw, by its id", () => {

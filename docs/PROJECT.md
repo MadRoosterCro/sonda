@@ -189,6 +189,16 @@ App:
   stretches, which moves the cursor when clicked. The arrow keys move the cursor a
   sample, with Shift a second. Esc or the icon puts the screen back. Nothing is dimmed
   or switched off: the navigation and the connection bar stay.
+  Under the cursor the figures stand in rows at the right of the panel, in the order
+  of its lines and not by their height, so no row moves as the cursor does: each line
+  with its mark, its commanded value in a grey row of its own under it, and inside a
+  marked stretch a row with how far off it is. A line joins two samples only when
+  they are no more than three sample periods apart, and at least a second; over a
+  longer hole the line is broken, and a sample with a hole on both sides is a dot.
+  The core decides where the holes are, on the samples as read, before it thins a
+  long recording to the lowest and highest of each run, and no run reaches over a
+  hole; a recording with more than 200 holes is parted only at its longest. In a
+  hole the rows under the cursor carry no figure, and the arrow keys step over it.
 - Live values have a Table | Chart switch, as the design system's `ScreenUzivo` sets
   out; the table is the usual view and the choice is kept. The chart reads the
   engine's values again and again at the recording rate through the recording loop

@@ -14,9 +14,12 @@ const GAP_RATIO: f64 = 0.15;
 const GAP_MIN_S: f64 = 1.0;
 /// A hole this many sample periods long (a lost connection, unanswered reads) ends a
 /// deviation, so two short ones on either side of it are not joined into a long one.
+/// It breaks the drawn line too (design system, components/ScreenGrafDetalji).
 const HOLE_PERIODS: f64 = 3.0;
 /// More points than a chart can show are thinned out.
 const MAX_POINTS: usize = 800;
+/// A chart is parted at no more holes than this, each of which costs it a few points.
+const MAX_STRETCHES: usize = 200;
 
 struct Trace {
     id: &'static str,
@@ -246,6 +249,12 @@ fn median_step(points: &[Point]) -> f64 {
     steps.get(steps.len() / 2).copied().unwrap_or(0.0)
 }
 
+/// The longest step between two samples that still counts as one stretch: a longer
+/// one is a hole. Never under `GAP_MIN_S`, so a fast recording is not cut by a slow read.
+fn hole_limit(points: &[Point]) -> f64 {
+    (median_step(points) * HOLE_PERIODS).max(GAP_MIN_S)
+}
+
 /// A deviation that is still open: where it began, its last point, its worst share.
 type Run = (f64, f64, f64);
 
@@ -261,7 +270,7 @@ fn extend(run: Option<Run>, t: f64, share: f64) -> Run {
 
 /// Stretches of at least `GAP_MIN_S` where actual stays away from commanded.
 fn gaps(points: &[Point], floor: f64) -> Vec<Value> {
-    let hole = (median_step(points) * HOLE_PERIODS).max(GAP_MIN_S);
+    let hole = hole_limit(points);
     let mut found = Vec::new();
     let mut open: Option<Run> = None;
     let mut close = |run: Option<Run>| {
@@ -287,16 +296,6 @@ fn gaps(points: &[Point], floor: f64) -> Vec<Value> {
     found
 }
 
-/// At most `MAX_POINTS` points: the lowest and the highest of each stretch, so a short
-/// dip or peak stays visible however long the recording is.
-fn thin(points: &[Point]) -> Vec<&Point> {
-    let size = (points.len() * 2).div_ceil(MAX_POINTS).max(1);
-    if size <= 2 {
-        return points.iter().collect();
-    }
-    points.chunks(size).flat_map(extremes).collect()
-}
-
 /// The lowest and the highest point of a stretch, in time order.
 fn extremes(chunk: &[Point]) -> Vec<&Point> {
     let by_value = |a: &&Point, b: &&Point| a.1.total_cmp(&b.1);
@@ -308,16 +307,64 @@ fn extremes(chunk: &[Point]) -> Vec<&Point> {
     pair
 }
 
+/// The samples in stretches that no hole parts. A recording with more holes than
+/// `MAX_STRETCHES` is parted only at its longest ones, so the chart stays small.
+fn stretches(points: &[Point], hole: f64) -> Vec<&[Point]> {
+    let mut holes: Vec<f64> = points
+        .windows(2)
+        .map(|pair| pair[1].0 - pair[0].0)
+        .filter(|step| *step > hole)
+        .collect();
+    holes.sort_by(|a, b| b.total_cmp(a));
+    let limit = holes
+        .get(MAX_STRETCHES - 1)
+        .map_or(hole, |least| least.max(hole));
+    points.chunk_by(|a, b| b.0 - a.0 <= limit).collect()
+}
+
+/// What a chart draws at one moment: the time, the actual and the commanded value.
+type Drawn = (f64, Option<f64>, Option<f64>);
+
+/// The samples as a chart draws them, about `MAX_POINTS` of them: the lowest and the
+/// highest of each run of samples, so a short dip or peak stays visible however long
+/// the recording is. No run reaches over a hole, and in the middle of every hole
+/// stands a moment without values. That moment breaks the line, so nothing is drawn
+/// across the hole. The holes are those of the samples as read, not as thinned.
+fn drawn(points: &[Point]) -> Vec<Drawn> {
+    let size = (points.len() * 2).div_ceil(MAX_POINTS).max(1);
+    let mut out: Vec<Drawn> = Vec::new();
+    let mut last: Option<f64> = None;
+    for stretch in stretches(points, hole_limit(points)) {
+        let (Some(first), Some(end)) = (stretch.first(), stretch.last()) else {
+            continue;
+        };
+        if let Some(before) = last {
+            out.push(((before + first.0) / 2.0, None, None));
+        }
+        let kept: Vec<&Point> = if size <= 2 {
+            stretch.iter().collect()
+        } else {
+            stretch.chunks(size).flat_map(extremes).collect()
+        };
+        out.extend(
+            kept.iter()
+                .map(|p| (p.0, Some(round2(p.1)), p.2.map(round2))),
+        );
+        last = Some(end.0);
+    }
+    out
+}
+
 fn trace_json(trace: &Trace, points: &[Point]) -> Value {
-    let shown = thin(points);
+    let shown = drawn(points);
     let has_setpoint = points.iter().any(|p| p.2.is_some());
-    let setpoint: Vec<Option<f64>> = shown.iter().map(|p| p.2.map(round2)).collect();
+    let setpoint: Vec<Option<f64>> = shown.iter().map(|p| p.2).collect();
     json!({
         "id": trace.id,
         "label": tr(trace.en, trace.hr),
         "unit": trace.unit,
         "t": shown.iter().map(|p| p.0).collect::<Vec<_>>(),
-        "actual": shown.iter().map(|p| round2(p.1)).collect::<Vec<_>>(),
+        "actual": shown.iter().map(|p| p.1).collect::<Vec<_>>(),
         "setpoint": has_setpoint.then_some(setpoint),
         "gaps": gaps(points, trace.floor),
     })
@@ -586,6 +633,85 @@ mod tests {
         let trace = boost(&report);
         assert!(trace["t"].as_array().unwrap().len() <= MAX_POINTS);
         assert_eq!(trace["gaps"][0]["to"], 2.9);
+    }
+
+    #[test]
+    fn a_line_is_broken_over_a_hole_and_never_drawn_across_it() {
+        let at = |t: f64| (t, 100.0, Some(100.0));
+        // ten samples a second, then nothing for 1.2 s, then one sample alone
+        let mut points: Vec<Point> = (0..=20).map(|i| at(f64::from(i) / 10.0)).collect();
+        points.push(at(3.2));
+        let trace = trace_json(&TRACES[0], &points);
+        let times = trace["t"].as_array().unwrap();
+        assert_eq!(times.len(), 23);
+        assert_eq!(times[21], 2.6);
+        assert_eq!(trace["actual"][21], Value::Null);
+        assert_eq!(trace["setpoint"][21], Value::Null);
+        assert_eq!(trace["actual"][22], 100.0);
+        // a step of exactly one second is not a hole
+        let near: Vec<Point> = vec![at(0.0), at(0.1), at(0.2), at(1.2)];
+        assert_eq!(
+            trace_json(&TRACES[0], &near)["t"].as_array().unwrap().len(),
+            4
+        );
+        // at one sample a second a hole is longer than three of them
+        let slow: Vec<Point> = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 8.0, 11.5].map(at).to_vec();
+        let slow = trace_json(&TRACES[0], &slow);
+        assert_eq!(slow["t"].as_array().unwrap().len(), 9);
+        assert_eq!(slow["t"][7], 9.75);
+    }
+
+    #[test]
+    fn thinning_keeps_the_samples_on_both_sides_of_a_hole() {
+        let at = |t: f64| (t, 100.0, None);
+        let mut points: Vec<Point> = (0..4000).map(|i| at(f64::from(i) / 10.0)).collect();
+        // one sample alone, far from the rest on both sides
+        points.push(at(500.0));
+        points.extend((0..4000).map(|i| at(600.0 + f64::from(i) / 10.0)));
+        let trace = trace_json(&TRACES[0], &points);
+        let times = trace["t"].as_array().unwrap();
+        let place = times
+            .iter()
+            .position(|t| *t == 500.0)
+            .expect("the lone sample is gone");
+        assert_eq!(trace["actual"][place - 1], Value::Null);
+        assert_eq!(trace["actual"][place + 1], Value::Null);
+        assert_eq!(times[place - 2], 399.9);
+        assert_eq!(times[place + 2], 600.0);
+        // and the line is broken nowhere else, however far apart the kept samples are
+        let actual = trace["actual"].as_array().unwrap();
+        assert_eq!(actual.iter().filter(|value| value.is_null()).count(), 2);
+        assert!(times.len() <= MAX_POINTS + 2 * 3);
+    }
+
+    #[test]
+    fn a_recording_full_of_holes_is_parted_only_at_its_longest() {
+        // a short pause after every ten samples, and longer ones now and then
+        let mut points: Vec<Point> = Vec::new();
+        let mut t = 0.0;
+        for i in 0..50_000 {
+            t += match i {
+                i if i % 5000 == 0 => 30.0,
+                i if i % 200 == 0 => 5.0,
+                i if i % 10 == 0 => 1.5,
+                _ => 0.1,
+            };
+            points.push((t, 100.0, None));
+        }
+        let trace = trace_json(&TRACES[0], &points);
+        let actual = trace["actual"].as_array().unwrap();
+        let nulls = actual.iter().filter(|value| value.is_null()).count();
+        assert!(nulls < MAX_STRETCHES, "{nulls} breaks");
+        assert!(
+            actual.len() <= MAX_POINTS + 3 * MAX_STRETCHES,
+            "{} points",
+            actual.len()
+        );
+        // the longest holes are among those that part it
+        let times = trace["t"].as_array().unwrap();
+        let first = actual.iter().position(Value::is_null).unwrap();
+        let step = times[first + 1].as_f64().unwrap() - times[first - 1].as_f64().unwrap();
+        assert!(step >= 30.0, "parted at a hole of {step} s");
     }
 
     #[test]

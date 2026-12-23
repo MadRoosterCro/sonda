@@ -44,6 +44,13 @@ const LABEL_ROOM = 76;
 // A reading stands for the rows around it for this long, in seconds: the core holds
 // a value asked less often than the others as long.
 const READ_HOLD_S = 2;
+// A sample that no line reaches is a dot of this radius (design system,
+// components/ScreenGrafDetalji).
+const LONE_RADIUS = 2.5;
+// The mark before a row of figures under the cursor, and the room it takes with the
+// space after it.
+const READ_MARK_RADIUS = 3;
+const READ_MARK_ROOM = 12;
 // From the end of a line to its name.
 const LABEL_LEAD = 8;
 // The decimal the widest reading is measured with, and the room left after it.
@@ -92,6 +99,17 @@ function percentText(percent, locale) {
 // and `undefined` where only another value of the panel was read, which does not.
 function isMissing(value) {
   return value === null || value === undefined;
+}
+
+// The samples of a line that stand alone: a break or nothing on both sides, so no
+// line is drawn to them. Moments only another line was read at are passed over.
+function loneSamples(values) {
+  const own = [];
+  values.forEach((value, index) => {
+    if (value !== undefined) own.push(index);
+  });
+  const there = (at) => at >= 0 && at < own.length && values[own[at]] !== null;
+  return own.filter((index, at) => there(at) && !there(at - 1) && !there(at + 1));
 }
 
 // Two extra series that exist only inside a deviation: the higher and the lower of
@@ -207,24 +225,35 @@ function rowFrom(times, time) {
   return low;
 }
 
-// The figure of a line at the moment `time`, or null: the nearest one it has, while
-// that is no further away than a reading holds. Lines are read at different rows,
-// and a value read less often has no figure at most of them.
-function valueNear(times, values, time) {
+// The row of a line's figure at the moment `time`, or null: the nearest one it has,
+// while that is no further away than a reading holds. Lines are read at different
+// rows, and a value read less often has no figure at most of them. Between two
+// samples that a break parts there is no figure: the line is not drawn there either.
+function rowNear(times, values, time) {
   if (time === null || !values) return null;
   const off = (at) => Math.abs(times[at] - time);
+  // the first sample that way, null when none is near, and false at a break
   const reach = (from, step) => {
     let at = from;
     while (at >= 0 && at < times.length && off(at) <= READ_HOLD_S) {
-      if (!isMissing(values[at])) return at;
+      if (values[at] === null) return false;
+      if (values[at] !== undefined) return at;
       at += step;
     }
     return null;
   };
   const first = rowFrom(times, time);
-  const found = [reach(first - 1, -1), reach(first, 1)].filter((at) => at !== null);
+  const [before, after] = [reach(first - 1, -1), reach(first, 1)];
+  if (after !== null && after !== false && times[after] === time) return after;
+  if (before === false || after === false) return null;
+  const found = [before, after].filter((at) => at !== null);
   if (!found.length) return null;
-  return values[found.reduce((best, at) => (off(at) < off(best) ? at : best))];
+  return found.reduce((best, at) => (off(at) < off(best) ? at : best));
+}
+
+function valueNear(times, values, time) {
+  const row = rowNear(times, values, time);
+  return row === null ? null : values[row];
 }
 
 // What a line says where it ends: its name, and with a figure under the cursor
@@ -245,6 +274,62 @@ function widestRead(name, values, locale, unit) {
   const most = known.reduce((a, b) => Math.max(a, b));
   const texts = [least, most].map((value) => readText(name, long(value), locale, unit));
   return texts[0].length > texts[1].length ? texts[0] : texts[1];
+}
+
+// How far off the actual value of row `row` is from the commanded one of the same
+// row, in hundredths, or null outside a marked deviation and where either is missing,
+// as both are when there is no row.
+function offAt(line, row) {
+  const [time, actual, asked] = [line.t[row], line.actual[row], line.setpoint[row]];
+  const marked = line.gaps.some((gap) => time >= gap.from && time <= gap.to);
+  if (!marked || isMissing(actual) || !asked) return null;
+  return ((actual - asked) / Math.abs(asked)) * PERCENT;
+}
+
+// What a panel says under the cursor: a row for each line in the order of the
+// series, so the rows keep their places as the cursor moves. A commanded value has
+// its own row under its actual one, and a marked deviation a row with how far off.
+function readRows(t, lines, time, locale) {
+  const several = lines.length > 1;
+  return lines.flatMap((line, index) => {
+    const row = rowNear(line.t, line.actual, time);
+    const actual = row === null ? null : line.actual[row];
+    const name = several ? line.label : lineName(t, line);
+    const rows = [{ kind: "actual", mark: index, text: readText(name, actual, locale, line.unit) }];
+    if (!line.setpoint) return rows;
+    const asked = valueNear(line.t, line.setpoint, time);
+    const word = several ? t.setpointOf(line.label) : t.setpoint;
+    rows.push({ kind: "setpoint", text: readText(word, asked, locale, "") });
+    const off = offAt(line, row);
+    if (off !== null) rows.push({ kind: "off", text: percentText(off, locale) });
+    return rows;
+  });
+}
+
+// The rows of `readRows` down the room at the right of a panel, from its top. The
+// mark of a line is drawn in the line's colour, the words in the colours of text.
+function drawReads(plot, rows, marks, colors) {
+  const ratio = colors.ratio;
+  const ctx = plot.ctx;
+  const left = plot.bbox.left + plot.bbox.width + LABEL_LEAD * ratio;
+  const radius = READ_MARK_RADIUS * ratio;
+  const inks = { actual: colors.ink, setpoint: colors.muted, off: colors.danger };
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  rows.forEach((row, index) => {
+    const y = plot.bbox.top + (index + 0.5) * LABEL_GAP * ratio;
+    if (row.kind === "actual") {
+      ctx.fillStyle = marks[row.mark];
+      ctx.beginPath();
+      END_MARKS[row.mark](ctx, left + radius, y, radius);
+      ctx.fill();
+    }
+    ctx.font = `${row.kind === "setpoint" ? 400 : 600} ${12 * ratio}px ${colors.font}`;
+    ctx.fillStyle = inks[row.kind];
+    ctx.fillText(row.text, left + READ_MARK_ROOM * ratio, y);
+  });
+  ctx.restore();
 }
 
 // The moment under the cursor, on a small plate over the time axis.
@@ -290,6 +375,13 @@ function drawLabels(plot, t, trace, colors, locale) {
     ctx.arc(lastX(plot, trace), end, END_MARK_RADIUS * ratio, 0, 2 * Math.PI);
     ctx.fill();
   }
+  ctx.restore();
+  // under the cursor the figures stand in rows that keep their places
+  if (time !== null && !trace.live) {
+    drawReads(plot, readRows(t, [trace], time, locale), [colors.ink], colors);
+    return;
+  }
+  ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   // a live line is named by its newest figure, a recorded one by what it is
@@ -338,7 +430,7 @@ function spreadPlaces(places, room) {
 
 // Names each line of a panel of several values where it ends, in its own colour and
 // with its own mark, and with its figure under the cursor.
-function drawNames(plot, lines, colors, locale) {
+function drawNames(plot, t, lines, colors, locale) {
   const at = cursorTime(plot, lines[0].t);
   const ratio = colors.ratio;
   const ctx = plot.ctx;
@@ -358,10 +450,11 @@ function drawNames(plot, lines, colors, locale) {
     ctx.beginPath();
     END_MARKS[index](ctx, lastX(plot, line), ends[index], END_MARK_RADIUS * ratio);
     ctx.fill();
-    const text = readText(line.label, valueNear(line.t, line.actual, at), locale, line.unit);
-    ctx.fillText(text, plot.bbox.left + plot.bbox.width + LABEL_LEAD * ratio, places[index]);
+    if (at !== null) return;
+    ctx.fillText(line.label, plot.bbox.left + plot.bbox.width + LABEL_LEAD * ratio, places[index]);
   });
   ctx.restore();
+  if (at !== null) drawReads(plot, readRows(t, lines, at, locale), strokes, colors);
 }
 
 // The charted samples inside a deviation that have both values. A long recording is
@@ -421,14 +514,22 @@ function lineStrokes(colors) {
 function chartSeries(lines, colors, scale = 1) {
   const quiet = { stroke: "transparent", width: 0, points: { show: false } };
   const strokes = lineStrokes(colors);
-  const base = { points: { show: false } };
+  // no points but the samples that stand alone, which would otherwise not be seen
+  const lone = (plot, at) => {
+    const alone = loneSamples(plot.data[at]);
+    return alone.length ? alone : null;
+  };
+  const drawn = (stroke) => ({
+    stroke,
+    points: { show: false, filter: lone, size: 2 * LONE_RADIUS * scale, width: 0, fill: stroke },
+  });
   const series = [{}];
   const dash = DASH_SHAPE.map((part) => part * scale);
   lines.forEach((line, index) => {
-    series.push({ ...base, stroke: strokes[index], width: LINE_WIDTH * scale });
+    series.push({ ...drawn(strokes[index]), width: LINE_WIDTH * scale });
     if (!line.setpoint) return;
     const asked = index ? strokes[index] : colors.setpoint;
-    const dashed = { ...base, stroke: asked, width: SETPOINT_WIDTH * scale, dash };
+    const dashed = { ...drawn(asked), width: SETPOINT_WIDTH * scale, dash };
     series.push(dashed, quiet, quiet);
   });
   return series;
@@ -560,7 +661,7 @@ function chartOptions(t, lines, view, onMoment) {
       for (const line of lines.filter((one) => one.setpoint)) {
         drawGaps(plot, line, colors, locale);
       }
-      if (lines.length > 1) drawNames(plot, lines, colors, locale);
+      if (lines.length > 1) drawNames(plot, t, lines, colors, locale);
       else drawLabels(plot, t, lines[0], colors, locale);
       const time = cursorTime(plot, lines[0].t);
       if (time !== null && timedPanel(view)) drawMoment(plot, time, colors, locale);
@@ -648,9 +749,17 @@ function nearestIndex(times, time) {
   return best;
 }
 
-// Every moment any panel has a sample for, in order: what the arrow keys step along.
+// Every moment of any panel, in order.
 function allTimes(traces) {
   return [...new Set(traces.flatMap((trace) => trace.t))].sort((a, b) => a - b);
+}
+
+// Every moment any panel has a sample for, in order: what the arrow keys step along.
+// The moment that breaks a line over a hole is not one.
+function sampleTimes(traces) {
+  return allTimes(traces.map((trace) => (
+    { t: trace.t.filter((time, index) => !isMissing(trace.actual[index])) }
+  )));
 }
 
 // Every marked stretch of every panel, in the order they happened.
@@ -755,14 +864,19 @@ function readRoom(t, shown, locale) {
   const ctx = document.createElement("canvas").getContext("2d");
   ctx.font = `600 ${AXIS_FONT_PX}px ${chartColors().font}`;
   const texts = shown.flatMap((panel) => panel.traces.flatMap((trace) => {
-    if (panel.traces.length > 1) return [widestRead(trace.label, trace.actual, locale, trace.unit)];
+    if (panel.traces.length > 1) {
+      return [
+        widestRead(trace.label, trace.actual, locale, trace.unit),
+        widestRead(t.setpointOf(trace.label), trace.setpoint, locale, ""),
+      ];
+    }
     return [
       widestRead(lineName(t, trace), trace.actual, locale, trace.unit),
       widestRead(t.setpoint, trace.setpoint, locale, ""),
     ];
   }));
   const widest = Math.max(...texts.map((text) => ctx.measureText(text).width));
-  return Math.max(nameRoom(shown), Math.ceil(widest) + LABEL_LEAD + READ_SPARE);
+  return Math.max(nameRoom(shown), Math.ceil(widest) + LABEL_LEAD + READ_MARK_ROOM + READ_SPARE);
 }
 
 // The charts of several panels one under another on one time axis. `onTime` hears
@@ -794,7 +908,7 @@ function cursorTo(cursor, at) {
 // The arrow keys step the cursor through the rows of the large charts.
 function largeControls(t, traces, cursor) {
   const { panels } = cursor;
-  const times = allTimes(traces);
+  const times = sampleTimes(traces);
   panels.tabIndex = 0;
   panels.setAttribute("role", "group");
   panels.setAttribute("aria-label", t.panelsLabel);
