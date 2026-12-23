@@ -8,8 +8,9 @@
 
 use serde_json::{json, Value};
 
-use crate::analysis::Table;
+use crate::analysis::{Table, PEDAL_COLUMN};
 use crate::pids::round2;
+use crate::pulls::HOLE_S;
 
 /// What the user says about the car.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -54,14 +55,11 @@ const WINDOW_S: f64 = 1.2;
 const MIN_SPEED_KMH: f64 = 30.0;
 /// Speed over engine speed may differ this much between two rows of one gear.
 const GEAR_TOLERANCE: f64 = 0.04;
-/// Rows further apart than this are not one stretch.
-const HOLE_S: f64 = 1.0;
 /// A stretch's figure is its highest average held this long.
 const BEST_S: f64 = 2.0;
 /// The headline is the middle one of this many strongest stretches, so that one pull
 /// down a slope does not set it.
 const STRONGEST: usize = 3;
-const PEDAL: &str = "pedal_d_pct";
 /// A pull counts when the pedal is at least this share of the furthest it went in the
 /// recording: cars report a floored pedal as anything from about 75 to 100 percent.
 const FULL_SHARE: f64 = 0.9;
@@ -102,7 +100,7 @@ enum Pull {
 
 impl Pull {
     fn of(table: &Table) -> Pull {
-        let Some(column) = table.column(PEDAL) else {
+        let Some(column) = table.column(PEDAL_COLUMN) else {
             return Pull::Gain;
         };
         let seen = table
@@ -160,7 +158,7 @@ impl Pedal {
 fn samples(table: &Table) -> Option<Vec<Sample>> {
     let (rpm, kmh) = (table.column("rpm")?, table.column("speed_kmh")?);
     let mut pedal = Pedal {
-        column: table.column(PEDAL),
+        column: table.column(PEDAL_COLUMN),
         seen: None,
     };
     let mut sample = |row: &Vec<&str>| {

@@ -62,7 +62,7 @@ test("the cursor of the large charts steps a sample, or a second, and stays insi
 test("a day from the core is written in the language's own way", () => {
   const day = ui("dayText");
   assert.equal(day("2026-02-24", "hr"), "24. 02. 2026.");
-  assert.equal(day("2026-02-24", "en"), "2/24/2026");
+  assert.equal(day("2026-02-24", "en"), "24 Feb 2026");
   // what is not a day is shown as it came
   assert.equal(day("2026-02", "hr"), "2026-02");
   assert.equal(day("2026-02-31", "hr"), "2026-02-31");
@@ -159,14 +159,14 @@ test("the power panel says the figure, the share, or why there is none", () => {
 test("a changed programming date is shown with the earlier one", () => {
   const t = ui("STRINGS").en.versions;
   const text = (module) => ui("programmedText")(t, module, "en");
-  assert.equal(text({ date: "2026-02-24" }), "2/24/2026");
+  assert.equal(text({ date: "2026-02-24" }), "24 Feb 2026");
   const same = { date: "2026-02-24", changed: false, date_before: "2023-04-24" };
-  assert.equal(text(same), "2/24/2026");
+  assert.equal(text(same), "24 Feb 2026");
   const changed = { date: "2026-02-24", changed: true, date_before: "2023-04-24" };
-  assert.equal(text(changed), "2/24/2026 (at the last saved read: 4/24/2023)");
+  assert.equal(text(changed), "24 Feb 2026 (at the last saved read: 24 Apr 2023)");
   // only the units changed: the date stands alone
   const units = { date: "2026-02-24", changed: true, date_before: "2026-02-24" };
-  assert.equal(text(units), "2/24/2026");
+  assert.equal(text(units), "24 Feb 2026");
   assert.match(text({ date: null, changed: true, date_before: "2023-04-24" }), /^cannot interpret/);
   assert.match(text({ date: "2026-02-24", changed: true, date_before: null }), /read: cannot/);
 });
@@ -564,12 +564,17 @@ test("the sentence under a picture is the largest deviation of its panels", () =
   const panels = [{ traces: [boost] }, { traces: [egr, { label: "x", gaps: [] }] }];
   // a name starts small inside the sentence, but an abbreviation keeps its capitals
   assert.equal(
-    line(t, panels, "hr"),
-    "Najveće od 3 odstupanja: EGR \u221261 % od zadanog, od 30 s do 31 s.",
+    line(t, panels, "hr", 3),
+    "Najveće od 3 odstupanja na slici: EGR \u221261 % od zadanog, od 30 s do 31 s.",
   );
   assert.equal(
-    line(t, [panels[0]], "hr"),
+    line(t, [panels[0]], "hr", 1),
     "Odstupanje: tlak punjenja \u221234 % od zadanog, od 8,1 s do 12,7 s.",
   );
-  assert.equal(line(t, [{ traces: [{ label: "x", gaps: [] }] }], "hr"), null);
+  // what the recording holds in panels that are not in the picture is said too
+  assert.equal(
+    line(t, [panels[0]], "hr", 3),
+    "Odstupanje: tlak punjenja \u221234 % od zadanog, od 8,1 s do 12,7 s. Snimka ih ima još 2.",
+  );
+  assert.equal(line(t, [{ traces: [{ label: "x", gaps: [] }] }], "hr", 3), null);
 });

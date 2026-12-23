@@ -24,7 +24,8 @@ const STRINGS = {
       blocked: "Freeze the chart to save an image",
       notSaved: "Image was not saved.", notCopied: "Image was not copied.",
       copy: "Copy image", copied: "Copied", live: "Live", saved: "saved",
-      deviation: "Deviation", largest: (count) => `Largest of ${count} deviations`,
+      deviation: "Deviation", largest: (count) => `Largest of ${count} deviations shown`,
+      more: (count) => `The recording has ${count} more.`,
       gap: (name, percent, from, to) => `${name} ${percent} from setpoint, from ${from} s to ${to} s.`,
       frozen: {
         30: (at) => `Last 30 s \u00b7 frozen ${at}`,
@@ -343,7 +344,8 @@ const STRINGS = {
       blocked: "Zamrzni graf da spremiš sliku",
       notSaved: "Slika nije spremljena.", notCopied: "Slika nije kopirana.",
       copy: "Kopiraj sliku", copied: "Kopirano", live: "Uživo", saved: "spremljeno",
-      deviation: "Odstupanje", largest: (count) => `Najveće od ${count} odstupanja`,
+      deviation: "Odstupanje", largest: (count) => `Najveće od ${count} odstupanja na slici`,
+      more: (count) => `Snimka ih ima još ${count}.`,
       gap: (name, percent, from, to) => `${name} ${percent} od zadanog, od ${from} s do ${to} s.`,
       frozen: {
         30: (at) => `Zadnjih 30 s \u00b7 zamrznuto ${at}`,

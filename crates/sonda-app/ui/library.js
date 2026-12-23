@@ -66,8 +66,14 @@ function capital(text) {
   return text ? text[0].toLocaleUpperCase() + text.slice(1) : text;
 }
 
+// English dates name the month and put the day first ("22 Dec 2026"): a date in
+// figures reads as the 22nd of the 12th or the other way round outside the US.
+const DATE_LOCALES = { en: "en-GB" };
+
 function dateText(date, locale, options) {
-  return new Intl.DateTimeFormat(locale, options).format(date);
+  const named = DATE_LOCALES[locale];
+  const shape = named && options.month === "numeric" ? { ...options, month: "short" } : options;
+  return new Intl.DateTimeFormat(named || locale, shape).format(date);
 }
 
 // The hour is counted to 23 in both languages, as the file names do.

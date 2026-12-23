@@ -181,6 +181,18 @@ App:
   lines. The reading starts when the chart is shown and ends when the view is left or
   another read starts; it does not run during a recording, and starting a recording
   waits for it to end.
+- The analysis finds the pulls of a recording (`sonda-core/src/pulls.rs`): the
+  accelerator pedal at 90 % or more for at least 2 seconds, where a lift shorter
+  than 0.5 s, as in a gear change, does not end the pull, and rows a second or more
+  apart are not one pull. The limits are Sonda's own and are constants in that file.
+  The report holds the pulls as seconds from and to, or null for a recording without
+  the pedal. On the one real drive at hand the pedal reads 91 % when fully pressed,
+  so the limit has little room under it; the power estimate takes full throttle as
+  90 % of the furthest the pedal went instead. The window does not show the pulls
+  yet.
+- Dates in English name the month and put the day first ("22 Dec 2026"), on the
+  screen, in a picture and in print; Croatian keeps "22. 12. 2026.". File names keep
+  their stamp.
 - Panels stacked on one time axis show that axis once, under the last of them, on
   the screen and in a picture. Each has 150 design pixels for its lines, and the
   value axis is stepped so that it has at least three figures.

@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use crate::error::{Error, Result};
 use crate::i18n::tr;
 use crate::pids::round2;
+use crate::pulls;
 use crate::record::{noted_vin, table_of};
 
 /// Actual is flagged when it is this far from commanded, relative to commanded.
@@ -67,6 +68,9 @@ const fn single(
     }
 }
 
+/// The column of the accelerator pedal, which the pulls are found in.
+pub(crate) const PEDAL_COLUMN: &str = "pedal_d_pct";
+
 const TRACES: &[Trace] = &[
     pair(
         "boost",
@@ -126,7 +130,7 @@ const TRACES: &[Trace] = &[
         "Accelerator pedal",
         "Papučica gasa",
         "%",
-        "pedal_d_pct",
+        PEDAL_COLUMN,
     ),
     single("map", "Intake pressure", "Tlak u usisu", "kPa", "map_kpa"),
     single("maf", "Air flow", "Protok zraka", "g/s", "maf_gs"),
@@ -345,6 +349,22 @@ pub fn live_values(columns: &[&str]) -> Value {
     Value::Array(values)
 }
 
+// The pulls of the recording, or null when it has no pedal to find them by.
+fn pulls_json(table: &Table) -> Value {
+    let Some(column) = table.column(PEDAL_COLUMN) else {
+        return Value::Null;
+    };
+    let pedal: Vec<(f64, f64)> = table
+        .rows
+        .iter()
+        .filter_map(|row| Some((Table::number(row, table.time)?, Table::number(row, column)?)))
+        .collect();
+    pulls::find(&pedal)
+        .iter()
+        .map(|pull| json!({ "from": round2(pull.from), "to": round2(pull.to) }))
+        .collect()
+}
+
 pub fn analyse(csv: &str) -> Result<Value> {
     let table = Table::parse(csv)?;
     let traces: Vec<Value> = TRACES
@@ -360,6 +380,7 @@ pub fn analyse(csv: &str) -> Result<Value> {
         "duration_s": last.unwrap_or(0.0),
         "traces": traces,
         "panels": panels_json(),
+        "pulls": pulls_json(&table),
         "vin": noted_vin(csv),
     }))
 }
@@ -522,6 +543,27 @@ mod tests {
         rows.extend(every_tenth(9, 18, "50", "30"));
         let gaps = gaps_of(&rows);
         assert_eq!(gaps, json!([{ "from": 0.0, "to": 1.7, "percent": -40.0 }]));
+    }
+
+    #[test]
+    fn the_report_holds_the_pulls_or_says_that_it_cannot_know_them() {
+        let mut csv = String::from("time,t_s,link,rpm,pedal_d_pct\n");
+        for i in 0..100 {
+            let t = f64::from(i) * 0.2;
+            // a slow value leaves the cell empty on most rows; here every third has it
+            let pedal = if (4.0..=10.0).contains(&t) {
+                "91"
+            } else {
+                "20"
+            };
+            let cell = if i % 3 == 0 { pedal } else { "" };
+            csv += &format!("x,{t:.1},1,800,{cell}\n");
+        }
+        let report = analyse(&csv).unwrap();
+        // rows without the pedal say nothing about it and do not part the pull
+        assert_eq!(report["pulls"], json!([{ "from": 4.2, "to": 9.6 }]));
+        let none = analyse("time,t_s,link,rpm\nx,0.0,1,800\nx,0.2,1,900\n").unwrap();
+        assert_eq!(none["pulls"], Value::Null);
     }
 
     #[test]

@@ -31,7 +31,7 @@ test("days are named today, yesterday and then by the day of the week", () => {
   assert.equal(label(new Date(2026, 11, 22, 9), "hr"), "Danas \u00b7 22. 12.");
   assert.equal(label(new Date(2026, 11, 21, 23, 59), "hr"), "Ju\u010der \u00b7 21. 12.");
   assert.equal(label(new Date(2026, 11, 19, 9), "hr"), "Subota \u00b7 19. 12.");
-  assert.equal(label(new Date(2026, 11, 22, 9), "en"), "Today \u00b7 12/22");
+  assert.equal(label(new Date(2026, 11, 22, 9), "en"), "Today \u00b7 22 Dec");
   // the first day of a month has the last day of the month before as its yesterday
   const first = new Date(2027, 0, 1, 8);
   const t = ui("STRINGS").en.shelf;

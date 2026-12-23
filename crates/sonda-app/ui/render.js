@@ -73,8 +73,7 @@ function dayText(iso, locale) {
   const date = new Date(year, month - 1, day);
   // a day that does not exist would roll over into another one: it is shown as it came
   if (date.getMonth() !== month - 1 || date.getDate() !== day) return iso;
-  const shape = { day: "numeric", month: "numeric", year: "numeric" };
-  return new Intl.DateTimeFormat(locale, shape).format(date);
+  return dateText(date, locale, { day: "numeric", month: "numeric", year: "numeric" });
 }
 
 function button(kind, label, run) {

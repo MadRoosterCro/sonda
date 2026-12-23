@@ -208,7 +208,7 @@ function analysisPicture(t, recording, pinned) {
     // only what the recording itself says: the car now connected may be another
     vin: data.vin ? `${t.conn.vin} ${data.vin}` : null,
     panels, span, pinned, locale: t.locale,
-    deviation: deviationLine(t.picture, panels, t.locale),
+    deviation: deviationLine(t.picture, panels, t.locale, allGaps(shownTraces(data)).length),
     footLeft: [recording.name, sampleText(recording, t.locale)].filter(Boolean).join(DOT),
     footRight: pictureStamp(t),
   };

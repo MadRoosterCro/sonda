@@ -87,7 +87,7 @@ function midSentence(name, locale) {
 
 // The largest deviation of the panels, as the one sentence under the charts: the
 // value it is in, how far off and when, and how many there are. Null when none.
-function deviationLine(t, panels, locale) {
+function deviationLine(t, panels, locale, total) {
   const found = allGaps(panels.flatMap((panel) => panel.traces));
   if (!found.length) return null;
   const worst = found.reduce((a, b) => (Math.abs(b.gap.percent) > Math.abs(a.gap.percent) ? b : a));
@@ -95,9 +95,12 @@ function deviationLine(t, panels, locale) {
   const { trace, gap } = worst;
   const off = percentText(gap.percent, locale);
   const name = midSentence(trace.label, locale);
+  const text = t.gap(name, off, seconds(gap.from), seconds(gap.to));
+  // the recording may hold more, in panels the picture does not show
+  const more = total - found.length;
   return {
     lead: found.length > 1 ? t.largest(found.length) : t.deviation,
-    text: t.gap(name, off, seconds(gap.from), seconds(gap.to)),
+    text: more > 0 ? `${text} ${t.more(more)}` : text,
   };
 }
 
