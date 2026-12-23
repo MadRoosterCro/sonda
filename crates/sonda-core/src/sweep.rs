@@ -4,6 +4,7 @@
 //! read-only as every other request. It tells which identifiers exist, not what
 //! they mean.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
@@ -127,7 +128,9 @@ fn line(found: &Found, hide: Option<&str>) -> String {
         }
         Answer::Data(data) => (data.len().to_string(), hex(data), String::new()),
         Answer::Refused(nrc) => {
-            let note = format!("refused 0x{nrc:02X} ({})", nrc_name(*nrc));
+            // a comma in the name would start a new column
+            let name = nrc_name(*nrc).replace(',', "");
+            let note = format!("refused 0x{nrc:02X} ({name})");
             (String::new(), String::new(), note)
         }
         Answer::Silent => (String::new(), String::new(), "no answer".to_string()),
@@ -135,11 +138,124 @@ fn line(found: &Found, hide: Option<&str>) -> String {
     format!("{:04X},{bytes},{value},{note}\n", found.did)
 }
 
-/// The sweep as CSV: identifier, number of bytes, bytes in hex, and a note for
-/// what gave no value. A value that holds the VIN `hide` is not written out.
-pub fn sweep_csv(found: &[Found], hide: Option<&str>) -> String {
+/// The module a sweep asked and the identifiers it got through, first to last.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Span {
+    pub module: u8,
+    pub from: u16,
+    pub to: u16,
+}
+
+const SPAN_MARK: &str = "# ";
+const HEADING: &str = "did,bytes,hex,note";
+
+/// The sweep as CSV: a first line that says what was asked, then identifier,
+/// number of bytes, bytes in hex, and a note for what gave no value. A value that
+/// holds the VIN `hide` is not written out.
+pub fn sweep_csv(found: &[Found], span: &Span, hide: Option<&str>) -> String {
+    let Span { module, from, to } = span;
     let lines: String = found.iter().map(|f| line(f, hide)).collect();
-    format!("did,bytes,hex,note\n{lines}")
+    format!("{SPAN_MARK}module={module:02X} from={from:04X} to={to:04X}\n{HEADING}\n{lines}")
+}
+
+/// One identifier that differs between two saved sweeps. `None` means the sweep
+/// asked for it and the module did not have it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Change {
+    pub did: u16,
+    pub before: Option<String>,
+    pub after: Option<String>,
+}
+
+struct Saved {
+    span: Option<Span>,
+    values: BTreeMap<u16, String>,
+}
+
+fn not_a_sweep(what: &str) -> Error {
+    Error::Io(format!("not a saved sweep: {what}"))
+}
+
+/// `module=12 from=4000 to=5FFF`, or `None` when the line says something else.
+fn span_of(text: &str) -> Option<Span> {
+    let mut figures = text.split(' ').map(|word| {
+        let (_, figure) = word.split_once('=')?;
+        u16::from_str_radix(figure, 16).ok()
+    });
+    let module = u8::try_from(figures.next()??).ok()?;
+    let (from, to) = (figures.next()??, figures.next()??);
+    Some(Span { module, from, to })
+}
+
+/// Identifier and what was saved for it: the hex value, or the note when there was
+/// no value.
+fn value_of(line: &str) -> Option<(u16, String)> {
+    let mut columns = line.splitn(4, ',');
+    let did = u16::from_str_radix(columns.next()?, 16).ok()?;
+    let value = columns.nth(1)?;
+    let note = columns.next().unwrap_or_default();
+    let kept = if value.is_empty() { note } else { value };
+    Some((did, kept.to_string()))
+}
+
+fn saved(csv: &str) -> Result<Saved> {
+    let mut lines = csv.lines().peekable();
+    let span = lines
+        .next_if(|line| line.starts_with(SPAN_MARK))
+        .and_then(|line| span_of(&line[SPAN_MARK.len()..]));
+    // sweeps saved before the note column have a shorter heading
+    let heading = |line: &str| !line.is_empty() && HEADING.starts_with(line);
+    if !lines.next().is_some_and(heading) {
+        return Err(not_a_sweep("the heading is missing"));
+    }
+    let values = lines
+        .map(|line| value_of(line).ok_or_else(|| not_a_sweep(line)))
+        .collect::<Result<_>>()?;
+    Ok(Saved { span, values })
+}
+
+/// The identifiers both sweeps got through. A sweep that does not say what it asked
+/// does not narrow the other.
+fn shared(before: Option<Span>, after: Option<Span>) -> Result<RangeInclusive<u16>> {
+    let (Some(a), Some(b)) = (before, after) else {
+        let one = before.or(after);
+        return Ok(one.map_or(0..=u16::MAX, |span| span.from..=span.to));
+    };
+    if a.module != b.module {
+        return Err(not_a_sweep("the two are of different modules"));
+    }
+    Ok(a.from.max(b.from)..=a.to.min(b.to))
+}
+
+/// What differs between two saved sweeps, among the identifiers both asked for and
+/// in their order. A value hidden in either is not compared.
+pub fn changes(before: &str, after: &str) -> Result<Vec<Change>> {
+    let (before, after) = (saved(before)?, saved(after)?);
+    let both = shared(before.span, after.span)?;
+    let dids: BTreeSet<u16> = before
+        .values
+        .keys()
+        .chain(after.values.keys())
+        .copied()
+        .collect();
+    let change = |did: u16| Change {
+        did,
+        before: before.values.get(&did).cloned(),
+        after: after.values.get(&did).cloned(),
+    };
+    let hidden = |c: &Change| [&c.before, &c.after].contains(&&Some(HIDDEN.to_string()));
+    let differs = |c: &Change| c.before != c.after && !hidden(c);
+    let asked = dids.into_iter().filter(|did| both.contains(did));
+    Ok(asked.map(change).filter(differs).collect())
+}
+
+/// The changes as CSV: identifier, value before, value after. An empty value means
+/// the module did not have the identifier.
+pub fn changes_csv(changes: &[Change]) -> String {
+    let text = |value: &Option<String>| value.clone().unwrap_or_default();
+    let line = |c: &Change| format!("{:04X},{},{}\n", c.did, text(&c.before), text(&c.after));
+    let lines: String = changes.iter().map(line).collect();
+    format!("did,before,after\n{lines}")
 }
 
 #[cfg(test)]
@@ -308,6 +424,89 @@ mod tests {
         assert_eq!(found, [data(0x4000, 1)]);
     }
 
+    const SPAN: Span = Span {
+        module: ENGINE,
+        from: 0x4000,
+        to: 0x4004,
+    };
+
+    fn change(did: u16, before: Option<&str>, after: Option<&str>) -> Change {
+        Change {
+            did,
+            before: before.map(str::to_string),
+            after: after.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn compares_two_saved_sweeps() {
+        let before = "did,bytes,hex,note\n4000,1,0a,\n4001,1,0b,\n4002,,,no answer\n\
+                      4003,1,0c,\n0F00,1,01,\n";
+        let after = "did,bytes,hex\n4000,1,0a\n4001,2,0b0c\n4002,1,0d\n4004,1,0e\n0f00,1,02\n";
+        let expected = [
+            change(0x0F00, Some("01"), Some("02")),
+            change(0x4001, Some("0b"), Some("0b0c")),
+            change(0x4002, Some("no answer"), Some("0d")),
+            change(0x4003, Some("0c"), None),
+            change(0x4004, None, Some("0e")),
+        ];
+        let found = changes(before, after).unwrap();
+        assert_eq!(found, expected);
+        let csv = "did,before,after\n0F00,01,02\n4001,0b,0b0c\n4002,no answer,0d\n\
+                   4003,0c,\n4004,,0e\n";
+        assert_eq!(changes_csv(&found), csv);
+    }
+
+    #[test]
+    fn compares_only_what_both_sweeps_asked_and_leaves_hidden_values_out() {
+        let vin = Found {
+            did: 0x4002,
+            answer: Answer::Data(SIM_VIN.as_bytes().to_vec()),
+        };
+        let whole = [
+            data(0x4000, 1),
+            data(0x4001, 2),
+            vin.clone(),
+            data(0x4004, 4),
+        ];
+        let before = sweep_csv(&whole, &SPAN, None);
+        // stopped after 0x4002, and with the VIN hidden
+        let part = Span { to: 0x4002, ..SPAN };
+        let after = sweep_csv(
+            &[data(0x4000, 1), data(0x4001, 9), vin],
+            &part,
+            Some(SIM_VIN),
+        );
+        let found = changes(&before, &after).unwrap();
+        assert_eq!(found, [change(0x4001, Some("02"), Some("09"))]);
+    }
+
+    #[test]
+    fn refuses_what_is_not_a_sweep_or_is_of_another_module() {
+        let sweep = sweep_csv(&[data(0x4000, 1)], &SPAN, None);
+        let wrong = |text: &str| matches!(changes(&sweep, text), Err(Error::Io(_)));
+        assert!(wrong("time,t_s,rpm\n1,2,3\n"));
+        assert!(wrong("did;bytes;hex\n4000;1;0a\n"));
+        assert!(wrong("did,bytes,hex,note\n4001\n"));
+        assert!(wrong(""));
+        assert!(wrong("\n4000,1,0a\n"));
+        let gearbox = Span {
+            module: 0x18,
+            ..SPAN
+        };
+        assert!(wrong(&sweep_csv(&[data(0x4000, 1)], &gearbox, None)));
+    }
+
+    #[test]
+    fn a_refusal_whose_name_has_a_comma_stays_in_one_column() {
+        let busy = Found {
+            did: 0x4000,
+            answer: Answer::Refused(0x21),
+        };
+        let csv = sweep_csv(&[busy], &SPAN, None);
+        assert!(csv.ends_with("4000,,,refused 0x21 (busy repeat request)\n"));
+    }
+
     #[test]
     fn csv_has_one_line_per_identifier_and_hides_the_vin_when_asked() {
         let vin = Found {
@@ -323,14 +522,14 @@ mod tests {
             answer: Answer::Silent,
         };
         let found = [data(0x4D6E, 0x1A), refused, silent, vin];
-        let shown = sweep_csv(&found, None);
-        let head = "did,bytes,hex,note\n4D6E,1,1a,\n\
+        let shown = sweep_csv(&found, &SPAN, None);
+        let head = "# module=12 from=4000 to=4004\ndid,bytes,hex,note\n4D6E,1,1a,\n\
                     4001,,,refused 0x33 (security access denied)\n4002,,,no answer\n";
         assert_eq!(
             shown,
             format!("{head}F190,17,{},\n", hex(SIM_VIN.as_bytes()))
         );
-        let hidden = sweep_csv(&found, Some(SIM_VIN));
+        let hidden = sweep_csv(&found, &SPAN, Some(SIM_VIN));
         assert_eq!(hidden, format!("{head}F190,17,hidden,\n"));
     }
 }

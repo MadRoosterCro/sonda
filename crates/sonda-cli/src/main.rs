@@ -1,6 +1,7 @@
 //! Sonda command line.
 
 mod check;
+mod compare;
 mod context;
 mod faults;
 mod pids;
@@ -91,6 +92,13 @@ enum Command {
         #[arg(long, value_parser = hex_u16)]
         to: u16,
     },
+    /// Show what differs between two saved sweeps (no car needed)
+    Compare {
+        /// The earlier `sweep_*.csv`
+        before: PathBuf,
+        /// The later `sweep_*.csv`
+        after: PathBuf,
+    },
 }
 
 /// One module only: not the address that reaches every module at once, and not
@@ -142,6 +150,7 @@ fn main() -> ExitCode {
         Command::Pids => pids::run(&ctx),
         Command::Record { hz, duration } => record::run(&ctx, hz, duration),
         Command::Sweep { module, from, to } => sweep::run(&ctx, module, from..=to),
+        Command::Compare { before, after } => compare::run(&ctx, &before, &after),
     };
     match result {
         Ok(code) => code,

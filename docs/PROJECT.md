@@ -104,7 +104,12 @@ library are left out). It is fetched by `npx` when run and is no part of the bui
   exist, not what they mean. A silent identifier is asked once more after the link
   is emptied, and after five in a row the module is asked whether it is still
   there. What was read is kept and saved when the link breaks or Ctrl+C is
-  pressed. With `--hide-vin` a value that holds the VIN is not written out.
+  pressed. With `--hide-vin` a value that holds the VIN is not written out. The
+  file's first line says which module was asked and how far the sweep got. The
+  same module compares two saved sweeps, which needs no car: it lists the
+  identifiers whose value differs or that only one has, among those both asked
+  for. It refuses a file that is not a sweep and two sweeps of different modules,
+  and leaves out a value hidden in either.
 - `sim`: a simulated car used by `--sim` and by tests.
 - `i18n`: English and Croatian interface strings, written next to the code that uses
   them as `tr("English", "Hrvatski")`.
@@ -401,8 +406,8 @@ made-up data only, never a real car. Retake them when a pictured view changes.
   and `fn` blocks too, so its threshold is 5.
 - Comments are short and say why, not what.
 - Output files: `faults_*.json`, `faults_*.txt`, `versions_*.json`, `drive_*.csv`,
-  `chart_*.png`, `sweep_*.csv`, with `SIM_` in the name for simulated data. Field and
-  column names are English.
+  `chart_*.png`, `sweep_*.csv`, `compare_*.csv`, with `SIM_` in the name for simulated
+  data. Field and column names are English.
 
 ## Dependencies
 

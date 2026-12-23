@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use std::sync::atomic::Ordering;
 
 use sonda_core::i18n::tr;
-use sonda_core::sweep::{sweep, sweep_csv};
+use sonda_core::sweep::{sweep, sweep_csv, Span};
 use sonda_core::{Error, Result};
 
 use crate::context::{stop_on_ctrl_c, Ctx};
@@ -37,16 +37,25 @@ pub fn run(ctx: &Ctx, module: u8, range: RangeInclusive<u16>) -> Result<ExitCode
         false => None,
     };
     let mut found = Vec::new();
+    let from = *range.start();
+    let mut span = Span {
+        module,
+        from,
+        to: from,
+    };
     let go_on = |did, count| {
         report(did, count);
-        !stop.load(Ordering::Relaxed)
+        let on = !stop.load(Ordering::Relaxed);
+        // the last identifier asked, so a sweep that ends early says how far it got
+        span.to = if on { did } else { span.to };
+        on
     };
     let outcome = sweep(&mut session.car, module, range, &mut found, go_on);
     let kept = tr("identifiers kept", "adresa zapisano");
     println!("\r{} {kept}", found.len());
     if !found.is_empty() {
         let path = ctx.file_path(&format!("sweep_{module:02X}"), "csv");
-        ctx.save(&path, &sweep_csv(&found, hide.as_deref()))?;
+        ctx.save(&path, &sweep_csv(&found, &span, hide.as_deref()))?;
         println!("{} {}", tr("Saved:", "Spremljeno:"), path.display());
     }
     match outcome {
