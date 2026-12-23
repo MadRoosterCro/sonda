@@ -39,6 +39,10 @@ const state = {
   live: newLive(),
   // The app's own version, for the printed page. Outside the app there is none.
   version: null,
+  // The last picture saved of a chart, or the failure to, and the screen it shows;
+  // and whether one is being drawn and saved now.
+  picture: null,
+  picturing: false,
   // The names of the recordings, newest first, and all the core says about them.
   recordings: [],
   library: cleanLibrary(null),
@@ -729,10 +733,35 @@ function onWatchEvent(event) {
   if (state.view === "pids") showView("pids");
 }
 
-function liveControls() {
+// Everything the picture of the frozen live chart says and shows.
+function livePicture(t, live, span) {
+  const vin = state.conn.vin;
+  return {
+    title: t.picture.live, sub: t.pids.windows[span],
+    sim: state.settings.sim ? t.conn.sim : null,
+    vin: vin ? `${t.conn.vin} ${vin}` : null,
+    panels: live.nodes.traces.map(soloPanel), span: [-span, 0], nowLabel: t.pids.now,
+    pinned: null, deviation: null, locale: t.locale,
+    footLeft: t.pids.live(state.settings.hz), footRight: pictureStamp(t),
+  };
+}
+
+// What saves the frozen live chart as a picture. A chart that moves has no picture:
+// it would not be the moment the user looked at.
+function livePictureJob(t, live, span) {
+  const shown = [live.frozenAt, span, ...live.picks].join("|");
+  return {
+    key: live.frozen ? `live|${shown}` : null, view: "pids", recording: null,
+    t: t.analysis, redraw: () => showView("pids"), about: () => livePicture(t, live, span),
+  };
+}
+
+function liveControls(job) {
   const live = state.live;
   const again = () => showView("pids");
   return {
+    savePicture: () => savePicture(job, "save_picture"),
+    pictureActions: pictureActions(strings().picture, job),
     toggle: (id) => {
       live.picks = togglePick(live.picks, id, LIVE_MAX);
       again();
@@ -774,10 +803,12 @@ function showLiveChart(t) {
   }
   startWatching();
   const span = liveWindowOf(state.settings.liveWindow);
+  const job = livePictureJob(t, live, span);
   const view = {
     hz: state.settings.hz, span, locale: t.locale, chart: t.analysis, waiting: t.working,
+    picture: t.picture, common: t, saved: pictureOf(job.key),
   };
-  showResult([bar, intro, ...renderLive(t.pids, state.live, view, liveControls())]);
+  showResult([bar, intro, ...renderLive(t.pids, state.live, view, liveControls(job))]);
   drawLive(state.live, span, t.locale);
   return true;
 }
@@ -1019,11 +1050,21 @@ function bindIp() {
   });
 }
 
+// The key that, with the modifier and Shift, saves the chart on screen as a picture.
+const PICTURE_KEY = "s";
+
 // Shortcuts: the views by number, Settings by comma, and the connection check.
 function onKey(event) {
   if (event.key === "Escape" && menuOpen()) return setMenu(false);
   if (shelfKey(event)) return;
   const held = IS_MAC ? event.metaKey : event.ctrlKey;
+  if (held && event.shiftKey && !event.altKey && event.key.toLowerCase() === PICTURE_KEY) {
+    // the button knows whether there is a chart to save and whether it may be saved
+    // one out of sight, as in the list step of a narrow window, saves nothing
+    const save = byId("picture-save");
+    if (save && save.offsetParent !== null) save.click();
+    return event.preventDefault();
+  }
   if (!held || event.altKey || event.shiftKey || event.key.length !== 1) return;
   const index = "123456".indexOf(event.key);
   if (event.key === ",") selectView("prefs");

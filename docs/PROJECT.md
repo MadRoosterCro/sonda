@@ -181,6 +181,23 @@ App:
   lines. The reading starts when the chart is shown and ends when the view is left or
   another read starts; it does not run during a recording, and starting a recording
   waits for it to end.
+- The charts of a recording, and the live chart once it is frozen, are saved as a
+  picture (`chart_*.png`) with the button in the head of the chart or with Cmd+Shift+S
+  (Ctrl+Shift+S), as the design system's `ChartExport` sets out. The window draws the
+  picture itself (`ui/picture.js`): from the data with uPlot and text on a canvas, not
+  from the screen, always in the light theme on white, 1200 design pixels wide at
+  twice the density, with every shown panel over the whole recording or the shown
+  live window, a hatch for a deviation, the largest deviation as one sentence, and a
+  head and a foot. The core writes the bytes (`picture.rs`) only when they start as a
+  PNG does and are under 16 MiB, beside the recordings, as
+  `chart_<the recording's stamp>.png` or `chart_live_<stamp>.png`, and never over a
+  file: a second picture gets `-2`. The picture of a recording has no VIN, because a
+  recording holds none; the live one has the VIN of the connection as it is shown.
+  Sonda has no pulls to step through, so a picture is of the whole recording and its
+  title is the recording's date. After a save a row under the chart shows the file,
+  "Show in folder" and "Copy image" (the page's own clipboard call, not seen working
+  on any system yet); it goes when the panels, the recording or the live chart change.
+  A failed save says why above the chart, with "Try again" and "Save as…".
 - When a read cannot be saved, "Save as…" beside "Try again" opens the system's
   folder dialog (the official `tauri-plugin-dialog`, called from Rust), writes the
   files into the folder the user picks and shows that folder. The files keep the
@@ -327,7 +344,7 @@ when a pictured view changes.
   and `fn` blocks too, so its threshold is 5.
 - Comments are short and say why, not what.
 - Output files: `faults_*.json`, `faults_*.txt`, `versions_*.json`, `drive_*.csv`,
-  with `SIM_` in the name for simulated data. Field and column names are English.
+  `chart_*.png`, with `SIM_` in the name for simulated data. Field and column names are English.
 
 ## Dependencies
 

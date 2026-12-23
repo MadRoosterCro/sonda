@@ -164,7 +164,8 @@ function liveHead(t, live, view, on) {
   const freeze = smallButton("secondary", live.frozen ? t.resume : t.freeze, () => {
     redrawKeeping(id, on.freeze);
   }, null, id);
-  head.append(seg, freeze);
+  const blocked = !live.frozen;
+  head.append(seg, freeze, pictureButton(view.picture, false, on.savePicture, blocked));
   return head;
 }
 
@@ -192,6 +193,7 @@ function renderLive(t, live, view, on) {
   const { panels, charts } = stackedPanels(view.chart, traces.map(soloPanel), shown, show);
   show(null);
   figure.append(liveHead(t, live, view, on), readrow, panels);
+  framePicture(figure, view.common, view.saved, on.pictureActions);
   const side = el("div", "live-side");
   side.append(figure);
   const box = el("div", "sd-live");

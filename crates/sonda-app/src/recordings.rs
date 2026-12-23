@@ -194,19 +194,23 @@ pub fn list(out: &Path, cache: &mut Cache) -> Value {
 
 // The name a moved file gets when its own is taken: with `tag`, then numbered.
 fn free_name(name: &str, tag: &str, attempt: u32) -> String {
-    let stem = name.trim_end_matches(SUFFIX);
+    // the number goes before the extension, whichever kind of file it is
+    let (stem, suffix) = match name.rfind('.') {
+        Some(at) => name.split_at(at),
+        None => (name, ""),
+    };
     match attempt {
         0 | 1 => name.to_string(),
-        2 if !tag.is_empty() => format!("{stem}{tag}{SUFFIX}"),
-        n if tag.is_empty() => format!("{stem}-{n}{SUFFIX}"),
+        2 if !tag.is_empty() => format!("{stem}{tag}{suffix}"),
+        n if tag.is_empty() => format!("{stem}-{n}{suffix}"),
         // the tag alone is the first of its kind, so the next one is the second
-        n => format!("{stem}{tag}-{}{SUFFIX}", n - 1),
+        n => format!("{stem}{tag}-{}{suffix}", n - 1),
     }
 }
 
 // Holds a free name in `folder` with an empty file. Creating it fails when the name
 // is taken, so a file already there is never replaced.
-fn hold_free_name(folder: &Path, name: &str, tag: &str) -> Result<PathBuf, String> {
+pub(crate) fn hold_free_name(folder: &Path, name: &str, tag: &str) -> Result<PathBuf, String> {
     for attempt in 1..=MAX_SAME_NAME {
         let path = folder.join(free_name(name, tag, attempt));
         match std::fs::File::create_new(&path) {
@@ -516,6 +520,8 @@ mod tests {
             "drive_20200101_000000-restored-2.csv"
         );
         assert_eq!(free_name(A, "", 2), "drive_20200101_000000-2.csv");
+        assert_eq!(free_name("chart_a.png", "", 3), "chart_a-3.png");
+        assert_eq!(free_name("plain", "", 2), "plain-2");
         // nothing comes back from outside the Deleted folder or under an odd name
         put(&out, B, "kept");
         assert_eq!(

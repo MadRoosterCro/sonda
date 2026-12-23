@@ -3,6 +3,7 @@
 pub mod commands;
 mod export;
 mod history;
+mod picture;
 pub mod recordings;
 #[cfg(test)]
 mod testing;
@@ -265,6 +266,49 @@ fn save_elsewhere(
         // the folder is the user's own choice; showing it is a courtesy that may fail
         let _ = shown(&folder, false);
     }
+    Ok(reply)
+}
+
+/// Saves a chart the window drew as a PNG in Sonda's folder, beside the recording it
+/// shows, or named as a live chart when `recording` is none. Nothing is replaced.
+#[tauri::command(async)]
+fn save_picture(
+    app: AppHandle,
+    request: Request,
+    recording: Option<String>,
+    bytes: Vec<u8>,
+) -> Result<Value, String> {
+    let folder = out_dir(&app)?;
+    picture::save(
+        &request.lang,
+        &folder,
+        recording.as_deref(),
+        request.sim,
+        &bytes,
+    )
+}
+
+/// The same into a folder the user picks in the system's dialog, which is then
+/// shown. The answer is `null` when the dialog was closed without a choice.
+#[tauri::command(async)]
+fn save_picture_elsewhere(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    request: Request,
+    recording: Option<String>,
+    bytes: Vec<u8>,
+) -> Result<Value, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let dialog = app.dialog().file().set_parent(&window);
+    let Some(picked) = dialog.blocking_pick_folder() else {
+        return Ok(Value::Null);
+    };
+    let folder = picked.into_path().map_err(|e| e.to_string())?;
+    let recording = recording.as_deref();
+    let mut reply = picture::save(&request.lang, &folder, recording, request.sim, &bytes)?;
+    reply["elsewhere"] = Value::Bool(true);
+    // the folder is the user's own choice; showing it is a courtesy that may fail
+    let _ = shown(&folder, false);
     Ok(reply)
 }
 
@@ -570,6 +614,8 @@ pub fn run() {
             read_pids,
             save_again,
             save_elsewhere,
+            save_picture,
+            save_picture_elsewhere,
             show_saved,
             print_page,
             adapters,

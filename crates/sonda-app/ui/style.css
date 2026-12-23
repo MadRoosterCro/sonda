@@ -264,3 +264,6 @@ body > .sd-scrim { position: fixed; }
 @media (prefers-contrast: more) {
   .panel { border-color: var(--line-strong); }
 }
+
+/* Where a chart is drawn for a picture: on the page, so it has a size, and out of sight. */
+.picture-host { position: fixed; left: -10000px; top: 0; }

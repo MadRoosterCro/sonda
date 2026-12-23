@@ -14,6 +14,11 @@ const SHELF_ICONS = {
   print: [["path", { d: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z" }]],
   expand: [["path", { d: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" }]],
   collapse: [["path", { d: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" }]],
+  save: [["path", { d: "M12 4v11M7 11l5 5 5-5M5 20h14" }]],
+  copy: [
+    ["rect", { x: 8, y: 8, width: 12, height: 12, rx: 2 }],
+    ["path", { d: "M16 8V4H4v12h4" }],
+  ],
 };
 const DIALOG_TITLE_ID = "dialog-title";
 

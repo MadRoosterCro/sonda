@@ -399,6 +399,20 @@ html { color-scheme: light dark; } html[data-theme="light"] { color-scheme: ligh
 .sd-trace__empty { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-6) var(--space-4); text-align: center; font: 400 13px/18px var(--font-sans); color: var(--ink-muted); border-top: 1px solid var(--line); }
 .sd-trace__empty b { font: 600 15px/22px var(--font-sans); color: var(--ink); }
 
+/* ---------- Export (graf kao slika, PNG) ---------- */
+.sd-export { width: 1200px; box-sizing: border-box; padding: 32px; background: #fff; color: var(--ink); font: 400 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; display: grid; gap: 16px; }
+.sd-export__head { display: flex; align-items: flex-end; gap: 24px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.sd-export__title { font: 600 22px/28px var(--font-sans); margin: 0; }
+.sd-export__sub { font: 400 14px/20px var(--font-sans); color: var(--ink-muted); }
+.sd-export__meta { margin-left: auto; text-align: right; font: 500 13px/18px var(--font-mono); }
+.sd-export__meta .sd-status { background: none; padding: 0; height: auto; color: var(--ink); }
+.sd-export__meta .sd-status::before { background: var(--ink); }
+.sd-export .sd-trace { border: 0; box-shadow: none; padding: 0; border-radius: 0; background: none; }
+.sd-export .gap { fill: url(#sd-hatch-export); }
+.sd-export__dev { font: 400 14px/20px var(--font-sans); }
+.sd-export__dev b { font-weight: 600; }
+.sd-export__foot { display: flex; justify-content: space-between; gap: 16px; padding-top: 10px; border-top: 1px solid var(--line-strong); font: 400 12px/16px var(--font-mono); color: var(--ink-muted); }
+
 @media (prefers-contrast: more) {
   .sd-readout, .sd-faults, .sd-conn, .sd-trace, .sd-steps, .sd-group, .sd-seg, .sd-pane, .sd-dialog { border-color: var(--line-strong); }
   .sd-faults td, .sd-row, .sd-steps li + li { border-top-color: var(--line-strong); }

@@ -5,7 +5,7 @@ import { loadUi } from "./load.mjs";
 
 const FILES = [
   "strings.js", "settings.js", "render.js", "trace.js", "library.js", "faults.js", "print.js",
-  "live.js", "panels.js",
+  "live.js", "panels.js", "picture.js",
 ];
 const ui = loadUi(FILES);
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -527,4 +527,38 @@ test("the last panel shown, and the last one chosen, cannot be turned off", () =
   // turning off a deviating panel leaves the choice, so the only chosen one may go
   const loud = { id: "boost", deviates: true };
   assert.equal(locked(loud, { picks: ["boost"], shown: both }), false);
+});
+
+test("a picture grows with its panels and has room for a deviation only when there is one", () => {
+  const layout = ui("pictureLayout");
+  const one = layout(1, false);
+  const four = layout(4, false);
+  const m = ui("PICTURE");
+  const panel = m.nameLine + m.nameRoom + m.chart;
+  assert.equal(four.tops.length, 4);
+  assert.equal(four.tops[1] - four.tops[0], panel + m.panelGap);
+  assert.equal(four.height - one.height, 3 * (panel + m.panelGap));
+  assert.equal(one.deviation, null);
+  const told = layout(1, true);
+  assert.equal(told.deviation, one.tops[0] + panel + m.gap);
+  assert.equal(told.height - one.height, m.textLine + m.gap);
+  // the foot starts under the last thing above it, and the rest is its own height
+  assert.equal(one.foot, one.tops[0] + panel + m.gap);
+  assert.equal(one.height - one.foot, m.footRule + m.footRoom + m.footLine + m.pad);
+});
+
+test("the sentence under a picture is the largest deviation of its panels", () => {
+  const t = ui("STRINGS").hr.analysis;
+  // Intl puts a space that does not break before the percent sign
+  const line = (...given) => {
+    const said = ui("deviationLine")(...given);
+    return said === null ? null : said.replace(/\u00a0/g, " ");
+  };
+  const boost = { label: "Tlak punjenja", gaps: [{ from: 8.12, to: 12.7, percent: -34 }] };
+  const gaps = [{ from: 20, to: 26, percent: 12 }, { from: 30, to: 31, percent: -61 }];
+  const egr = { label: "EGR", gaps };
+  const panels = [{ traces: [boost] }, { traces: [egr, { label: "x", gaps: [] }] }];
+  assert.equal(line(t, panels, "hr"), "EGR \u221261 % od 30 s do 31 s.");
+  assert.equal(line(t, [panels[0]], "hr"), "Tlak punjenja \u221234 % od 8,1 s do 12,7 s.");
+  assert.equal(line(t, [{ traces: [{ label: "x", gaps: [] }] }], "hr"), null);
 });

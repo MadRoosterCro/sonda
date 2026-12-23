@@ -9,6 +9,7 @@ const SEARCH_FROM = 8;
 const SORTS = ["newest", "oldest", "longest"];
 const BYTES_PER_KB = 1000;
 const BYTES_PER_MB = 1000 * 1000;
+const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
 // How many folders of a path the footer shows, counted from the end.

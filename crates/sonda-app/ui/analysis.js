@@ -181,6 +181,32 @@ function dismissedPanels() {
   return kept && kept.name === state.recording ? kept.ids : [];
 }
 
+// Everything the picture of the open recording's charts says and shows: all the
+// shown panels over the whole recording, as the large view draws them. `pinned` is
+// the moment the cursor was left at, or null. A recording holds no VIN.
+function analysisPicture(t, recording, pinned) {
+  const data = state.results.analysis;
+  const all = recordingPanels(t.analysis, data);
+  const shown = shownPicks(all, chosenPanels(), dismissedPanels());
+  const panels = drawnPanels(all, shown, PANEL_MAX);
+  const span = sharedSpan(shownTraces(data));
+  const start = recording.start;
+  const clock = (second) => {
+    const at = new Date(start.getTime() + second * MS_PER_SECOND);
+    return timeText(at, t.locale, true);
+  };
+  return {
+    title: titleText(t.shelf, start, t.locale),
+    sub: start ? `${clock(span[0])}\u2013${clock(span[1])}` : "",
+    sim: recording.sim ? t.conn.sim : null, vin: null,
+    panels, span, pinned, locale: t.locale,
+    deviation: deviationLine(t.analysis, panels, t.locale),
+    deviationLabel: t.analysis.deviation,
+    footLeft: [recording.name, sampleText(recording, t.locale)].filter(Boolean).join(DOT),
+    footRight: pictureStamp(t),
+  };
+}
+
 // Changes whenever the panels to draw may have.
 function panelsKey() {
   return JSON.stringify([chosenPanels(), dismissedPanels()]);
@@ -189,6 +215,16 @@ function panelsKey() {
 // What the head of the charts of `recording` needs: the title, the size, the chosen
 // panels and what its controls do.
 function chartControls(t, recording, large) {
+  const job = {
+    key: ["analysis", recording.name, panelsKey()].join("|"), view: "analysis",
+    recording: recording.name, t: t.analysis, pinned: null,
+  };
+  // the charts stay as they are, with their cursor: only what is said around them changes
+  job.redraw = () => {
+    const figure = byId("result").querySelector("figure.sd-trace");
+    if (figure) framePicture(figure, t, pictureOf(job.key), pictureActions(t.picture, job));
+  };
+  job.about = () => analysisPicture(t, recording, job.pinned);
   return {
     title: titleText(t.shelf, startOf(recording.name), t.locale),
     large,
@@ -198,6 +234,12 @@ function chartControls(t, recording, large) {
       recordingPanels(t.analysis, state.results.analysis), chosenPanels(), dismissedPanels(),
     ),
     resize: () => setLarge(!large),
+    picture: pictureOf(job.key),
+    pictureActions: pictureActions(t.picture, job),
+    savePicture: (pinned) => {
+      job.pinned = pinned;
+      savePicture(job, "save_picture");
+    },
     choose: (choice, focusId) => {
       state.settings.panels = choice.picks;
       state.shelf.dismissed = { name: recording.name, ids: choice.dismissed };

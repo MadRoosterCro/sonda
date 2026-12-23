@@ -186,8 +186,24 @@ function savedRow(common, reply, actions) {
     print.append(el("span", "", common.printLabel));
     acts.append(print);
   }
+  if (actions.copy) acts.append(copyAction(actions));
   row.append(shelfIcon("done"), when, file, acts);
   return row;
+}
+
+// The button that copies what was saved, and says for a moment that it did.
+// `actions.copy` answers whether it worked; `actions.copyLabels` are its two texts.
+function copyAction(actions) {
+  const [label, copied] = actions.copyLabels;
+  const fill = (icon, text) => [shelfIcon(icon), el("span", "", text)];
+  const node = smallButton("ghost", "", async () => {
+    if (!(await actions.copy())) return;
+    node.replaceChildren(...fill("done", copied));
+    setTimeout(() => node.replaceChildren(...fill("copy", label)), COPIED_MS);
+  });
+  node.setAttribute("aria-label", label);
+  node.append(...fill("copy", label));
+  return node;
 }
 
 // The saved row as a pane of its own, under a result that is not one pane.
@@ -207,8 +223,12 @@ function saveNotice(common, reply, actions) {
   const node = el("div", "sd-notice sd-notice--danger");
   node.setAttribute("role", "alert");
   const text = el("div");
-  const reason = failed ? `${reply.saveError}. ${common.stillShown}` : reply.showError;
-  text.append(el("b", "", failed ? common.notSaved : common.notShown), ` ${reason}`);
+  // a save with a title of its own, as a picture's, says only why it failed
+  const own = failed && actions.failedTitle;
+  const why = own ? reply.saveError : `${reply.saveError}. ${common.stillShown}`;
+  const reason = failed ? why : reply.showError;
+  const title = own || (failed ? common.notSaved : common.notShown);
+  text.append(el("b", "", title), ` ${reason}`);
   const acts = el("div", "sd-notice__actions");
   const again = smallButton("secondary", common.retry, actions.retry, null, "save-again");
   const other = smallButton("ghost", common.saveAs, actions.saveAs, null, "save-as");

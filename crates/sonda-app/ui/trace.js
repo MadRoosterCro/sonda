@@ -12,6 +12,23 @@ const SIZE_KEYS = { expand: "F", collapse: "Esc" };
 const LONG_STEP_S = 1;
 // The mark at the end of the actual line: a circle of this radius.
 const END_MARK_RADIUS = 3.5;
+// The measures of a chart, in the design's pixels: the two lines, the dashes of the
+// commanded one, the figures on the axes and the room they take, the room above the
+// lines, and the point under the cursor.
+const LINE_WIDTH = 2;
+const SETPOINT_WIDTH = 1.5;
+const DASH_SHAPE = [6, 4];
+const AXIS_FONT_PX = 12;
+const AXIS_ROOM = 56;
+// The least room between two figures on the time axis, which is also uPlot's own.
+const TIME_STEP_ROOM = 50;
+// The height of the time axis and the room between an axis and its figures, as
+// uPlot has them by itself; named so that a denser chart can make them larger.
+const TIME_AXIS_ROOM = 50;
+const AXIS_GAP = 5;
+const CHART_TOP_ROOM = 8;
+const CURSOR_POINT_RADIUS = 4;
+const CURSOR_POINT_WIDTH = 2;
 const SYNC_KEY = "sonda-traces";
 const LABEL_ROOM = 76;
 // The room beside a panel of several values, whose lines are named in full.
@@ -28,10 +45,11 @@ function svg(tag, attributes, text) {
   return node;
 }
 
-// The design system's colours as the page has them now. A canvas cannot use CSS
-// variables, so they are read again whenever the theme changes.
-function chartColors() {
-  const style = getComputedStyle(document.documentElement);
+// The design system's colours as `node` has them now: the page, or a part of it with
+// a theme of its own. A canvas cannot use CSS variables, so they are read again
+// whenever the theme changes.
+function chartColors(node = document.documentElement) {
+  const style = getComputedStyle(node);
   const read = (name) => style.getPropertyValue(name).trim();
   return {
     actual: read("--trace-actual"), setpoint: read("--trace-setpoint"), line: read("--line"),
@@ -39,6 +57,7 @@ function chartColors() {
     tint: read("--danger-tint"), surface: read("--surface"), font: read("--font-sans"),
     // the second and the third value of a panel that draws several
     b: read("--trace-b"), c: read("--trace-c"),
+    strong: read("--line-strong"), mono: read("--font-mono"),
   };
 }
 
@@ -140,7 +159,7 @@ function lineName(t, trace) {
 
 // Names the lines where they end, in place of a legend. Close ends are moved apart.
 function drawLabels(plot, t, trace, colors, locale) {
-  const ratio = window.devicePixelRatio || 1;
+  const ratio = colors.ratio;
   const ctx = plot.ctx;
   const x = plot.bbox.left + plot.bbox.width + 8 * ratio;
   const at = (values) => {
@@ -204,7 +223,7 @@ function spreadPlaces(places, room) {
 // Names each line of a panel of several values where it ends, in its own colour and
 // with its own mark.
 function drawNames(plot, lines, colors) {
-  const ratio = window.devicePixelRatio || 1;
+  const ratio = colors.ratio;
   const ctx = plot.ctx;
   const strokes = lineStrokes(colors);
   const ends = lines.map((line) => {
@@ -241,7 +260,7 @@ function gapSamples(trace, gap) {
 // Marks each deviation and writes how far off it is. The fill between the lines needs
 // two samples; with fewer, a strip over the stretch keeps the deviation visible.
 function drawGaps(plot, trace, colors, locale) {
-  const ratio = window.devicePixelRatio || 1;
+  const ratio = colors.ratio;
   const ctx = plot.ctx;
   ctx.save();
   ctx.font = `600 ${12 * ratio}px ${colors.font}`;
@@ -254,7 +273,7 @@ function drawGaps(plot, trace, colors, locale) {
     if (samples.length < 2) {
       const from = plot.valToPos(gap.from, "x", true);
       const width = Math.max(plot.valToPos(gap.to, "x", true) - from, 2 * ratio);
-      ctx.fillStyle = colors.tint;
+      ctx.fillStyle = colors.fill;
       ctx.fillRect(from, plot.bbox.top, width, plot.bbox.height);
     } else {
       const off = (index) => Math.abs(trace.t[index] - middle);
@@ -273,47 +292,103 @@ function lineStrokes(colors) {
   return [colors.actual, colors.b, colors.c];
 }
 
-// A dashed line always and only means the commanded value.
-function chartSeries(lines, colors) {
+// A dashed line always and only means the commanded value. `scale` makes every
+// measure larger by that much, for a chart drawn denser than the screen.
+function chartSeries(lines, colors, scale = 1) {
   const quiet = { stroke: "transparent", width: 0, points: { show: false } };
   const strokes = lineStrokes(colors);
   const base = { points: { show: false } };
   const series = [{}];
+  const dash = DASH_SHAPE.map((part) => part * scale);
   lines.forEach((line, index) => {
-    series.push({ ...base, stroke: strokes[index], width: 2 });
+    series.push({ ...base, stroke: strokes[index], width: LINE_WIDTH * scale });
     if (!line.setpoint) return;
     const asked = index ? strokes[index] : colors.setpoint;
-    series.push({ ...base, stroke: asked, width: 1.5, dash: [6, 4] }, quiet, quiet);
+    const dashed = { ...base, stroke: asked, width: SETPOINT_WIDTH * scale, dash };
+    series.push(dashed, quiet, quiet);
   });
   return series;
 }
 
 // `nowLabel` names the right edge of a chart whose time is counted back from now.
-function chartAxes(colors, locale, nowLabel) {
-  const font = `12px ${colors.font}`;
+function chartAxes(colors, locale, nowLabel, scale = 1) {
+  const font = `${AXIS_FONT_PX * scale}px ${colors.font}`;
   const number = (value) => formatNumber(Math.round(value * 100) / 100, locale);
   const moment = (value) => (nowLabel && value === 0 ? nowLabel : `${number(value)} s`);
   const base = { stroke: colors.muted, font, ticks: { show: false } };
   return [
     {
-      ...base, grid: { show: false },
+      ...base, grid: { show: false }, space: TIME_STEP_ROOM * scale,
+      size: TIME_AXIS_ROOM * scale, gap: AXIS_GAP * scale,
       values: (plot, splits) => splits.map(moment),
     },
     {
-      ...base, size: 56, space: 56,
-      grid: { stroke: colors.line, width: 1 },
+      ...base, size: AXIS_ROOM * scale, space: AXIS_ROOM * scale, gap: AXIS_GAP * scale,
+      grid: { stroke: colors.line, width: scale },
       values: (plot, splits) => splits.map(number),
     },
   ];
+}
+
+// What a chart is drawn with: the colours, how a deviation is filled, and how many
+// canvas pixels one of the design's pixels takes. `view.still` is a chart drawn once
+// for a picture: in its own colours and fill, denser than the screen by `view.scale`.
+function chartPen(view) {
+  const still = view.still || {};
+  const colors = still.colors || chartColors();
+  const ratio = (window.devicePixelRatio || 1) * (view.scale || 1);
+  return { ...colors, fill: still.fill || colors.tint, ratio };
+}
+
+// The moving cursor of a chart on screen. A picture has none.
+function chartCursor(view, drawn, colors) {
+  if (view.still) return { show: false };
+  return {
+    y: false, drag: { x: false, y: false }, sync: { key: SYNC_KEY },
+    points: {
+      // only the actual lines get a point under the cursor
+      size: (plot, index) => (drawn.includes(index) ? 2 * CURSOR_POINT_RADIUS : 0),
+      width: (plot, index) => (drawn.includes(index) ? CURSOR_POINT_WIDTH : 0),
+      fill: colors.surface, stroke: colors.ink,
+    },
+  };
+}
+
+// The cursor of a picture: a line at the moment it was left at on screen, and a
+// point on each actual line there.
+function drawPinned(plot, lines, time, colors) {
+  const ctx = plot.ctx;
+  const x = plot.valToPos(time, "x", true);
+  const index = nearestIndex(lines[0].t, time);
+  ctx.save();
+  ctx.strokeStyle = colors.muted;
+  ctx.lineWidth = colors.ratio;
+  ctx.beginPath();
+  ctx.moveTo(x, plot.bbox.top);
+  ctx.lineTo(x, plot.bbox.top + plot.bbox.height);
+  ctx.stroke();
+  ctx.fillStyle = colors.surface;
+  ctx.strokeStyle = colors.ink;
+  ctx.lineWidth = CURSOR_POINT_WIDTH * colors.ratio;
+  for (const line of lines.filter((one) => !isMissing(one.actual[index]))) {
+    ctx.beginPath();
+    const y = plot.valToPos(line.actual[index], "y", true);
+    ctx.arc(x, y, CURSOR_POINT_RADIUS * colors.ratio, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 // `view` holds the language, the chart width and the time span all panels share.
 // `onIndex` gets the sample under the cursor, or null when the cursor leaves.
 function chartOptions(t, lines, view, onIndex) {
   const { locale, width, span } = view;
-  const colors = chartColors();
+  const scale = view.scale || 1;
+  const colors = chartPen(view);
   const slots = lineSlots(lines);
   const drawn = slots.map((slot) => slot.actual);
+  const pinned = view.still ? view.still.pinned : null;
   const hooks = {
     setCursor: [(plot) => onIndex(Number.isInteger(plot.cursor.idx) ? plot.cursor.idx : null)],
     draw: [(plot) => {
@@ -322,27 +397,22 @@ function chartOptions(t, lines, view, onIndex) {
       }
       if (lines.length > 1) drawNames(plot, lines, colors);
       else drawLabels(plot, t, lines[0], colors, locale);
+      if (Number.isFinite(pinned)) drawPinned(plot, lines, pinned, colors);
     }],
   };
   const bands = slots
     .filter((slot) => slot.setpoint !== null)
-    .map((slot) => ({ series: [slot.setpoint + 1, slot.setpoint + 2], fill: colors.tint }));
+    .map((slot) => ({ series: [slot.setpoint + 1, slot.setpoint + 2], fill: colors.fill }));
+  const room = (view.room || LABEL_ROOM) * scale;
   return {
-    width, height: CHART_HEIGHT, padding: [8, view.room || LABEL_ROOM, 0, 0],
+    width, height: (view.height || CHART_HEIGHT) * scale,
+    padding: [CHART_TOP_ROOM * scale, room, 0, 0],
     legend: { show: false },
     scales: { x: { time: false, range: span } },
-    cursor: {
-      y: false, drag: { x: false, y: false }, sync: { key: SYNC_KEY },
-      points: {
-        // only the actual lines get a point under the cursor
-        size: (plot, index) => (drawn.includes(index) ? 8 : 0),
-        width: (plot, index) => (drawn.includes(index) ? 2 : 0),
-        fill: colors.surface, stroke: colors.ink,
-      },
-    },
+    cursor: chartCursor(view, drawn, colors),
     bands,
-    series: chartSeries(lines, colors),
-    axes: chartAxes(colors, locale, view.nowLabel),
+    series: chartSeries(lines, colors, scale),
+    axes: chartAxes(colors, locale, view.nowLabel, scale),
     hooks,
   };
 }
@@ -510,17 +580,26 @@ function gapPane(t, gaps, locale, goTo) {
   return pane;
 }
 
+// What stands over a panel: its name, its unit, and that it is an estimate.
+function panelTitle(t, panel) {
+  const title = [panel.label, panel.unit, panel.estimate ? t.estimate : null];
+  return title.filter(Boolean).join(DOT);
+}
+
+// The room beside the panels for the names of their lines: one for all of them, so
+// a moment stands at one place in every panel.
+function nameRoom(shown) {
+  return shown.some((panel) => panel.traces.length > 1) ? NAME_ROOM : LABEL_ROOM;
+}
+
 // The charts of several panels one under another on one time axis. `onTime` hears
 // the moment under the cursor, or null when the cursor leaves.
 function stackedPanels(t, shown, view, onTime) {
   const panels = el("div", "trace-panels");
-  // one room for the names in every panel, so a moment stands at one place in all
-  const named = shown.some((panel) => panel.traces.length > 1);
-  const roomy = { ...view, room: named ? NAME_ROOM : LABEL_ROOM };
+  const roomy = { ...view, room: nameRoom(shown) };
   const charts = shown.map((panel) => {
     const { holder, chart } = chartHolder(t, panel, roomy, onTime);
-    const title = [panel.label, panel.unit, panel.estimate ? t.estimate : null];
-    panels.append(el("div", "label muted", title.filter(Boolean).join(DOT)), holder);
+    panels.append(el("div", "label muted", panelTitle(t, panel)), holder);
     return chart;
   });
   return { panels, charts };
@@ -564,13 +643,16 @@ function panelFigure(t, data, common, chart) {
   const figure = el("figure", chart.large ? "sd-trace sd-trace--expanded" : "sd-trace");
   const head = el("div", "sd-trace__head");
   const size = sizeButton(t, chart.large ? "collapse" : "expand", chart.resize);
-  head.append(el("span", "sd-trace__title", chart.title), panelPicker(t, all, chart), size);
+  head.append(el("span", "sd-trace__title", chart.title), panelPicker(t, all, chart));
   if (!shown.length) {
+    head.append(size);
     figure.append(head, emptyPanels(t));
     return figure;
   }
   const readrow = el("div", "sd-readrow");
   const cursor = { time: null, pinned: null };
+  const save = () => chart.savePicture(cursor.pinned);
+  head.append(pictureButton(common.picture, chart.large, save, false), size);
   cursor.show = (at) => {
     cursor.time = at;
     readrow.replaceChildren(...readChips(t, traces, at, common.locale));
@@ -588,7 +670,21 @@ function panelFigure(t, data, common, chart) {
     cursor.panels.addEventListener("dblclick", chart.resize);
   }
   figure.append(head, readrow, body);
+  framePicture(figure, common, chart.picture, chart.pictureActions);
   return figure;
+}
+
+// Around a chart, what became of its picture: above it why it was not saved, under
+// it that it was, as which file, and what to do with it.
+function framePicture(figure, common, picture, actions) {
+  for (const old of figure.querySelectorAll(":scope > .sd-notice, :scope > .sd-saved")) {
+    old.remove();
+  }
+  if (!picture) return;
+  const notice = saveNotice(common, picture, actions);
+  if (notice) figure.prepend(notice);
+  const row = savedRow(common, picture, actions);
+  if (row) figure.append(row);
 }
 
 // The panels an analysis draws: the power estimate first when there is one.
