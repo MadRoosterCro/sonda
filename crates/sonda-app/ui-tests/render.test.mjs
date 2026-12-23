@@ -868,6 +868,16 @@ test("one pull is cut from the recording with its seconds counted from its start
   // a deviation that begins before the shown seconds is cut to them, others are left out
   assert.deepEqual(cut.traces[0].gaps, [{ from: -1, to: 1, percent: -30 }]);
   assert.deepEqual(plain(ui("pullSpan")(pull)), [-1, 5]);
+  // the pull's own readings stand in for the thinned ones of the whole recording
+  const own = { t: [9.5, 10, 10.5, 11, 16], actual: [2, 3, 3.5, 4, 9], setpoint: [1, 1, 1, 1, 1] };
+  const dense = plain(ui("pullTrace")(trace, { ...pull, traces: { boost: own } }));
+  assert.deepEqual(dense.t, [-0.5, 0, 0.5, 1]);
+  assert.deepEqual(dense.actual, [2, 3, 3.5, 4]);
+  assert.deepEqual(dense.setpoint, [1, 1, 1, 1]);
+  assert.deepEqual([dense.label, dense.gaps.length], ["Boost", 1]);
+  // a trace the pull has no readings of is cut from the whole recording's
+  const other = plain(ui("pullTrace")(trace, { ...pull, traces: { rail: own } }));
+  assert.deepEqual(other.t, [-1, 0, 2, 4, 5]);
 });
 
 test("stepping through pulls starts at the whole recording and stops at both ends", () => {

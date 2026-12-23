@@ -41,8 +41,12 @@ function pullSpan(pull) {
   return [-PULL_LEAD_S, Math.round((pull.to - pull.from + PULL_LEAD_S) * 100) / 100];
 }
 
-// One trace cut to a pull, with its seconds counted from the pull's start.
-function pullTrace(trace, pull) {
+// One trace cut to a pull, with its seconds counted from the pull's start. The pull
+// has its own readings of the trace, as they were read: those of the whole recording
+// are thinned. The estimate of power has none, and is cut from the thinned ones.
+function pullTrace(whole, pull) {
+  const own = pull.traces && pull.traces[whole.id];
+  const trace = own ? { ...whole, ...own } : whole;
   const [from, to] = [pull.from - PULL_LEAD_S, pull.to + PULL_LEAD_S];
   const kept = trace.t.map((at, index) => index).filter((index) => {
     const at = trace.t[index];

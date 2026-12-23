@@ -366,12 +366,13 @@ type Drawn = (f64, Option<f64>, Option<f64>);
 /// highest of each run of samples, so a short dip or peak stays visible however long
 /// the recording is. No run reaches over a hole, and in the middle of every hole
 /// stands a moment without values. That moment breaks the line, so nothing is drawn
-/// across the hole. The holes are those of the samples as read, not as thinned.
-fn drawn(points: &[Point]) -> Vec<Drawn> {
+/// across the hole. The holes are those of the samples as read, not as thinned: a
+/// step longer than `hole` is one.
+fn drawn(points: &[Point], hole: f64) -> Vec<Drawn> {
     let size = (points.len() * 2).div_ceil(MAX_POINTS).max(1);
     let mut out: Vec<Drawn> = Vec::new();
     let mut last: Option<f64> = None;
-    for stretch in stretches(points, hole_limit(points)) {
+    for stretch in stretches(points, hole) {
         let (Some(first), Some(end)) = (stretch.first(), stretch.last()) else {
             continue;
         };
@@ -392,19 +393,47 @@ fn drawn(points: &[Point]) -> Vec<Drawn> {
     out
 }
 
-fn trace_json(trace: &Trace, points: &[Point]) -> Value {
-    let shown = drawn(points);
+/// The samples of a chart as its three rows: the times, the actual values and the
+/// commanded ones, which are null when none was read. `hole` is the step that parts
+/// a line.
+fn rows_json(points: &[Point], hole: f64) -> Value {
+    let shown = drawn(points, hole);
     let has_setpoint = points.iter().any(|p| p.2.is_some());
     let setpoint: Vec<Option<f64>> = shown.iter().map(|p| p.2).collect();
     json!({
-        "id": trace.id,
-        "label": tr(trace.en, trace.hr),
-        "unit": trace.unit,
         "t": shown.iter().map(|p| p.0).collect::<Vec<_>>(),
         "actual": shown.iter().map(|p| p.1).collect::<Vec<_>>(),
         "setpoint": has_setpoint.then_some(setpoint),
-        "gaps": gaps(points, trace.floor),
     })
+}
+
+fn trace_json(trace: &Trace, points: &[Point]) -> Value {
+    let mut told = rows_json(points, hole_limit(points));
+    told["id"] = json!(trace.id);
+    told["label"] = json!(tr(trace.en, trace.hr));
+    told["unit"] = json!(trace.unit);
+    told["gaps"] = Value::Array(gaps(points, trace.floor));
+    told
+}
+
+/// The seconds kept before and after a pull where its values are given as read. The
+/// window shows a pull with as much around it (`PULL_LEAD_S` in `ui/pulls.js`).
+const PULL_LEAD_S: f64 = 1.0;
+
+/// The charted values round one pull as they were read, by the id of their trace.
+/// The traces of the whole recording are thinned, which over a long drive leaves a
+/// pull of a few seconds with a handful of points.
+fn pull_traces(pull: &pulls::Pull, charted: &[(&Trace, Vec<Point>)]) -> Value {
+    let near = |p: &&Point| p.0 >= pull.from - PULL_LEAD_S && p.0 <= pull.to + PULL_LEAD_S;
+    let mut told = serde_json::Map::new();
+    for (trace, points) in charted {
+        let within: Vec<Point> = points.iter().filter(near).copied().collect();
+        if !within.is_empty() {
+            // a hole is told by the steps of the whole recording, as on its chart
+            told.insert(trace.id.to_string(), rows_json(&within, hole_limit(points)));
+        }
+    }
+    Value::Object(told)
 }
 
 /// The charts a recording can give. Values the car did not provide are left out.
@@ -486,8 +515,9 @@ fn drop_json(checked: &Checked) -> Value {
     json!({ "state": "drop", "at": round2(*at), "falls": falls, "held": held })
 }
 
-// The pulls of the recording, or null when it has no pedal to find them by.
-fn pulls_json(table: &Table) -> Value {
+// The pulls of the recording, or null when it has no pedal to find them by. Each
+// has its own `traces`: the `charted` values round it, as read.
+fn pulls_json(table: &Table, charted: &[(&Trace, Vec<Point>)]) -> Value {
     if table.column(PEDAL_COLUMN).is_none() {
         return Value::Null;
     }
@@ -502,7 +532,8 @@ fn pulls_json(table: &Table) -> Value {
     let speed = series(table, SPEED_COLUMN);
     let pull = |pull: &pulls::Pull| {
         let drop = drop_json(&drops::check(pull, &watched, &speed));
-        json!({ "from": round2(pull.from), "to": round2(pull.to), "drop": drop })
+        let traces = pull_traces(pull, charted);
+        json!({ "from": round2(pull.from), "to": round2(pull.to), "drop": drop, "traces": traces })
     };
     pulls::find(&series(table, PEDAL_COLUMN))
         .iter()
@@ -512,9 +543,13 @@ fn pulls_json(table: &Table) -> Value {
 
 pub fn analyse(csv: &str) -> Result<Value> {
     let table = Table::parse(csv)?;
-    let traces: Vec<Value> = TRACES
+    let charted: Vec<(&Trace, Vec<Point>)> = TRACES
         .iter()
-        .filter_map(|trace| Some(trace_json(trace, &table.points(trace)?)))
+        .filter_map(|trace| Some((trace, table.points(trace)?)))
+        .collect();
+    let traces: Vec<Value> = charted
+        .iter()
+        .map(|(trace, points)| trace_json(trace, points))
         .collect();
     let last = table
         .rows
@@ -525,7 +560,7 @@ pub fn analyse(csv: &str) -> Result<Value> {
         "duration_s": last.unwrap_or(0.0),
         "traces": traces,
         "panels": panels_json(),
-        "pulls": pulls_json(&table),
+        "pulls": pulls_json(&table, &charted),
         "vin": noted_vin(csv),
     }))
 }
@@ -746,6 +781,58 @@ mod tests {
     }
 
     #[test]
+    fn a_pull_keeps_its_values_as_read_however_long_the_recording_is() {
+        // a tenth of a second apart for an hour: the chart of the whole is thinned
+        let mut csv = String::from("time,t_s,link,rpm,pedal_d_pct,boost_a_actual_kpa\n");
+        for i in 0..36_000 {
+            let pedal = if (20_000..=20_050).contains(&i) {
+                91
+            } else {
+                20
+            };
+            // boost was read only at the start, far from the pull
+            let boost = if i < 100 { "150" } else { "" };
+            let (t, rpm) = (f64::from(i) * 0.1, 800 + i % 7);
+            csv += &format!("x,{t:.1},1,{rpm},{pedal},{boost}\n");
+        }
+        let report = analyse(&csv).unwrap();
+        let traces = report["traces"].as_array().unwrap();
+        let rpm = traces.iter().find(|trace| trace["id"] == "rpm").unwrap();
+        let whole = rpm["t"].as_array().unwrap().len();
+        assert!(whole <= MAX_POINTS + 2, "{whole}");
+        let pull = &report["pulls"][0];
+        assert_eq!(
+            (pull["from"].as_f64(), pull["to"].as_f64()),
+            (Some(2000.0), Some(2005.0))
+        );
+        // every reading of the pull and of the second before and after it
+        let near = &pull["traces"]["rpm"];
+        let times = near["t"].as_array().unwrap();
+        assert_eq!(times.len(), 71);
+        assert_eq!(
+            (times[0].as_f64(), times[70].as_f64()),
+            (Some(1999.0), Some(2006.0))
+        );
+        assert_eq!(near["actual"].as_array().unwrap().len(), 71);
+        assert!(near["setpoint"].is_null());
+        // a step that is a hole in the whole recording breaks the pull's line too
+        let slow = csv.lines().filter(|line| {
+            let t: f64 = line
+                .split(',')
+                .nth(1)
+                .and_then(|t| t.parse().ok())
+                .unwrap_or(0.0);
+            !(1990.0..2015.0).contains(&t) || (t * 10.0).round() % 15.0 == 0.0
+        });
+        let holed = analyse(&slow.collect::<Vec<_>>().join("\n")).unwrap();
+        let actual = holed["pulls"][0]["traces"]["rpm"]["actual"].clone();
+        assert!(actual.as_array().unwrap().iter().any(Value::is_null));
+        // a value with no reading there is not among them
+        assert!(traces.iter().any(|trace| trace["id"] == "boost"));
+        assert!(pull["traces"].get("boost").is_none());
+    }
+
+    #[test]
     fn the_report_holds_the_pulls_or_says_that_it_cannot_know_them() {
         let mut csv = String::from("time,t_s,link,rpm,pedal_d_pct\n");
         for i in 0..100 {
@@ -762,10 +849,11 @@ mod tests {
         let report = analyse(&csv).unwrap();
         // rows without the pedal say nothing about it and do not part the pull
         let drop = json!({ "state": "unchecked", "why": "missing" });
-        assert_eq!(
-            report["pulls"],
-            json!([{ "from": 4.2, "to": 9.6, "drop": drop }])
-        );
+        let pulls = report["pulls"].as_array().unwrap();
+        assert_eq!(pulls.len(), 1);
+        assert_eq!(pulls[0]["from"], 4.2);
+        assert_eq!(pulls[0]["to"], 9.6);
+        assert_eq!(pulls[0]["drop"], drop);
         let none = analyse("time,t_s,link,rpm\nx,0.0,1,800\nx,0.2,1,900\n").unwrap();
         assert_eq!(none["pulls"], Value::Null);
     }
