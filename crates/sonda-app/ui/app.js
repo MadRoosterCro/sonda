@@ -733,16 +733,22 @@ function onWatchEvent(event) {
   if (state.view === "pids") showView("pids");
 }
 
+// The day and the time on the clock when the live chart was frozen.
+function frozenText(t, at) {
+  const day = dateText(at, t.locale, { day: "numeric", month: "numeric", year: "numeric" });
+  return `${day} ${t.shelf.at} ${timeText(at, t.locale, true)}`;
+}
+
 // Everything the picture of the frozen live chart says and shows.
 function livePicture(t, live, span) {
   const vin = state.conn.vin;
   return {
-    title: t.picture.live, sub: t.pids.windows[span],
+    title: t.picture.live, sub: t.picture.frozen[span](frozenText(t, live.frozenClock)),
     sim: state.settings.sim ? t.conn.sim : null,
     vin: vin ? `${t.conn.vin} ${vin}` : null,
     panels: live.nodes.traces.map(soloPanel), span: [-span, 0], nowLabel: t.pids.now,
     pinned: null, deviation: null, locale: t.locale,
-    footLeft: t.pids.live(state.settings.hz), footRight: pictureStamp(t),
+    footLeft: `${state.settings.hz} Hz`, footRight: pictureStamp(t),
   };
 }
 
@@ -774,6 +780,8 @@ function liveControls(job) {
     freeze: () => {
       live.frozen = !live.frozen;
       live.frozenAt = live.now;
+      // the chart counts back from its last row; the picture says when that came
+      live.frozenClock = live.nowClock || new Date();
       again();
     },
   };

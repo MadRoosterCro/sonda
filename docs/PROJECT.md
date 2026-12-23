@@ -181,14 +181,20 @@ App:
   lines. The reading starts when the chart is shown and ends when the view is left or
   another read starts; it does not run during a recording, and starting a recording
   waits for it to end.
+- Panels stacked on one time axis show that axis once, under the last of them, on
+  the screen and in a picture. Each has 150 design pixels for its lines, and the
+  value axis is stepped so that it has at least three figures.
 - The charts of a recording, and the live chart once it is frozen, are saved as a
   picture (`chart_*.png`) with the button in the head of the chart or with Cmd+Shift+S
   (Ctrl+Shift+S), as the design system's `ChartExport` sets out. The window draws the
   picture itself (`ui/picture.js`): from the data with uPlot and text on a canvas, not
   from the screen, always in the light theme on white, 1200 design pixels wide at
   twice the density, with every shown panel over the whole recording or the shown
-  live window, a hatch for a deviation, the largest deviation as one sentence, and a
-  head and a foot. The core writes the bytes (`picture.rs`) only when they start as a
+  live window, a hatch for a deviation, the largest deviation as one sentence (with
+  how many there are when there are several; none on a live picture), and a head and
+  a foot. The live picture says when the chart was frozen: the clock is noted at that
+  moment, because the chart itself only counts back from "now". The core writes the
+  bytes (`picture.rs`) only when they start as a
   PNG does and are under 16 MiB, beside the recordings, as
   `chart_<the recording's stamp>.png` or `chart_live_<stamp>.png`, and never over a
   file: a second picture gets `-2`. The picture of a recording has no VIN, because a
@@ -196,7 +202,8 @@ App:
   Sonda has no pulls to step through, so a picture is of the whole recording and its
   title is the recording's date. After a save a row under the chart shows the file,
   "Show in folder" and "Copy image" (the page's own clipboard call, not seen working
-  on any system yet); it goes when the panels, the recording or the live chart change.
+  on any system yet; where the window has no such call, or it failed once, the button
+  is not shown); it goes when the panels, the recording or the live chart change.
   A failed save says why above the chart, with "Try again" and "Save as…".
 - When a read cannot be saved, "Save as…" beside "Try again" opens the system's
   folder dialog (the official `tauri-plugin-dialog`, called from Rust), writes the

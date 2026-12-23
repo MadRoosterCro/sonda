@@ -10,7 +10,7 @@ const PICTURE = {
   // the lines at the right of the head, and the sentence on the deviation
   metaSize: 13, metaLine: 18, textSize: 14, textLine: 20,
   // a panel: its name, the room under it, its chart, the room to the next
-  nameSize: 12, nameLine: 16, nameRoom: 4, chart: 130, panelGap: 8,
+  nameSize: 12, nameLine: 16, nameRoom: 4, panelGap: 8,
   // the foot: its rule, the room above the text, the text
   footRule: 1, footRoom: 10, footSize: 12, footLine: 16,
 };
@@ -64,19 +64,29 @@ function pictureLayout(panels, withDeviation) {
   const m = PICTURE;
   const head = m.pad;
   const headEnd = head + m.titleLine + m.subLine + m.headRoom + m.headRule;
-  const panel = m.nameLine + m.nameRoom + m.chart;
+  // every panel but the last has no time axis under it
+  const panel = m.nameLine + m.nameRoom + panelHeight({ timed: false });
   const first = headEnd + m.gap;
   const tops = [];
   for (let index = 0; index < panels; index += 1) tops.push(first + index * (panel + m.panelGap));
-  const chartsEnd = first + panels * panel + Math.max(panels - 1, 0) * m.panelGap;
+  const axis = panelHeight({ timed: true }) - panelHeight({ timed: false });
+  const chartsEnd = first + panels * panel + Math.max(panels - 1, 0) * m.panelGap + axis;
   const deviation = withDeviation ? chartsEnd + m.gap : null;
   const foot = (withDeviation ? deviation + m.textLine : chartsEnd) + m.gap;
   const height = foot + m.footRule + m.footRoom + m.footLine + m.pad;
   return { head, tops, deviation, foot, height };
 }
 
-// The largest deviation of the panels, as the one sentence under the charts:
-// the value it is in, how far off and when. Null when there is none.
+// A name as it stands inside a sentence: with a small first letter, unless it is an
+// abbreviation written in capitals.
+function midSentence(name, locale) {
+  const [first, second] = name;
+  if (second && second === second.toLocaleUpperCase(locale) && /\p{L}/u.test(second)) return name;
+  return first.toLocaleLowerCase(locale) + name.slice(1);
+}
+
+// The largest deviation of the panels, as the one sentence under the charts: the
+// value it is in, how far off and when, and how many there are. Null when none.
 function deviationLine(t, panels, locale) {
   const found = allGaps(panels.flatMap((panel) => panel.traces));
   if (!found.length) return null;
@@ -84,7 +94,11 @@ function deviationLine(t, panels, locale) {
   const seconds = (value) => formatNumber(Math.round(value * 10) / 10, locale);
   const { trace, gap } = worst;
   const off = percentText(gap.percent, locale);
-  return `${trace.label} ${t.gap(off, seconds(gap.from), seconds(gap.to))}`;
+  const name = midSentence(trace.label, locale);
+  return {
+    lead: found.length > 1 ? t.largest(found.length) : t.deviation,
+    text: t.gap(name, off, seconds(gap.from), seconds(gap.to)),
+  };
 }
 
 function pictureText(ctx, text, x, y, font, color, align) {
@@ -195,7 +209,9 @@ function panelCanvas(t, panel, view) {
 // Waits for every face the picture is written in. A face the screen has not shown
 // yet is not loaded by itself, and a canvas does not wait for it.
 async function pictureFonts(about, colors) {
-  const said = Object.values(about).filter((value) => typeof value === "string").join(" ");
+  const told = Object.values(about.deviation || {});
+  const texts = [...Object.values(about), ...told];
+  const said = texts.filter((value) => typeof value === "string").join(" ");
   const names = about.panels.flatMap((panel) => [panel.label, panel.unit]).join(" ");
   const faces = [`400 1em ${colors.font}`, `600 1em ${colors.font}`];
   faces.push(`400 1em ${colors.mono}`, `500 1em ${colors.mono}`);
@@ -223,7 +239,7 @@ async function drawPicture(t, about) {
   const inner = m.width - 2 * m.pad;
   const view = {
     locale: about.locale, span: about.span, nowLabel: about.nowLabel, scale,
-    width: inner * scale, height: m.chart, room: nameRoom(about.panels),
+    width: inner * scale, room: nameRoom(about.panels),
     still: {
       colors, pinned: about.pinned, fill: hatchPattern(colors.danger, m.density),
     },
@@ -232,8 +248,9 @@ async function drawPicture(t, about) {
   for (const [index, panel] of about.panels.entries()) {
     const top = layout.tops[index];
     pictureText(ctx, panelTitle(t, panel), m.pad, top + m.nameLine / 2, name, colors.muted);
-    const chart = await panelCanvas(t, panel, view);
-    ctx.drawImage(chart, m.pad, top + m.nameLine + m.nameRoom, inner, m.chart);
+    const timed = { ...view, timed: index === about.panels.length - 1 };
+    const chart = await panelCanvas(t, panel, timed);
+    ctx.drawImage(chart, m.pad, top + m.nameLine + m.nameRoom, inner, panelHeight(timed));
   }
   if (about.deviation) drawDeviation(ctx, about, layout.deviation, colors);
   drawFoot(ctx, about, layout.foot, colors);
@@ -246,10 +263,10 @@ async function drawPicture(t, about) {
 function drawDeviation(ctx, about, top, colors) {
   const m = PICTURE;
   const y = top + m.textLine / 2;
-  const lead = `${about.deviationLabel}: `;
+  const lead = `${about.deviation.lead}: `;
   pictureText(ctx, lead, m.pad, y, `600 ${m.textSize}px ${colors.font}`, colors.ink);
   const x = m.pad + ctx.measureText(lead).width;
-  pictureText(ctx, about.deviation, x, y, `400 ${m.textSize}px ${colors.font}`, colors.ink);
+  pictureText(ctx, about.deviation.text, x, y, `400 ${m.textSize}px ${colors.font}`, colors.ink);
 }
 
 // The button that saves the chart as a picture: an icon on the screen, an icon and
@@ -317,6 +334,8 @@ async function savePicture(job, command) {
     // no answer: the dialog for another folder was closed without a choice
     if (answer === null) return;
     Object.assign(kept, answer);
+    // a copy that failed for the last picture may have failed for the moment only
+    state.noPictureCopy = false;
   } catch (error) {
     kept.saveError = String(error);
   } finally {
@@ -328,12 +347,19 @@ async function savePicture(job, command) {
   if (!kept.saveError) flashSaved();
 }
 
+// Whether a picture can be put on the clipboard here. Where the window has no way
+// to, or it failed once, "Copy image" is not offered.
+function canCopyPicture() {
+  return !state.noPictureCopy && Boolean(navigator.clipboard) && "ClipboardItem" in window;
+}
+
 // Puts the saved picture on the clipboard and says whether it did.
 async function copyPicture(t) {
   try {
     await navigator.clipboard.write([new ClipboardItem({ [PNG]: state.picture.blob })]);
     return true;
   } catch {
+    state.noPictureCopy = true;
     setStatus(t.notCopied, true);
     return false;
   }
@@ -344,9 +370,15 @@ function pictureActions(t, job) {
   const show = (name) => {
     invoke("show_saved", { request: request(), name }).catch((e) => setStatus(String(e), true));
   };
+  const copy = async () => {
+    const done = await copyPicture(t);
+    // the button goes where it turned out not to work
+    if (!done && state.view === job.view) job.redraw();
+    return done;
+  };
   return {
     show,
-    copy: () => copyPicture(t),
+    copy: canCopyPicture() ? copy : null,
     copyLabels: [t.copy, t.copied],
     retry: () => savePicture(job, "save_picture"),
     saveAs: () => savePicture(job, "save_picture_elsewhere"),

@@ -3,7 +3,8 @@
 // own panel on the same time axis, and the cursor moves through all of them at once.
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const CHART_HEIGHT = 200;
+// The height a panel has for its lines alone, as the design system gives it.
+const PANEL_HEIGHT = 150;
 // A deviation comes from the core in percent; Intl takes a share of one.
 const PERCENT = 100;
 // The key that makes the charts large, and the one that puts them back.
@@ -20,12 +21,17 @@ const SETPOINT_WIDTH = 1.5;
 const DASH_SHAPE = [6, 4];
 const AXIS_FONT_PX = 12;
 const AXIS_ROOM = 56;
+// The least room between two figures on the value axis. uPlot steps by at most two
+// and a half times this, so a panel of PANEL_HEIGHT always has three figures or more.
+const VALUE_STEP_ROOM = 20;
 // The least room between two figures on the time axis, which is also uPlot's own.
 const TIME_STEP_ROOM = 50;
-// The height of the time axis and the room between an axis and its figures, as
-// uPlot has them by itself; named so that a denser chart can make them larger.
-const TIME_AXIS_ROOM = 50;
+// The height of the time axis, drawn once under the last panel, and the room between
+// an axis and its figures.
+const TIME_AXIS_ROOM = 28;
 const AXIS_GAP = 5;
+// The room above the lines, and under them where no time axis follows, so that the
+// figures at the ends of the value axis are whole.
 const CHART_TOP_ROOM = 8;
 const CURSOR_POINT_RADIUS = 4;
 const CURSOR_POINT_WIDTH = 2;
@@ -311,19 +317,20 @@ function chartSeries(lines, colors, scale = 1) {
 }
 
 // `nowLabel` names the right edge of a chart whose time is counted back from now.
-function chartAxes(colors, locale, nowLabel, scale = 1) {
+function chartAxes(colors, locale, view, scale = 1) {
+  const nowLabel = view.nowLabel;
   const font = `${AXIS_FONT_PX * scale}px ${colors.font}`;
   const number = (value) => formatNumber(Math.round(value * 100) / 100, locale);
   const moment = (value) => (nowLabel && value === 0 ? nowLabel : `${number(value)} s`);
   const base = { stroke: colors.muted, font, ticks: { show: false } };
   return [
     {
-      ...base, grid: { show: false }, space: TIME_STEP_ROOM * scale,
+      ...base, show: timedPanel(view), grid: { show: false }, space: TIME_STEP_ROOM * scale,
       size: TIME_AXIS_ROOM * scale, gap: AXIS_GAP * scale,
       values: (plot, splits) => splits.map(moment),
     },
     {
-      ...base, size: AXIS_ROOM * scale, space: AXIS_ROOM * scale, gap: AXIS_GAP * scale,
+      ...base, size: AXIS_ROOM * scale, space: VALUE_STEP_ROOM * scale, gap: AXIS_GAP * scale,
       grid: { stroke: colors.line, width: scale },
       values: (plot, splits) => splits.map(number),
     },
@@ -382,6 +389,18 @@ function drawPinned(plot, lines, time, colors) {
 
 // `view` holds the language, the chart width and the time span all panels share.
 // `onIndex` gets the sample under the cursor, or null when the cursor leaves.
+// Whether the panel has the time axis under it: only the last of a stack does, and
+// the ones above share it.
+function timedPanel(view) {
+  return view.timed !== false;
+}
+
+// The height of a panel in the design's pixels: its lines, the room above them, and
+// the time axis or the room that stands in for it.
+function panelHeight(view) {
+  return PANEL_HEIGHT + CHART_TOP_ROOM + (timedPanel(view) ? TIME_AXIS_ROOM : CHART_TOP_ROOM);
+}
+
 function chartOptions(t, lines, view, onIndex) {
   const { locale, width, span } = view;
   const scale = view.scale || 1;
@@ -405,14 +424,14 @@ function chartOptions(t, lines, view, onIndex) {
     .map((slot) => ({ series: [slot.setpoint + 1, slot.setpoint + 2], fill: colors.fill }));
   const room = (view.room || LABEL_ROOM) * scale;
   return {
-    width, height: (view.height || CHART_HEIGHT) * scale,
-    padding: [CHART_TOP_ROOM * scale, room, 0, 0],
+    width, height: panelHeight(view) * scale,
+    padding: [CHART_TOP_ROOM * scale, room, timedPanel(view) ? 0 : CHART_TOP_ROOM * scale, 0],
     legend: { show: false },
     scales: { x: { time: false, range: span } },
     cursor: chartCursor(view, drawn, colors),
     bands,
     series: chartSeries(lines, colors, scale),
-    axes: chartAxes(colors, locale, view.nowLabel, scale),
+    axes: chartAxes(colors, locale, view, scale),
     hooks,
   };
 }
@@ -597,8 +616,9 @@ function nameRoom(shown) {
 function stackedPanels(t, shown, view, onTime) {
   const panels = el("div", "trace-panels");
   const roomy = { ...view, room: nameRoom(shown) };
-  const charts = shown.map((panel) => {
-    const { holder, chart } = chartHolder(t, panel, roomy, onTime);
+  const charts = shown.map((panel, index) => {
+    const timed = index === shown.length - 1;
+    const { holder, chart } = chartHolder(t, panel, { ...roomy, timed }, onTime);
     panels.append(el("div", "label muted", panelTitle(t, panel)), holder);
     return chart;
   });

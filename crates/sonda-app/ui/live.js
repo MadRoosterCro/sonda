@@ -15,7 +15,7 @@ const LIVE_BREAK_S = 0.001;
 function newLive() {
   return {
     active: false, values: [], picks: [], series: new Map(), now: 0,
-    frozen: false, frozenAt: 0, offline: false, error: null,
+    frozen: false, frozenAt: 0, nowClock: null, frozenClock: null, offline: false, error: null,
     // The wait for the next drawing, and what is on the page to draw into.
     timer: null, nodes: null,
     // Set while the reading is being asked to end.
@@ -38,6 +38,8 @@ function liveSeries(live, id) {
 // samples older than `keep` seconds are let go.
 function pushRow(live, row, keep) {
   live.now = row.t;
+  // the time on the clock when this row came, for a picture of the frozen chart
+  live.nowClock = new Date();
   for (const value of live.values) {
     const actual = row.values[value.actual];
     if (actual === null || actual === undefined) continue;

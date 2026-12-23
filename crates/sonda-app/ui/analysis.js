@@ -184,6 +184,12 @@ function dismissedPanels() {
 // Everything the picture of the open recording's charts says and shows: all the
 // shown panels over the whole recording, as the large view draws them. `pinned` is
 // the moment the cursor was left at, or null. A recording holds no VIN.
+// How long the shown stretch is: in seconds while it is under a minute.
+function lengthText(span) {
+  const seconds = Math.round(span[1] - span[0]);
+  return seconds < SECONDS_PER_MINUTE ? `${seconds} s` : durationText(seconds);
+}
+
 function analysisPicture(t, recording, pinned) {
   const data = state.results.analysis;
   const all = recordingPanels(t.analysis, data);
@@ -197,11 +203,10 @@ function analysisPicture(t, recording, pinned) {
   };
   return {
     title: titleText(t.shelf, start, t.locale),
-    sub: start ? `${clock(span[0])}\u2013${clock(span[1])}` : "",
+    sub: start ? [`${clock(span[0])}\u2013${clock(span[1])}`, lengthText(span)].join(DOT) : "",
     sim: recording.sim ? t.conn.sim : null, vin: null,
     panels, span, pinned, locale: t.locale,
-    deviation: deviationLine(t.analysis, panels, t.locale),
-    deviationLabel: t.analysis.deviation,
+    deviation: deviationLine(t.picture, panels, t.locale),
     footLeft: [recording.name, sampleText(recording, t.locale)].filter(Boolean).join(DOT),
     footRight: pictureStamp(t),
   };
