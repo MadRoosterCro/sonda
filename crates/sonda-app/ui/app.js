@@ -1154,6 +1154,7 @@ function draw() {
   byId("view-text").hidden = state.view === "pids";
   byId("topbar-title").textContent = t.tabs[state.view];
   byId("menu").setAttribute("aria-label", t.menuLabel);
+  setTip(byId("menu"), t.menuLabel);
   byId("prefs").hidden = state.view !== "prefs";
   byId("set-ip").placeholder = t.ipAuto;
   drawConnection();

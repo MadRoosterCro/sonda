@@ -135,6 +135,8 @@ function pickList(t, live, locale, toggle) {
     const figure = pickValue(live, value, locale);
     cells.set(value.id, figure);
     item.append(box, el("span", "sd-pick__l", value.label), figure);
+    // a tick that cannot be set says why
+    if (box.disabled) setTip(item, t.atMost(LIVE_MAX));
     item.addEventListener("click", (event) => {
       if (event.target !== box && !box.disabled) box.click();
     });

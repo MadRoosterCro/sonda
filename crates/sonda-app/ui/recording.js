@@ -146,6 +146,12 @@ function sparkline(line) {
 
 // One figure of the pane: its name over its value, with a unit and a line under it
 // when it has them. `under` is what stands beneath the value, as a list.
+// The name over a figure of a recording, with what it means where that is not plain.
+function recLabel(text, tip) {
+  const label = el("span", "sd-readout__label", text);
+  return tip ? tipped(label, tip) : label;
+}
+
 function recFigure(label, value, unit, under, large) {
   const node = el("div");
   const figure = el("span", "sd-readout__value", value);
@@ -153,7 +159,7 @@ function recFigure(label, value, unit, under, large) {
   const line = el("span");
   line.append(figure);
   if (unit) line.append(el("span", "sd-readout__unit", unit));
-  node.append(el("span", "sd-readout__label", label), line, ...under);
+  node.append(label, line, ...under);
   return node;
 }
 
@@ -179,11 +185,12 @@ function recPane(t, rec, about) {
   const slow = slowerThanAsked(rec.taken, hz) ? `${DOT}${t.cantFaster}` : "";
   const under = [refLine(t.requested, formatNumber(hz, locale), slow)];
   if (tooSlowForPower(rate)) under.push(...slowForPower(t, locale));
+  const rateName = recLabel(t.readRate, t.readRateTip);
   const figures = el("div", "sd-rec");
   figures.append(
-    recFigure(t.duration, seconds === null ? DASH : clockText(seconds), "", [], true),
-    recFigure(t.rows, formatNumber(rec.rows, locale), "", [], false),
-    recFigure(t.readRate, formatNumber(rate, locale), t.rowsPerSecond, under, false),
+    recFigure(recLabel(t.duration), seconds === null ? DASH : clockText(seconds), "", [], true),
+    recFigure(recLabel(t.rows), formatNumber(rec.rows, locale), "", [], false),
+    recFigure(rateName, formatNumber(rate, locale), t.rowsPerSecond, under, false),
   );
   const pane = el("section", "sd-pane");
   pane.append(figures);
