@@ -178,12 +178,12 @@ pub fn mark_incomplete(report: &mut Value, seen: Option<&Seen>) {
         .filter(unreached)
         .filter_map(|module| module["address"].as_u64())
         .collect();
-    let dropped = !silent.is_empty();
+    let dropped = report["dropped"] == true;
     let before = seen.map(|seen| &seen.known);
     silent.extend(before.into_iter().flatten().filter(|a| !answered(a)));
     silent.sort_unstable();
     silent.dedup();
-    if silent.is_empty() {
+    if silent.is_empty() && !dropped {
         return;
     }
     let named = |address: &u64| {
@@ -297,6 +297,7 @@ mod tests {
         let mut unreached = fault_module(18, Some("dropped"));
         unreached["unreached"] = json!(true);
         let mut dropped = report(json!([fault_module(16, None), unreached]));
+        dropped["dropped"] = json!(true);
         mark_incomplete(&mut dropped, None);
         assert_eq!(
             dropped["incomplete"],
@@ -305,6 +306,12 @@ mod tests {
                 "silent": [{ "address": 18, "name": module_name(18) }],
             })
         );
+        // a connection that dropped inside the last module left none unreached
+        let mut cut = report(json!([fault_module(16, None)]));
+        cut["dropped"] = json!(true);
+        mark_incomplete(&mut cut, None);
+        let note = json!({ "dropped": true, "answered": 1, "before": null, "silent": [] });
+        assert_eq!(cut["incomplete"], note);
     }
 
     #[test]

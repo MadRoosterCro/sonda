@@ -1153,6 +1153,11 @@ test("a read that is not the whole car names the modules that gave no answer", (
   assert.equal(rows(note, true)[1], "Bez odgovora (1): EGS (mjenjač)");
   assert.deepEqual(rows({ ...note, silent: silent.slice(0, 1) }, true), []);
   assert.deepEqual(rows(undefined, false), []);
+  // the notice adds what follows, unless there is no module to name
+  const lines = (given) => plain(ui("partialLines")(t, given, "hr"));
+  assert.equal(lines(note).length, 3);
+  assert.equal(lines(note)[2], t.partialFollows);
+  assert.deepEqual(lines({ ...note, dropped: true, silent: [] }), []);
   const en = ui("STRINGS").en.faults;
   assert.deepEqual(plain(ui("partialRows")(en, { ...note, answered: 9 }, "en", true)), [
     "Modules that answered: 9 \u00b7 last time: 12", "No answer (1): EGS (mjenjač)",

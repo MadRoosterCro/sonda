@@ -123,6 +123,13 @@ test("figures filled in from one car do not stay for another", () => {
   assert.deepEqual([next.settings.massKg, next.settings.ratedKw], [1720, null]);
 });
 
+test("a car record from before type codes were kept is the same car by its name", () => {
+  const old = { name: "Some car", code: null, filled: ["ratedKw"], declined: ["massKg"] };
+  const again = applied({ ...CAR, code: "1A1A" }, { massKg: null, ratedKw: 140, car: old });
+  assert.equal(again.settings.massKg, null);
+  assert.deepEqual(again.settings.car, { ...old, code: "1A1A" });
+});
+
 test("two cars of one name are told apart by their type code", () => {
   const empty = { massKg: null, ratedKw: null, car: null };
   const first = applied({ ...CAR, code: "1A1A" }, empty).settings;

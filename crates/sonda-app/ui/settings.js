@@ -75,7 +75,9 @@ function applyCar(car, settings) {
   const known = car && typeof car === "object" && typeof car.name === "string" ? car : null;
   const before = settings.car;
   const code = known ? carCode(known.code) : null;
-  const same = before && known && before.name === known.name && before.code === code;
+  // a record from before type codes were kept is the same car by its name
+  const coded = before && (before.code === null || before.code === code);
+  const same = before && known && before.name === known.name && coded;
   const patch = {};
   if (before && !same) for (const key of before.filled) patch[key] = null;
   const record = known ? { name: known.name, code, filled: [], declined: [] } : null;

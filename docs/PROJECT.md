@@ -463,7 +463,8 @@ App:
 - A fault read that is not the whole car says so. When the connection drops after
   a module gave its faults, the core keeps what it has and marks the modules it
   did not reach as `unreached`; a module that had given its codes keeps them, with
-  the stored data it lacks said to be lost. When no module gave its faults the
+  the stored data it lacks said to be lost, and is marked `cut`. The report's
+  `dropped` is true when any module is `unreached` or `cut`. When no module gave its faults the
   error stands as before, and `sonda faults` ends as a failure after saving what it
   has. Only a connection the system reports as broken is told this way; what a
   pulled cable looks like was not tried on a car yet. The app

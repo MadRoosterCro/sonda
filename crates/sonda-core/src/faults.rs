@@ -231,7 +231,13 @@ pub fn read_all(car: &mut Car, mut progress: impl FnMut(Progress) -> bool) -> Re
     let modules = read_each(&addresses, &mut progress, |address| {
         let read = match lost {
             Some(_) => Ok(unreached(address)),
-            None => module_while(car, address, &mut lost),
+            None => module_while(car, address, &mut lost).map(|mut module| {
+                // its codes were read, some of their stored data was not
+                if lost.is_some() {
+                    module["cut"] = json!(true);
+                }
+                module
+            }),
         };
         let module = match read {
             Err(error @ Error::Link(_)) => {
@@ -254,6 +260,18 @@ pub fn read_all(car: &mut Car, mut progress: impl FnMut(Progress) -> bool) -> Re
         Some(error) if modules.iter().all(|module| !module["note"].is_null()) => Err(error),
         _ => Ok(modules),
     }
+}
+
+/// Whether the connection dropped at this module: before it was read, or while the
+/// stored data of its faults was.
+fn lost_at(module: &Value) -> bool {
+    module["unreached"] == true || module["cut"] == true
+}
+
+/// How many of the modules the read got to.
+fn answering(modules: &[Value]) -> usize {
+    let reached = |module: &&Value| module["unreached"] != true;
+    modules.iter().filter(reached).count()
 }
 
 /// Said of a module the read did not get to.
@@ -332,7 +350,7 @@ pub fn collect(
     let vin = session.best_vin()?;
     let mut modules = read_all(&mut session.car, progress)?;
     describe(&mut modules);
-    let dropped = modules.iter().any(|module| module["unreached"] == true);
+    let dropped = modules.iter().any(lost_at);
     Ok(json!({
         "time": crate::clock::iso_seconds(),
         "vin": options.vin(vin.as_deref()),
@@ -377,7 +395,7 @@ fn header_lines(result: &Value, modules: &[Value]) -> Vec<String> {
         ),
         format!(
             "{answering}: {}    {total}: {}",
-            modules.len(),
+            self::answering(modules),
             count(modules)
         ),
         String::new(),
@@ -501,20 +519,34 @@ fn incomplete_lines(note: &Value) -> Vec<String> {
         "Faults from those modules were not read, so the list below may be incomplete.",
         "Greške tih modula nisu pročitane, pa popis ispod može biti nepotpun.",
     );
-    vec![
-        title.to_string(),
-        counts,
-        format!("{none} ({}): {}", names.len(), names.join(", ")),
-        follows.to_string(),
-        String::new(),
-    ]
+    let mut lines = vec![title.to_string(), counts];
+    if !names.is_empty() {
+        lines.push(format!("{none} ({}): {}", names.len(), names.join(", ")));
+        lines.push(follows.to_string());
+    }
+    lines.push(String::new());
+    lines
+}
+
+/// What `incomplete` says of a read whose connection dropped when nobody compared
+/// it with an earlier read: the modules it did not get to.
+fn dropped_note(modules: &[Value]) -> Value {
+    let unreached = |module: &&Value| module["unreached"] == true;
+    let silent: Vec<&Value> = modules.iter().filter(unreached).collect();
+    json!({
+        "dropped": true, "answered": answering(modules), "before": null, "silent": silent,
+    })
 }
 
 /// A readable text report of the value built by the `faults` command.
 pub fn report(result: &Value) -> String {
     let modules = list(result, "modules");
     let mut lines = header_lines(result, &modules);
-    lines.extend(incomplete_lines(&result["incomplete"]));
+    let note = match result["incomplete"].is_object() || result["dropped"] != true {
+        true => result["incomplete"].clone(),
+        false => dropped_note(&modules),
+    };
+    lines.extend(incomplete_lines(&note));
     if result["engine_silent"] == true {
         let warning = tr(
             "INCOMPLETE: the engine module did not answer. On G-series cars the engine, \
@@ -766,6 +798,10 @@ mod tests {
         assert_eq!(now[1]["code"], then[1]["code"]);
         assert_eq!(now[1]["freeze_frame"], lost);
         assert_eq!(partial[2]["unreached"], true);
+        // the module the connection dropped inside says so, and only that one
+        assert_eq!(partial[1]["cut"], true);
+        assert!(partial[0]["cut"].is_null() && partial[2]["cut"].is_null());
+        assert!(lost_at(&partial[1]) && lost_at(&partial[2]) && !lost_at(&partial[0]));
         // one module read by itself still fails with the connection
         let sim = crate::sim::SimLink::new();
         let refused = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -811,6 +847,15 @@ mod tests {
         let dropped = "The connection dropped during the read\nModules that answered: 9\n";
         assert!(said.contains(dropped));
         assert!(!report(&json!({ "modules": [body] })).contains("Modules that answered"));
+        // a dropped read that nobody compared says so too, and counts what it reached
+        let rest = json!({ "address": 0x18, "name": "EGS", "faults": [], "unreached": true });
+        let alone = json!({ "modules": [body, rest], "dropped": true });
+        let said = report(&alone);
+        assert!(said.contains("Modules answering: 1 "));
+        assert!(said.contains(&format!("{dropped}No answer (1): EGS\n").replace("9", "1")));
+        // with every module reached there is none to name
+        let cut = json!({ "modules": [body], "dropped": true });
+        assert!(report(&cut).contains("Modules that answered: 1\n\n"));
     }
 
     #[test]

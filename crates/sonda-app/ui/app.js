@@ -515,6 +515,8 @@ async function run(view, action) {
   const loader = startLoader(view, action);
   let [data, error] = [null, null];
   try {
+    // a read that is being worded again holds the line for a moment
+    await rewordPass;
     const asked = request();
     data = await invoke(action.command, { request: asked, ...action.args() });
     if (data) data.lang = asked.lang;
@@ -525,7 +527,7 @@ async function run(view, action) {
   setBusy(null, null);
   finishRun(view, action, generation, data, error);
   // the language may have been changed while the car was read
-  rewordResults();
+  await rewordResults();
   drawTabs();
   drawActions();
   // the live chart waited for this read to end, whichever screen started it
@@ -794,6 +796,7 @@ function onWatchEvent(event) {
     live.active = false;
     live.error = event.kind === "failed" ? event.message : null;
     if (live.resolve) live.resolve();
+    rewordResults();
   } else {
     // anything else the loop says, such as its count of rows, changes nothing here
     return;
@@ -1185,13 +1188,23 @@ function otherLanguageRead() {
 }
 
 let rewording = false;
+let rewordPass = Promise.resolve();
+
+// How long after a refusal the wording is asked for again when nothing reads the
+// car any more: the line is let go a moment after a read says it ended.
+const REWORD_RETRY_MS = 500;
+
+function rewordResults() {
+  if (!rewording) rewordPass = rewordAll();
+  return rewordPass;
+}
 
 // Has what was read worded in the language chosen now. The car is not read again.
 // One read at a time, and the app refuses while the car is being read: the core
 // words in one language at a time. It is asked again when that read ends.
-async function rewordResults() {
-  if (rewording) return;
+async function rewordAll() {
   rewording = true;
+  let refused = false;
   for (let view = otherLanguageRead(); view; view = otherLanguageRead()) {
     const data = state.results[view];
     const asked = request();
@@ -1200,6 +1213,7 @@ async function rewordResults() {
     try {
       worded = await invoke("reword", { request: asked, data: { report, signals, missing } });
     } catch {
+      refused = true;
       break;
     }
     // a newer read is in the language it was asked in
@@ -1208,6 +1222,8 @@ async function rewordResults() {
     if (state.view === view) showView(view);
   }
   rewording = false;
+  const idle = !state.busy && !state.rec.active && !state.live.active;
+  if (refused && idle) setTimeout(rewordResults, REWORD_RETRY_MS);
 }
 
 function changeSetting(key, value) {

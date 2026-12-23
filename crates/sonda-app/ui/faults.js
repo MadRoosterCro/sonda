@@ -79,6 +79,13 @@ function partialRows(t, note, locale, engineSaid) {
 
 // Said above the list of a read that is not the whole car, until the faults are read
 // again. `again` reads them. The engine's silence is said by its own warning.
+// The lines under the title of the notice. With every module reached there are
+// none to name, nor faults of theirs to miss.
+function partialLines(t, note, locale) {
+  const rows = partialRows(t, note, locale, false);
+  return rows.length ? [...rows, t.partialFollows] : [];
+}
+
 function partialNotice(t, reply, locale, again) {
   const note = reply.report.incomplete;
   if (!note || reply.engineSilent === true) return null;
@@ -86,7 +93,7 @@ function partialNotice(t, reply, locale, again) {
   node.setAttribute("role", "status");
   const text = el("div");
   text.append(el("div", "sd-notice__t", note.dropped ? t.dropped : t.partial));
-  for (const row of [...partialRows(t, note, locale, false), t.partialFollows]) {
+  for (const row of partialLines(t, note, locale)) {
     text.append(el("div", "sd-notice__d", row));
   }
   const acts = el("div", "sd-notice__actions");
