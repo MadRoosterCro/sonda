@@ -606,8 +606,7 @@ function moveNotice(moved, failed) {
   }
   const parts = moved.length === 1
     ? s.movedOne(timeOfName(moved[0].name)) : s.movedMany(moved.length, t.locale);
-  const undo = { label: s.undo, icon: "undo", run: undoMove,
-    title: t.shortcut(s.undo, `${MOD}Z`) };
+  const undo = { label: s.undo, icon: "undo", run: undoMove, keys: `${MOD}Z` };
   return { danger: false, parts, action: undo, undo: moved };
 }
 

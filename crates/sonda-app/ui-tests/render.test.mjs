@@ -886,6 +886,18 @@ test("a tooltip replaces the native one and goes away with its text", () => {
   assert.deepEqual(plain(node.dataset), { tip: "Save chart as image", tipKeys: "\u2318\u21e7S" });
   assert.deepEqual(plain(set(node, "Menu").dataset), { tip: "Menu" });
   assert.deepEqual(plain(set(node, "").dataset), {});
+  // a button whose words say what it does has its shortcut alone
+  assert.deepEqual(plain(set(node, "", "F").dataset), { tip: "", tipKeys: "F" });
+  assert.deepEqual(plain(set(node, "", "").dataset), {});
+});
+
+test("a short form is explained where it first comes up and is plain after that", () => {
+  const once = ui("abbrOnce");
+  const seen = new Set(["CVN"]);
+  assert.equal(once(seen, "CVN", "CVN", "tip"), "CVN");
+  // without a tip it is plain words either way, and still counts as come up
+  assert.equal(once(seen, "HWEL", "HWEL", ""), "HWEL");
+  assert.deepEqual([...seen], ["CVN", "HWEL"]);
 });
 
 test("under the cursor each line has its row, its setpoint the next, then how far off", () => {

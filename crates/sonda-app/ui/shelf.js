@@ -341,7 +341,7 @@ function renderNotice(t, notice, on) {
   if (notice.action) {
     const act = smallButton("secondary", notice.action.label, notice.action.run,
       notice.action.icon, "notice-act");
-    setTip(act, notice.action.title);
+    setTip(act, "", notice.action.keys);
     actions.append(act);
   }
   const close = iconButton(t.dismiss, t.dismiss, "close", on.dismiss);

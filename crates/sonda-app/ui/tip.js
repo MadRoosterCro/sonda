@@ -11,14 +11,15 @@ const TIP_GAP_PX = 8;
 const TIP_EDGE_PX = TIP_GAP_PX;
 const TIP_ID = "sd-tip";
 
-// Gives `node` a tooltip, with the shortcut's keys when it has one. No text takes
-// the tooltip away.
+// Gives `node` a tooltip, with the shortcut's keys when it has one. A button whose
+// words say what it does has the keys alone. Neither text nor keys takes the
+// tooltip away.
 function setTip(node, text, keys) {
   node.removeAttribute("title");
   delete node.dataset.tip;
   delete node.dataset.tipKeys;
-  if (!text) return node;
-  node.dataset.tip = text;
+  if (!text && !keys) return node;
+  node.dataset.tip = text || "";
   if (keys) node.dataset.tipKeys = keys;
   return node;
 }
@@ -28,6 +29,14 @@ function setTip(node, text, keys) {
 function tipped(node, tip) {
   if (tip) node.tabIndex = 0;
   return setTip(node, tip);
+}
+
+// A short form with its explanation the first time `key` comes up on a screen, and
+// as plain words after that. `seen` holds the keys that have come up.
+function abbrOnce(seen, key, text, tip) {
+  if (seen.has(key)) return text;
+  seen.add(key);
+  return abbr(text, tip);
 }
 
 // A word or short form that explains itself on hover and on keyboard focus.
@@ -101,7 +110,7 @@ function hideTip() {
 
 function showTip(node) {
   // drawn anew or left without words while it waited: there is nothing to say
-  if (!node.isConnected || !node.dataset.tip) return;
+  if (!node.isConnected || node.dataset.tip === undefined) return;
   TIP.bubble = tipBubble(node);
   document.body.append(TIP.bubble);
   placeBubble(TIP.bubble, node);

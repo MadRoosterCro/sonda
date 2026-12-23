@@ -548,7 +548,8 @@ function drawAction(t, action, button) {
   const working = action.busyLabel ? action.busyLabel(t) : t.busy;
   button.className = `sd-btn sd-btn--${action.kind ? action.kind() : "primary"}`;
   button.children[button.children.length - 1].textContent = busy ? working : label;
-  setTip(button, action.keys ? label : "", action.keys);
+  // its words say what it does: the tooltip is the shortcut alone
+  setTip(button, "", action.keys);
   button.hidden = action.hidden ? action.hidden() : false;
   button.disabled = state.busy || (action.disabled ? action.disabled() : state.rec.active);
   button.setAttribute("aria-busy", String(busy));

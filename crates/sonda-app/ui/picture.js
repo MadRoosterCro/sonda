@@ -311,6 +311,7 @@ function pictureButton(t, wide, run, blocked) {
     : iconButton(label, label, "save", act);
   node.id = "picture-save";
   node.setAttribute("aria-label", label);
+  // the name stays in the tooltip: a narrow large view hides the button's word
   setTip(node, label, blocked ? "" : keys);
   if (blocked) node.setAttribute("aria-disabled", "true");
   return node;

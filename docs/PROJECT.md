@@ -160,6 +160,10 @@ App:
   second of hover, at once from the keyboard or just after another, above its
   element or below when there is no room, never outside the window, and closed
   by Escape without closing anything else. No element uses the native `title`.
+  A button with words has a tooltip only for its shortcut, and then the keys alone.
+  A short form is explained where it first comes up on a screen and is plain words
+  after that. The chassis number in the connection bar is copied by a click, in
+  the form it is shown.
   A fault row shows its code, description and stored data; what its status means
   is the tooltip of the status mark. The description carries the mark "EN" when
   the interface is in another language, and "Warning lamp on" when the car asks for

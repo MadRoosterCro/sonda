@@ -110,7 +110,8 @@ function pullNav(t, [count, locale], pull, go) {
   const nav = el("div", "sd-trace__nav");
   const seg = segmentGroup(t.pullView, true);
   const whole = segment(PULL_IDS.whole, t.whole, pull.shown === null, () => go(null));
-  pullTip(whole, t.whole, "whole");
+  // a segment's word says what it does: its tooltip is the key alone
+  pullTip(whole, "", "whole");
   const label = t.pullsTab(formatNumber(count, locale));
   const pulls = segment(PULL_IDS.pulls, label, pull.shown !== null, () => go(pull.last));
   pulls.disabled = count === 0;

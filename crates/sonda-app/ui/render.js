@@ -259,12 +259,22 @@ function renderConnection(t, conn, sim) {
     node.append(key, el("span", "sd-conn__v", value || DASH));
     return node;
   };
+  // the chassis number is copied by a click, as it is shown: hidden when hidden
+  const vinField = () => {
+    if (!conn.vin) return field(t.conn.vin, conn.vin, t.conn.vinTip);
+    const node = el("div", "sd-conn__field");
+    const words = { copy: `${t.conn.vinTip}. ${t.faults.copy}.`, copied: t.faults.copied };
+    const value = copyCode(words, conn.vin);
+    value.classList.add("sd-conn__v");
+    node.append(el("span", "sd-conn__k", t.conn.vin), value);
+    return node;
+  };
   const nodes = [status(CONN_STATUS[conn.state], t.conn[conn.state])];
   if (sim) nodes.push(status("caution", t.conn.sim));
   nodes.push(
     field(t.conn.protocol, conn.link, t.conn.linkTips[conn.link]),
     field(t.conn.address, conn.address, t.conn.addressTip),
-    field(t.conn.vin, conn.vin, t.conn.vinTip),
+    vinField(),
     el("span", "sd-conn__spacer"),
   );
   if (conn.state !== "ok") nodes.push(el("span", "caption hint", t.conn.hint));
@@ -451,7 +461,9 @@ function verdictDates(verdict, locale) {
   return { ...verdict, gearbox: day(verdict.gearbox), engine: day(verdict.engine) };
 }
 
-function versionModule(t, module, locale) {
+// `seen` holds the short forms already explained on the screen: each is explained
+// where it first comes up, and is plain words after that.
+function versionModule(t, module, locale, seen) {
   const changed = module.changed === true ? el("span", "sd-new", t.changed) : null;
   const head = panelHead(module.name, changed);
   if (module.note) return panel(head, el("p", "note", module.note));
@@ -460,20 +472,21 @@ function versionModule(t, module, locale) {
     head,
     facts([
       [t.programmed, programmedText(t, module, locale)],
-      [abbr(t.calid, t.calidTip), list(module.calid)],
-      [abbr(t.cvn, t.cvnTip), list(module.cvn)],
+      [abbrOnce(seen, "calid", t.calid, t.calidTip), list(module.calid)],
+      [abbrOnce(seen, "cvn", t.cvn, t.cvnTip), list(module.cvn)],
     ]),
   ];
   if (!module.layout_confirmed) {
     parts.push(el("p", "note", t.unreliable), code(module.raw, true));
   }
-  const kind = (u) => abbr(u.class, t.unitTips[u.class]);
+  const kind = (u) => abbrOnce(seen, u.class, u.class, t.unitTips[u.class]);
   const rows = (module.units || []).map((u) => [kind(u), code(u.id), code(u.version)]);
   if (rows.length) parts.push(table([t.unit, t.id, t.version], rows));
   return panel(...parts);
 }
 
 function renderVersions(t, data, common, actions) {
+  const explained = new Set();
   const verdict = data.verdict;
   const flagged = verdict.kind === "gearbox_before_engine" || verdict.kind === "unknown";
   const said = t.verdict[verdict.kind](verdictDates(verdict, common.locale));
@@ -482,7 +495,7 @@ function renderVersions(t, data, common, actions) {
     saveNotice(common, data, actions),
     incompleteNote(common, data),
     panel(head, el("p", "note", t.cvnNote)),
-    ...data.report.modules.map((m) => versionModule(t, m, common.locale)),
+    ...data.report.modules.map((m) => versionModule(t, m, common.locale, explained)),
     savedPane(common, data, actions),
   ].filter(Boolean);
 }
