@@ -9,21 +9,22 @@ Read-only diagnostics for BMW F/G-series cars over an ENET cable.
 </picture>
 
 Sonda reads fault memory, software versions, programming dates and live engine data.
-It records a drive and charts what the engine was asked for against what it delivered.
+It records a drive, finds the full-throttle pulls in it and charts what the engine was
+asked for against what it delivered.
 
 - **Read only.** It cannot clear faults, code, or program anything. Every request
   passes one allowlist before it is sent.
 - **Local only.** It runs entirely on your computer: no account, no server, no
   telemetry, and no network traffic except to the car.
 - **Try it without a car.** A simulated car with made-up data is built in. Every
-  picture on this page shows it.
+  picture on this page shows made-up data.
 - **Window and command line.** Both do the same reads and write the same files.
 - **English and Croatian.**
 
 Status: early. Confirmed on one car, a 2019 G20 320d, over HSFZ. DoIP is implemented
 from the public protocol description and has not been confirmed on a real car. The
-window was built and run on macOS only. The command line has no system-specific parts
-but was not run on Windows or Linux.
+window was run on macOS only; it is built and tested on Linux on every change, and was
+never built on Windows. The command line has no system-specific parts.
 
 ## What you need
 
@@ -56,22 +57,35 @@ check the connection first; the reads are offered once the car has answered.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/analysis-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/analysis-light.png">
-  <img src="docs/screenshots/analysis-light.png" width="800" alt="The Analysis view: the list of recordings on the left, and on the right the open one with boost pressure commanded against actual, two stretches marked as deviating by 61 percent">
+  <img src="docs/screenshots/analysis-light.png" width="800" alt="The Analysis view: the list of recordings on the left; on the right the open one, with a summary of two full-throttle pulls, and the first pull charted with boost pressure 61 percent under its setpoint">
 </picture>
 
-*Analysis: a recording charted as commanded against actual. A marked stretch is a
-place to look, not a diagnosis.*
+*Analysis: a recording charted as setpoint against actual, one full-throttle pull at a
+time or as a whole. A marked stretch is a place to look, not a diagnosis.*
+
+- **Faults and software** of every module that answers, with the date each was last
+  programmed.
+- **Live values** as a table or as a chart that draws while the engine runs.
+- **Recording** of a drive to a CSV file, and a list of recordings that can be
+  searched, with removed ones kept in a Deleted folder until you erase them.
+- **Analysis** of a recording: the pulls it holds, where actual stays away from the
+  setpoint, and an estimate of power at the wheels once you enter the car's mass.
+- **Out of the window:** every read is saved as a report and as a CSV table, a chart
+  can be saved as a picture, and a read can be printed or saved as a PDF.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/record-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/record-light.png">
-  <img src="docs/screenshots/record-light.png" width="800" alt="The Recording view while recording at 5 rows per second: engine speed, road speed and coolant temperature as large readouts">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/live-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/live-light.png">
+  <img src="docs/screenshots/live-light.png" width="800" alt="The Live values view as a chart: four picked values, boost pressure and rail pressure drawn against their setpoints">
 </picture>
 
-*Recording: live values while the drive is written to a CSV file.*
+*Live values: up to four values drawn as they arrive.*
 
-Reports and recordings are saved to `Documents/Sonda`. Faults, software and live values are
-also saved as CSV tables for a spreadsheet.
+<img src="docs/screenshots/chart-picture.png" width="800" alt="A chart saved as a picture: pull 1 of 2 with wheel power, boost pressure, torque and positions, the deviations hatched, and one sentence naming the largest">
+
+*A chart saved as a picture, always light, for sending to someone.*
+
+Reports, recordings and pictures are saved to `Documents/Sonda`.
 
 ## The command line
 
@@ -106,6 +120,9 @@ reaches the network. See `crates/sonda-core/src/safety.rs`.
 - Sonda recognises about a thousand BMW, MINI and Rolls-Royce types by VIN, mostly
   those sold in the United States, from NHTSA's public vPIC data. For other cars you
   enter the engine power yourself, and the mass always.
+- A pull is the accelerator pedal at nine tenths or more of its highest reading in the
+  recording for at least two seconds. That limit, and the limits for marking a
+  deviation, are Sonda's own and not BMW's.
 - The power figure on the analysis view is an estimate from acceleration for the
   mass you enter. It does not know the road's slope or the wind, and is not a dyno
   run.
@@ -115,8 +132,9 @@ reaches the network. See `crates/sonda-core/src/safety.rs`.
 
 ## Privacy
 
-Reports and recordings contain your VIN unless you use `--hide-vin`, or "Hide VIN" in
-the window's settings. They stay in the output folder on your computer. Nothing is
+Reports, recordings and chart pictures contain your VIN unless you use `--hide-vin`, or
+"Hide VIN" in the window's settings. Turning it on later does not change files that are
+already saved. They stay in the output folder on your computer. Nothing is
 uploaded. Hide the VIN before you share a file or a screenshot.
 
 ## Development

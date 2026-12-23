@@ -131,7 +131,11 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 }
 .readouts { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .readouts .sd-readout { flex: 1 1 180px; }
-.sd-trace { margin: 0; display: grid; gap: var(--space-2); min-width: 0; }
+/* one column that gives way: a head too long for the card is cut short, not let out of it */
+.sd-trace {
+  margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2);
+  min-width: 0;
+}
 .sd-trace .chart { min-width: 0; touch-action: pan-y; }
 .sd-trace .reading { text-align: right; min-height: 18px; }
 /* The charts over the whole content area: the page gives up its width limit, its
@@ -143,8 +147,13 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 .page--live .actions { display: none; }
 .live-side { display: grid; gap: var(--space-2); min-width: 0; }
 .live-side .sd-trace__head { flex-wrap: wrap; }
-.trace-wide { display: grid; gap: var(--space-4); align-items: start; min-width: 0; }
-.trace-panels { display: grid; gap: var(--space-2); min-width: 0; }
+.trace-wide {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4);
+  align-items: start; min-width: 0;
+}
+.trace-panels {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0;
+}
 /* the menu of panels hangs under its button, inside the window whatever its width */
 .panel-picker { position: relative; flex: none; }
 .panel-picker .sd-menu {

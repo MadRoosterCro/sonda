@@ -364,8 +364,8 @@ App:
   (`content-visibility`), which is how a long list stays light.
 
 The pictures in `README.md` are in `docs/screenshots`, one light and one dark per
-view, 2240 pixels wide and shown at 800. They show the simulated car only. Retake them
-when a pictured view changes.
+view, 2400 pixels wide and shown at 800, and one chart saved as a picture. They show
+made-up data only, never a real car. Retake them when a pictured view changes.
 
 ## Invariants
 
