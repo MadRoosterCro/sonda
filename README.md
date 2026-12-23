@@ -107,6 +107,9 @@ Options that work with every command:
     --out DIR      where reports and recordings are saved (default: sonda-data)
     --hide-vin     hide the serial part of the VIN on screen and in saved files
     --ip ADDRESS   address of the car, if discovery fails
+    --adapter DEV  go through an ELM327 OBD adapter at this serial device, such as
+                   /dev/cu.OBDII-SerialPort, in place of the cable (macOS and
+                   Linux; experimental, not tried on a car yet)
 
 ## What "read-only" means
 

@@ -63,6 +63,26 @@ library are left out). It is fetched by `npx` when run and is no part of the bui
   before sending. The links check it again.
 - `hsfz`, `doip`: the two wire protocols. `net`: shared socket helpers.
 - `discovery`: finds the car by UDP and opens a link.
+- `elm`: an ELM327-compatible OBD adapter as a link, for the command line's
+  `--adapter`. The adapter is reset and set up for BMW's addressing on the
+  diagnostic CAN bus (500 kbit/s, 11-bit identifiers, requests under `0x6F1` with
+  the module's address first, answers under `0x600` plus the module's address with
+  the tester's `0xF1` first), with the commands the adapter's datasheet gives for
+  it. A request goes out as one frame of at most six bytes, which every request
+  Sonda makes fits; a longer one is refused. The adapter answers a module's first
+  frame itself and the link puts a long answer together. A device that does not
+  greet as an ELM327, or lacks a command, fails the connection. What was left on
+  the line is dropped before the adapter is reset. The adapter is told to listen
+  as long as the caller waits, up to about a second, and takes the next request
+  only after that. When it says nobody took the frame or that the answer was
+  damaged, the module gave no answer; when it says the bus or itself failed, the
+  connection did. A request to every module lets the engine's long answer go on.
+  The connection reads the chassis number from the engine, and a USB adapter is
+  tried at 38400, 115200 and 9600 baud. The allowlist is checked here again.
+- `serial`: the device file an adapter is behind, on macOS and Linux, read by a
+  thread and put into raw mode with the system's `/bin/stty`, so no library is
+  needed. Only a plain name under `/dev/` is opened, and on macOS not the `tty.`
+  name of a device, which would wait forever.
 - `uds`, `pids`: reading identifiers and OBD values, and decoding them.
 - `faults`, `versions`, `record`: the three readers. They return data, they do not print.
   A fault's stored record is kept raw. Its `km` field holds the distance on the clock
@@ -600,6 +620,18 @@ when the owner asked for the Tauri app the same day.
 ## Known gaps
 
 - DoIP is not confirmed on a real car.
+- The OBD adapter link was written from the adapter's datasheet and public
+  descriptions of BMW's addressing and tested against a made-up adapter only. It
+  was not tried on a real adapter or a car. Whether a G-series car answers for
+  every module on the OBD connector's CAN pins is not known, and neither is
+  whether its modules take the short frames the adapter is set to send. Cheap
+  clones are reported to lack commands. Every request through it takes about as
+  long as its wait for an answer, so a search for modules takes minutes and a
+  recording will be slow. A Bluetooth LE adapter is not a serial device and
+  cannot be used. Windows has no serial support, and the app's
+  window has no setting for an adapter.
+- Installers were built on GitHub for Windows only so far, and that installer was
+  not installed or started by anyone.
 - A car with no module at the engine address would have every read called incomplete.
   Whether any F- or G-series car is like that was not checked.
 - The programming date layout was not compared against ISTA.

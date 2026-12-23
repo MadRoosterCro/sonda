@@ -34,6 +34,10 @@ struct Cli {
     /// IP address of the car, if automatic discovery fails
     #[arg(long, global = true)]
     ip: Option<Ipv4Addr>,
+    /// Serial device of an ELM327 OBD adapter to use in place of the ENET cable,
+    /// for example /dev/cu.OBDII-SerialPort (macOS and Linux; not tried on a car yet)
+    #[arg(long, global = true, conflicts_with = "ip")]
+    adapter: Option<String>,
     /// Protocol to use
     #[arg(long, global = true, value_enum, default_value = "auto")]
     protocol: Protocol,
@@ -129,6 +133,7 @@ fn main() -> ExitCode {
         ip: cli.ip,
         protocol,
         hide_vin: cli.hide_vin,
+        adapter: cli.adapter,
     };
     let ctx = Ctx {
         options,

@@ -64,6 +64,8 @@ fn options(request: &Request) -> Result<Options, String> {
         ip,
         protocol: ProtocolChoice::Auto,
         hide_vin,
+        // the window has no setting for an adapter yet
+        adapter: None,
     })
 }
 

@@ -95,22 +95,54 @@ fn print_identity(ctx: &Ctx, id: &Identity) {
     println!("{engine}  {}", ctx.vin_text(id.vin_engine.as_deref()));
 }
 
+fn adapter_advice() -> &'static str {
+    tr(
+        "
+What to check:
+  1. Is the adapter in the OBD socket, with the IGNITION ON?
+  2. Is it paired with this computer, or plugged in by USB?
+  3. Is the device name right?   ls /dev/cu.*   (macOS)   ls /dev/tty*   (Linux)
+  4. A Bluetooth LE adapter is not a serial device and cannot be used.
+",
+        "
+Što provjeriti:
+  1. Je li adapter u OBD utičnici i je li KONTAKT UPALJEN?
+  2. Je li uparen s ovim računalom ili utaknut USB-om?
+  3. Je li ime uređaja točno?   ls /dev/cu.*   (macOS)   ls /dev/tty*   (Linux)
+  4. Bluetooth LE adapter nije serijski uređaj i ne može se koristiti.
+",
+    )
+}
+
+/// Says why the connection could not be opened, for the cable or for an adapter.
+fn connection_failed(ctx: &Ctx, error: &sonda_core::Error) -> ExitCode {
+    if ctx.options.adapter.is_some() {
+        say(
+            "The OBD adapter could not be used:",
+            "OBD adapter se ne može koristiti:",
+        );
+        println!("  {error}\n{}", adapter_advice());
+        return ExitCode::FAILURE;
+    }
+    say(
+        "The car answers on the network, but the diagnostic connection failed:",
+        "Auto se javlja na mreži, ali dijagnostička veza nije uspjela:",
+    );
+    println!("  {error}\n{}", advice());
+    ExitCode::FAILURE
+}
+
 pub fn run(ctx: &Ctx) -> Result<ExitCode> {
-    if !ctx.options.sim && !look_for_car(ctx) {
+    // through an adapter there is no network to look for the car on
+    let by_cable = !ctx.options.sim && ctx.options.adapter.is_none();
+    if by_cable && !look_for_car(ctx) {
         say("CAR NOT FOUND.", "AUTO NIJE PRONAĐEN.");
         println!("{}", advice());
         return Ok(ExitCode::FAILURE);
     }
     let mut session = match ctx.options.connect(Duration::from_secs(2)) {
         Ok(s) => s,
-        Err(e) => {
-            say(
-                "The car answers on the network, but the diagnostic connection failed:",
-                "Auto se javlja na mreži, ali dijagnostička veza nije uspjela:",
-            );
-            println!("  {e}\n{}", advice());
-            return Ok(ExitCode::FAILURE);
-        }
+        Err(e) => return Ok(connection_failed(ctx, &e)),
     };
     let id = session.identify()?;
     print_identity(ctx, &id);

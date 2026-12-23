@@ -265,6 +265,7 @@ mod tests {
             ip: None,
             protocol: ProtocolChoice::Auto,
             hide_vin: false,
+            adapter: None,
         }
     }
 
