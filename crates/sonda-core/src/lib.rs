@@ -10,6 +10,7 @@ pub mod codes;
 pub mod discovery;
 pub mod doip;
 pub mod drive;
+pub mod drops;
 pub mod error;
 pub mod faults;
 pub mod files;

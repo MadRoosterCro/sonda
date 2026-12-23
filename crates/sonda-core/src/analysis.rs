@@ -2,6 +2,7 @@
 
 use serde_json::{json, Value};
 
+use crate::drops::{self, Checked};
 use crate::error::{Error, Result};
 use crate::i18n::tr;
 use crate::pids::round2;
@@ -442,19 +443,67 @@ pub fn tile_values(columns: &[&str]) -> Value {
     Value::Array(tiles.take(TILES_SHOWN).collect())
 }
 
+/// The values whose fall within a pull is a drop, by trace and column: what the
+/// engine is given to burn and to breathe.
+const DROP_WATCHED: [(&str, &str); 3] = [
+    ("rail", "rail_actual_bar"),
+    ("boost", "boost_a_actual_kpa"),
+    ("maf", "maf_gs"),
+];
+const SPEED_COLUMN: &str = "rpm";
+
+// The readings of one column, each with its second; none when the column is absent.
+fn series(table: &Table, name: &str) -> Vec<(f64, f64)> {
+    let Some(column) = table.column(name) else {
+        return Vec::new();
+    };
+    let reading =
+        |row: &Vec<&str>| Some((Table::number(row, table.time)?, Table::number(row, column)?));
+    table.rows.iter().filter_map(reading).collect()
+}
+
+// What the drop check says of a pull: `state` is "drop", "steady" or "unchecked".
+// A drop has its second and, for each value that fell, its medians; a pull not
+// checked says `why`: "short", "missing" or "sparse".
+fn drop_json(checked: &Checked) -> Value {
+    let (at, falls) = match checked {
+        Checked::Drop { at, falls } => (at, falls),
+        Checked::Steady => return json!({ "state": "steady" }),
+        Checked::Unchecked(why) => return json!({ "state": "unchecked", "why": why.id() }),
+    };
+    let fall = |fall: &drops::Fall| {
+        json!({
+            "id": fall.id,
+            "before": round2(fall.before),
+            "after": round2(fall.after),
+            "percent": round2(fall.share() * 100.0),
+        })
+    };
+    let falls: Value = falls.iter().map(fall).collect();
+    json!({ "state": "drop", "at": round2(*at), "falls": falls })
+}
+
 // The pulls of the recording, or null when it has no pedal to find them by.
 fn pulls_json(table: &Table) -> Value {
-    let Some(column) = table.column(PEDAL_COLUMN) else {
+    if table.column(PEDAL_COLUMN).is_none() {
         return Value::Null;
-    };
-    let pedal: Vec<(f64, f64)> = table
-        .rows
+    }
+    let held: Vec<(&str, Vec<(f64, f64)>)> = DROP_WATCHED
         .iter()
-        .filter_map(|row| Some((Table::number(row, table.time)?, Table::number(row, column)?)))
+        .map(|(id, column)| (*id, series(table, column)))
         .collect();
-    pulls::find(&pedal)
+    let watched: Vec<(&str, &drops::Series)> = held
         .iter()
-        .map(|pull| json!({ "from": round2(pull.from), "to": round2(pull.to) }))
+        .map(|(id, series)| (*id, series.as_slice()))
+        .collect();
+    let speed = series(table, SPEED_COLUMN);
+    let pull = |pull: &pulls::Pull| {
+        let drop = drop_json(&drops::check(pull, &watched, &speed));
+        json!({ "from": round2(pull.from), "to": round2(pull.to), "drop": drop })
+    };
+    pulls::find(&series(table, PEDAL_COLUMN))
+        .iter()
+        .map(pull)
         .collect()
 }
 
@@ -667,6 +716,32 @@ mod tests {
     }
 
     #[test]
+    fn a_pull_says_whether_the_engine_gave_less_part_way_through_it() {
+        let recording = |rail_low: f64| {
+            let mut csv = String::from("time,t_s,link,rpm,pedal_d_pct,rail_actual_bar,maf_gs\n");
+            for i in 0..60 {
+                let t = f64::from(i) * 0.25;
+                let pedal = if (2.0..=12.0).contains(&t) { 91 } else { 20 };
+                let (rail, air) = if t < 6.0 {
+                    (2460.0, 166.0)
+                } else {
+                    (rail_low, 120.0)
+                };
+                csv += &format!("x,{t:.2},1,3500,{pedal},{rail},{air}\n");
+            }
+            analyse(&csv).unwrap()["pulls"][0]["drop"].clone()
+        };
+        let drop = recording(1940.0);
+        assert_eq!(drop["state"], "drop");
+        assert!((drop["at"].as_f64().unwrap() - 6.0).abs() <= 0.25);
+        let rail = json!({ "id": "rail", "before": 2460.0, "after": 1940.0, "percent": 21.14 });
+        assert_eq!(drop["falls"][0], rail);
+        assert_eq!(drop["falls"][1]["id"], "maf");
+        // the air alone falling is not a drop
+        assert_eq!(recording(2460.0), json!({ "state": "steady" }));
+    }
+
+    #[test]
     fn the_report_holds_the_pulls_or_says_that_it_cannot_know_them() {
         let mut csv = String::from("time,t_s,link,rpm,pedal_d_pct\n");
         for i in 0..100 {
@@ -682,7 +757,11 @@ mod tests {
         }
         let report = analyse(&csv).unwrap();
         // rows without the pedal say nothing about it and do not part the pull
-        assert_eq!(report["pulls"], json!([{ "from": 4.2, "to": 9.6 }]));
+        let drop = json!({ "state": "unchecked", "why": "missing" });
+        assert_eq!(
+            report["pulls"],
+            json!([{ "from": 4.2, "to": 9.6, "drop": drop }])
+        );
         let none = analyse("time,t_s,link,rpm\nx,0.0,1,800\nx,0.2,1,900\n").unwrap();
         assert_eq!(none["pulls"], Value::Null);
     }

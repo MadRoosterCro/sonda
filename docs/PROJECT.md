@@ -273,6 +273,22 @@ App:
   The report holds the pulls as seconds from and to, or null for a recording without
   the pedal. On the one real drive at hand the pedal reads 91 % when fully pressed,
   which is why the limit is a share of the highest reading and not a fixed percent.
+- Each pull is checked for a drop (`sonda-core/src/drops.rs`): the engine giving
+  less part way through although the pedal stays down. A deviation needs a
+  commanded value and this car gives one for a single value only; a drop compares
+  a value with itself, so it also shows where the engine computer asks for less.
+  Rail pressure, boost pressure and air flow are watched. A drop is at least two
+  of them lower by a tenth or more, median of the two seconds before a moment
+  against the two seconds after it, while engine speed is not lower by more than
+  a twentieth (a gear change). Of several moments the deepest is told. In the
+  report each pull has `drop` with `state`: `drop` (with its second `at` and, for
+  each value that fell, the medians `before` and `after` and the `percent`),
+  `steady`, or `unchecked` with `why`: `short` for a pull under four seconds,
+  `missing` for a recording without engine speed or without two of the three
+  values, `sparse` where they are read too seldom to compare anywhere in the
+  pull. A fall of engine speed between two readings is taken for a gear change
+  too, since medians hide one in a gear where the speed climbs fast. The limits are Sonda's own,
+  taken from two recordings of one car; the window does not show the drop yet.
 - The window shows the pulls (`ui/pulls.js`). The summary counts them and says in
   how many a deviation is; a recording without one says "0 full-throttle pulls" and
   is told as before. The head of the charts starts with a switch between
