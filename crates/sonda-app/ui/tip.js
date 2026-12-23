@@ -77,57 +77,87 @@ function placeBubble(bubble, node) {
   bubble.style.setProperty("--tip-arrow", `${place.arrow}px`);
 }
 
-function startTips() {
-  const shown = { node: null, bubble: null, timer: 0, hiddenAt: -Infinity };
-  const hide = () => {
-    clearTimeout(shown.timer);
-    if (shown.bubble) {
-      shown.bubble.remove();
-      shown.node.removeAttribute("aria-describedby");
-      shown.hiddenAt = performance.now();
+// The one tooltip of the window: the element it belongs to, its bubble once shown,
+// and the element a click has just used, which stays quiet until the pointer leaves.
+const TIP = {
+  node: null, bubble: null, timer: 0, hiddenAt: -Infinity, byKeyboard: false, spent: null,
+};
+
+// The same element, or the one drawn anew in its place.
+function sameTipOwner(a, b) {
+  return Boolean(a && b) && (a === b || (a.id !== "" && a.id === b.id));
+}
+
+function hideTip() {
+  clearTimeout(TIP.timer);
+  if (TIP.bubble) {
+    TIP.bubble.remove();
+    TIP.node.removeAttribute("aria-describedby");
+    TIP.hiddenAt = performance.now();
+  }
+  TIP.node = null;
+  TIP.bubble = null;
+}
+
+function showTip(node) {
+  // drawn anew or left without words while it waited: there is nothing to say
+  if (!node.isConnected || !node.dataset.tip) return;
+  TIP.bubble = tipBubble(node);
+  document.body.append(TIP.bubble);
+  placeBubble(TIP.bubble, node);
+}
+
+function pointTip(node, byKeyboard) {
+  if (!sameTipOwner(node, TIP.spent)) TIP.spent = null;
+  if (node === TIP.node) return;
+  hideTip();
+  if (!node || TIP.spent) return;
+  TIP.node = node;
+  TIP.byKeyboard = byKeyboard;
+  const wait = tipWait(performance.now(), TIP.hiddenAt, byKeyboard);
+  TIP.timer = setTimeout(() => showTip(node), wait);
+}
+
+// A click uses the tooltip up; a scroll moves the one the keyboard asked for, since
+// focus itself scrolls its element into view, and closes the one under the mouse.
+function tipEnds() {
+  document.addEventListener("mousedown", () => {
+    TIP.spent = TIP.node;
+    hideTip();
+  }, true);
+  document.addEventListener("scroll", () => {
+    if (TIP.bubble && TIP.byKeyboard) placeBubble(TIP.bubble, TIP.node);
+    else hideTip();
+  }, true);
+  document.addEventListener("focusout", hideTip, true);
+  document.addEventListener("mouseleave", hideTip);
+  // a redraw that takes the element away takes its tooltip too
+  const orphaned = () => {
+    if (TIP.node && !TIP.node.isConnected) hideTip();
+  };
+  new MutationObserver(orphaned).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !TIP.bubble) return;
+    // from the keyboard this Escape closes the tooltip and nothing else; under the
+    // mouse the key still does what the tooltip may itself name
+    if (TIP.byKeyboard) {
+      event.stopPropagation();
+      event.preventDefault();
     }
-    shown.node = null;
-    shown.bubble = null;
-  };
-  const show = (node) => {
-    // drawn anew while it waited: there is nothing to point at
-    if (!node.isConnected) return;
-    shown.bubble = tipBubble(node);
-    document.body.append(shown.bubble);
-    placeBubble(shown.bubble, node);
-  };
-  const point = (node, byKeyboard) => {
-    if (node === shown.node) return;
-    hide();
-    if (!node) return;
-    shown.node = node;
-    const wait = tipWait(performance.now(), shown.hiddenAt, byKeyboard);
-    shown.timer = setTimeout(() => show(node), wait);
-  };
+    hideTip();
+  }, true);
+}
+
+function startTips() {
   const owner = (event) => (event.target.closest ? event.target.closest("[data-tip]") : null);
   // a finger has no hover: the element's own name says what it does
   const hovers = window.matchMedia("(hover: hover)");
   document.addEventListener("mouseover", (event) => {
-    if (hovers.matches) point(owner(event), false);
+    if (hovers.matches) pointTip(owner(event), false);
   });
   document.addEventListener("focusin", (event) => {
     const node = owner(event);
-    point(node && node.matches(":focus-visible") ? node : null, true);
+    pointTip(node && node.matches(":focus-visible") ? node : null, true);
   });
-  for (const gone of ["focusout", "mousedown", "scroll"]) {
-    document.addEventListener(gone, hide, true);
-  }
-  document.addEventListener("mouseleave", hide);
-  // a redraw that takes the element away takes its tooltip too
-  const orphaned = () => {
-    if (shown.node && !shown.node.isConnected) hide();
-  };
-  new MutationObserver(orphaned).observe(document.body, { childList: true, subtree: true });
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !shown.bubble) return;
-    // this Escape closes the tooltip and nothing else
-    event.stopPropagation();
-    event.preventDefault();
-    hide();
-  }, true);
+  tipEnds();
 }

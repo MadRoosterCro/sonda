@@ -879,10 +879,12 @@ function panelFigure(t, data, common, chart) {
     });
   };
   Object.assign(cursor, stackedPanels(t, shown, view, onTime));
-  if (seen.full.length) {
-    const open = chart.pull === null ? chart.setPull : null;
-    const room = [AXIS_ROOM, view.room];
-    cursor.panels.prepend(...pullBand(t, seen.full, seen.span, room, open));
+  if (pulls.length) {
+    const strip = {
+      open: chart.pull, go: chart.setPull, start: startOf(data.name), locale: common.locale,
+    };
+    const whole = sharedSpan(shownTraces(data));
+    cursor.panels.prepend(pullStrip(t, pulls, whole, [AXIS_ROOM, view.room], strip));
   }
   const body = el("div", "trace-wide");
   body.append(cursor.panels);

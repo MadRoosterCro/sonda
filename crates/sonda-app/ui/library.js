@@ -128,8 +128,11 @@ function groupLabel(t, date, now, locale) {
 // The heading of an open recording: the day, the date and the time.
 function titleText(t, date, locale) {
   if (!date) return DASH;
-  const day = { weekday: "long", day: "numeric", month: "numeric", year: "numeric" };
-  return `${capital(dateText(date, locale, day))} ${t.at} ${timeText(date, locale, false)}`;
+  // the day's name and the date are asked for apart: together, browsers differ on
+  // the comma between them
+  const day = dateText(date, locale, { day: "numeric", month: "numeric", year: "numeric" });
+  const named = `${capital(weekday(date, locale))}, ${day}`;
+  return `${named} ${t.at} ${timeText(date, locale, false)}`;
 }
 
 // The same heading where room is short: the day's first letters, no year.

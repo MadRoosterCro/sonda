@@ -724,6 +724,16 @@ test("a tooltip replaces the native one and goes away with its text", () => {
   assert.deepEqual(plain(set(node, "").dataset), {});
 });
 
+test("a tooltip knows its element again after a redraw, by its id", () => {
+  const same = ui("sameTipOwner");
+  const node = { id: "pull-next" };
+  assert.equal(same(node, node), true);
+  assert.equal(same(node, { id: "pull-next" }), true);
+  assert.equal(same(node, { id: "pull-prev" }), false);
+  assert.equal(same({ id: "" }, { id: "" }), false);
+  assert.equal(same(node, null), false);
+});
+
 test("a tooltip waits half a second, but not after another or from the keyboard", () => {
   const wait = ui("tipWait");
   assert.equal(wait(10000, -Infinity, false), 500);
@@ -745,6 +755,37 @@ test("a tooltip sits above its element, below without room, and inside the windo
   const atRight = { left: 770, top: 200, bottom: 224, width: 24 };
   const pulledIn = { left: 692, top: 162, below: false, arrow: 90 };
   assert.deepEqual(plain(place(atRight, size, 800)), pulledIn);
+});
+
+test("the strip places each pull on the recording's time line and says what it is", () => {
+  const places = ui("pullPlaces");
+  const pulls = [{ from: 110, to: 116.3 }, { from: 190, to: 230 }];
+  assert.deepEqual(plain(places(pulls, [100, 200])), [
+    { left: 10, width: 6.299999999999997 }, { left: 90, width: 10 },
+  ]);
+  const none = { left: 0, width: 0 };
+  assert.deepEqual(plain(places(pulls, [100, 100])), [none, none]);
+  const words = ui("pullWords");
+  const start = new Date(2026, 11, 23, 17, 40, 0);
+  const hr = ui("STRINGS").hr.analysis;
+  assert.deepEqual(plain(words(hr, 2, { from: 72, to: 78.3 }, start, "hr")), {
+    label: "Vuča 3, 17:41:12, 6,3 s",
+    tip: "Vuča 3 \u00b7 17:41:12 \u00b7 6,3 s \u00b7 Klikni za otvaranje",
+  });
+  const en = ui("STRINGS").en.analysis;
+  assert.deepEqual(plain(words(en, 0, { from: 72, to: 78.3 }, null, "en")), {
+    label: "Pull 1, 6.3 s", tip: "Pull 1 \u00b7 6.3 s \u00b7 Click to open",
+  });
+  assert.equal(hr.pullsHead("14"), "Vuče punim gasom \u00b7 14");
+});
+
+test("the arrows move along the strip and stop at its ends", () => {
+  const step = ui("stripStep");
+  assert.equal(step(14, 3, "ArrowRight"), 4);
+  assert.equal(step(14, 3, "ArrowLeft"), 2);
+  assert.equal(step(14, 13, "ArrowRight"), 13);
+  assert.equal(step(14, 0, "ArrowLeft"), 0);
+  assert.equal(step(14, 3, "Enter"), 3);
 });
 
 test("the short heading of a recording drops the year and shortens the day", () => {

@@ -1,14 +1,16 @@
 // The pulls of a recording on the Analysis screen: one pull as its own stretch of
-// the charts, stepping from one to the next, and the band that shows where they are.
+// the charts, stepping from one to the next, and the strip that shows where they are.
 // The core finds the pulls; nothing here reads the car.
 
 // How much of the recording is shown before and after a pull, in seconds: enough to
 // see what the engine did as the pedal went down and came up.
 const PULL_LEAD_S = 1;
-// The band of full throttle above the panels: its drawing box, stretched to the
-// width of the plot.
-const BAND_BOX = [1000, 8];
-// The keys that step through the pulls, as the buttons' tooltips name them.
+// A pull narrower than this on the strip does not carry its number (design system,
+// components/ScreenGrafDetalji).
+const PULL_NUMBER_PX = 20;
+const PULL_STRIP_ID = "pull-strip-";
+// The keys that move along the strip, and by how many pulls.
+const STRIP_KEYS = { ArrowLeft: -1, ArrowRight: 1 };
 // The keys that step through the pulls. The first of each is on every keyboard and
 // is the one a tooltip names; the second serves where the keyboard has it.
 const PULL_KEYS = { prev: [",", "PageUp"], next: [".", "PageDown"], whole: ["0", "Home"] };
@@ -118,27 +120,83 @@ function pullNav(t, [count, locale], pull, go) {
   return nav;
 }
 
-// The band above the panels: where the pedal was fully down, over the shown
-// seconds. `room` is what the charts keep free at their left and right, so the
-// band lines up with their lines. With `go`, a stretch can be clicked to open it.
-function pullBand(t, stretches, span, room, go) {
-  const [width, height] = BAND_BOX;
-  const band = el("div", "pull-band");
-  band.style.paddingLeft = `${room[0]}px`;
-  band.style.paddingRight = `${room[1]}px`;
-  const box = svg("svg", { viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: "none" });
-  box.setAttribute("role", "img");
-  box.setAttribute("aria-label", `${t.fullThrottle}: ${stretches.length}`);
-  const place = (at) => ((at - span[0]) / (span[1] - span[0])) * width;
-  stretches.forEach((stretch, index) => {
-    const x = Math.max(place(stretch.from), 0);
-    const mark = svg("rect", {
-      class: "state", x, y: 0, height, width: Math.max(Math.min(place(stretch.to), width) - x, 1),
-    });
-    if (go) mark.addEventListener("click", () => go(index));
-    box.append(mark);
+// Where each pull stands on the strip, in hundredths of the recording's length.
+function pullPlaces(pulls, span) {
+  const length = span[1] - span[0];
+  const share = (seconds) => (length > 0 ? (seconds / length) * 100 : 0);
+  return pulls.map((pull) => {
+    const left = share(pull.from - span[0]);
+    return { left, width: Math.min(share(pull.to - pull.from), 100 - left) };
   });
-  band.classList.toggle("pull-band--open", Boolean(go));
-  band.append(box);
-  return [el("div", "label muted", t.fullThrottle), band];
+}
+
+// What a pull on the strip says: its number, when it began and how long it took.
+function pullWords(t, index, pull, start, locale) {
+  const began = start ? new Date(start.getTime() + pull.from * MS_PER_SECOND) : null;
+  const seconds = `${formatNumber(pull.to - pull.from, locale)} s`;
+  const facts = [index + 1, began ? timeText(began, locale, true) : null, seconds];
+  return { label: t.pullLabel(facts.filter(Boolean)), tip: t.pullTip(facts.filter(Boolean)) };
+}
+
+// The pull the arrow keys go to from `at`, or `at` itself at either end.
+function stripStep(count, at, key) {
+  const by = STRIP_KEYS[key];
+  if (!by) return at;
+  return Math.min(Math.max(at + by, 0), count - 1);
+}
+
+function stripPull(words, place, open, go) {
+  const node = el("button", "sd-pulls__pull");
+  node.type = "button";
+  node.style.left = `${place.left}%`;
+  node.style.width = `${place.width}%`;
+  node.setAttribute("aria-label", words.label);
+  if (open) node.setAttribute("aria-current", "true");
+  // Tab stops at one pull; the arrows reach the others
+  node.tabIndex = open ? 0 : -1;
+  node.addEventListener("click", go);
+  return setTip(node, words.tip);
+}
+
+// Wide pulls carry their number, and narrow ones lose it as the strip narrows.
+function numberPulls(track) {
+  const number = () => [...track.children].forEach((pull, index) => {
+    pull.textContent = pull.offsetWidth >= PULL_NUMBER_PX ? String(index + 1) : "";
+  });
+  new ResizeObserver(number).observe(track);
+}
+
+// The strip above the panels: every pull of the recording on its time line, the
+// open one marked. `room` is what the charts keep free at their left and right, so
+// the strip lines up with them. `view` holds the open pull, how to open one, the
+// recording's start and the language.
+function pullStrip(t, pulls, span, room, view) {
+  const strip = el("div", "sd-pulls");
+  strip.style.paddingLeft = `${room[0]}px`;
+  strip.style.paddingRight = `${room[1]}px`;
+  const head = el("div", "sd-pulls__head", t.pullsHead(formatNumber(pulls.length, view.locale)));
+  head.append(" ", el("span", "", t.pullsHint));
+  const track = el("div", "sd-pulls__track");
+  const places = pullPlaces(pulls, span);
+  pulls.forEach((pull, index) => {
+    const words = pullWords(t, index, pull, view.start, view.locale);
+    const node = stripPull(words, places[index], index === view.open, () => view.go(index));
+    // focus finds the pull again after the charts are drawn anew
+    node.id = `${PULL_STRIP_ID}${index}`;
+    track.append(node);
+  });
+  if (view.open === null && track.firstChild) track.firstChild.tabIndex = 0;
+  track.addEventListener("keydown", (event) => {
+    const at = [...track.children].indexOf(event.target);
+    if (at < 0 || !STRIP_KEYS[event.key]) return;
+    // the arrows belong to the strip here, not to the cursor of the charts
+    event.stopPropagation();
+    event.preventDefault();
+    track.children[stripStep(pulls.length, at, event.key)].focus();
+  });
+  // two clicks on a pull are not a wish for the large view
+  track.addEventListener("dblclick", (event) => event.stopPropagation());
+  numberPulls(track);
+  strip.append(head, track);
+  return strip;
 }

@@ -159,6 +159,8 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 /* The tooltip's pointer stays on its element when the bubble is moved off the
    window's edge. */
 .sd-tip::after { left: var(--tip-arrow, 50%); }
+/* A file name is one long word: it breaks inside the bubble, not out of it. */
+.sd-tip { overflow-wrap: anywhere; }
 /* The live chart: the page's own read button belongs to the table, not to it. */
 .page--live .actions { display: none; }
 .live-side { display: grid; gap: var(--space-2); min-width: 0; }
@@ -183,9 +185,12 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
   .sd-trace--expanded .trace-wide:has(.sd-pane) { grid-template-columns: minmax(0, 1fr) 250px; }
 }
 .sd-trace .uplot { font-family: var(--font-sans); }
-/* the band of full throttle above the panels, as wide as their plots */
-.pull-band svg { display: block; width: 100%; height: var(--space-2); }
-.pull-band--open rect { cursor: pointer; }
+/* The strip of pulls is as wide as the plots under it. 520 px: narrower than this
+   its heading has no room for the hint. */
+.sd-pulls { container-type: inline-size; }
+@container (max-width: 520px) {
+  .sd-pulls__head span { display: none; }
+}
 /* a deviation stays on one line: its name is cut short before its seconds part */
 .dev-where { display: flex; gap: var(--space-1); min-width: 0; white-space: nowrap; }
 .dev-name { overflow: hidden; text-overflow: ellipsis; }

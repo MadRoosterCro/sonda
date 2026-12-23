@@ -217,9 +217,13 @@ App:
   and "." for the pull before and after and "0" for the whole, the same on every
   system; PageUp, PageDown and Home do the same from the charts where a keyboard has
   them. The head names the day only in the large view, in a short form when room is
-  short, and breaks into a second line between the switch and the tools. A band above the panels and
-  on the picture of a pull marks full throttle, and a pull is drawn with a
-  second before and after it and its seconds counted from its start. The deviation
+  short, not at all under 640 px, and breaks into a second line between the switch
+  and the tools. A strip above the panels shows every pull on the time line of the
+  whole recording, in both views: each is a button with its number where it is wide
+  enough, a tooltip with its time and length, and the open one marked. Tab stops at
+  one pull and the arrow keys reach the others. The picture of a pull keeps its
+  band of full throttle. A pull is drawn with a second before and after it and its
+  seconds counted from its start. The deviation
   list names the pull of each row, and a click opens that pull. A picture of one pull
   is titled "Pull n of m" and its file name ends in `_p` and the pull's number. A row
   of the recordings list says after its duration how many pulls an analysis found; the list's cache
