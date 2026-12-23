@@ -51,6 +51,32 @@ fn rpm10(d: &[u8], i: usize) -> f64 {
     u16be(d, i) * 10.0
 }
 
+/// The unit a column name ends with, and how it is written beside a value.
+const UNITS: [(&str, &str); 11] = [
+    ("_kpa", "kPa"),
+    ("_bar", "bar"),
+    ("_pct", "%"),
+    ("_c", "\u{b0}C"),
+    ("_gs", "g/s"),
+    ("_kmh", "km/h"),
+    ("_rpm", "min\u{207b}\u{b9}"),
+    ("_nm", "Nm"),
+    ("_v", "V"),
+    ("_s", "s"),
+    ("_lh", "l/h"),
+];
+/// Engine speed is the one column named by its unit alone.
+const RPM_COLUMN: &str = "rpm";
+
+/// The unit of a decoded column, taken from its name. A column that is a count or a
+/// set of flags has none.
+pub fn unit_of(column: &str) -> Option<&'static str> {
+    let named = format!("_{RPM_COLUMN}");
+    let column = if column == RPM_COLUMN { &named } else { column };
+    let found = UNITS.iter().find(|(ending, _)| column.ends_with(ending));
+    found.map(|(_, unit)| *unit)
+}
+
 /// One value inside a composite PID. `bit` is its "supported" bit in the first byte.
 pub struct Field {
     pub bit: u8,
@@ -560,6 +586,25 @@ pub fn round2(v: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_column_says_its_unit_by_how_its_name_ends() {
+        assert_eq!(unit_of("boost_a_actual_kpa"), Some("kPa"));
+        assert_eq!(unit_of("rpm"), Some("min\u{207b}\u{b9}"));
+        assert_eq!(unit_of("turbo_a_rpm"), Some("min\u{207b}\u{b9}"));
+        assert_eq!(unit_of("coolant_c"), Some("\u{b0}C"));
+        assert_eq!(unit_of("runtime_s"), Some("s"));
+        assert_eq!(unit_of("boost_status"), None);
+        // every column a PID decodes to has a unit or is a status
+        for pid in PIDS {
+            for (column, _) in pid.decode(&[0xFF; 32]) {
+                assert!(
+                    unit_of(column).is_some() || column.ends_with("_status"),
+                    "{column}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn decodes_simple_pids() {

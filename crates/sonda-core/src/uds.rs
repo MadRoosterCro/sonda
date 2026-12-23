@@ -142,12 +142,26 @@ pub fn engine_silent(modules: &[Value]) -> bool {
     !modules.iter().any(answered)
 }
 
-/// Hides the serial part of a VIN (the last 7 characters) for sharing.
+/// The last characters of a VIN say the plant and the serial number, which is what
+/// makes one car out of many. The first ten say the maker, the model and the year.
+const VIN_SERIAL: usize = 7;
+/// Stands for each hidden character, on screen, in files and on paper.
+pub const VIN_HIDDEN: char = '\u{2022}';
+
+/// What stood for a hidden character in files saved before the dot was chosen.
+const VIN_HIDDEN_BEFORE: char = '*';
+
+/// The part of a VIN that is not hidden: all of it when nothing is.
+pub fn vin_shown(vin: &str) -> &str {
+    vin.trim_end_matches([VIN_HIDDEN, VIN_HIDDEN_BEFORE])
+}
+
+/// Hides the serial part of a VIN for sharing.
 pub fn mask_vin(vin: &str) -> String {
     let total = vin.chars().count();
-    let keep = total.saturating_sub(7);
+    let keep = total.saturating_sub(VIN_SERIAL);
     let shown: String = vin.chars().take(keep).collect();
-    shown + &"*".repeat(total - keep)
+    shown + &VIN_HIDDEN.to_string().repeat(total - keep)
 }
 
 #[cfg(test)]
@@ -170,7 +184,11 @@ mod tests {
 
     #[test]
     fn masks_the_serial_part_of_a_vin() {
-        assert_eq!(mask_vin("TESTVIN0123456789"), "TESTVIN012*******");
-        assert_eq!(mask_vin("ABC"), "***");
+        assert_eq!(mask_vin("TESTVIN0123456789"), "TESTVIN012•••••••");
+        assert_eq!(mask_vin("ABC"), "•••");
+        assert_eq!(vin_shown("TESTVIN012•••••••"), "TESTVIN012");
+        // files saved earlier hid the same characters with stars
+        assert_eq!(vin_shown("TESTVIN012*******"), "TESTVIN012");
+        assert_eq!(vin_shown("TESTVIN0123456789"), "TESTVIN0123456789");
     }
 }

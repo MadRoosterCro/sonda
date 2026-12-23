@@ -36,6 +36,9 @@ function code(text, muted) {
   return el("span", muted ? "sd-code sd-code--muted" : "sd-code", text);
 }
 
+// Parts one thing from the next on a line.
+const DOT = " \u00b7 ";
+
 const FORMATS = new Map();
 
 // Numbers follow the chosen language, with at most one decimal.
@@ -453,14 +456,43 @@ function signalRow(t, signal) {
   return [code("0x" + signal.pid), name, example, code(signal.raw, true)];
 }
 
+// One value of a signal for the stacked list: the name and the value with its unit,
+// under them the PID and the raw bytes. A PID of several values names each one.
+function stackedValue(t, signal, value, locale) {
+  const item = el("li");
+  const name = el("span", "sd-vals__n", signal.label + " ");
+  if (!signal.verified) name.append(status("caution", t.unverified));
+  const figure = el("span", "sd-vals__v", formatNumber(value.value, locale));
+  if (value.unit) figure.append(el("span", "", value.unit));
+  const several = signal.values.length > 1;
+  const id = several ? `0x${signal.pid}${DOT}${value.column}` : `0x${signal.pid}`;
+  item.append(name, figure, el("span", "sd-vals__id", id), el("span", "sd-vals__raw", signal.raw));
+  return item;
+}
+
+// The values in a narrow window: stacked, nothing to scroll sideways.
+function stackedValues(t, signals, locale) {
+  const list = el("ul", "sd-vals");
+  list.setAttribute("aria-label", t.listLabel);
+  for (const signal of signals) {
+    // answered but not understood: the raw answer is still worth a row
+    const values = signal.values.length ? signal.values : [{ value: NaN, column: "" }];
+    list.append(...values.map((value) => stackedValue(t, signal, value, locale)));
+  }
+  const pane = el("section", "sd-pane");
+  pane.append(list);
+  return pane;
+}
+
 function renderPids(t, data, common, actions) {
   if (!data.engine) return [panel(el("h3", "", t.noEngine))];
   const rows = data.signals.map((s) => signalRow(t, s));
   const absent = data.missing.map((p) => `0x${p.pid} ${p.label}`);
+  const wide = table(["PID", t.value, t.sample, t.raw], rows);
   return [
     saveNotice(common, data, actions),
     panel(el("h3", "", t.engine(data.engine))),
-    table(["PID", t.value, t.sample, t.raw], rows),
+    narrowQuery && narrowQuery.matches ? stackedValues(t, data.signals, common.locale) : wide,
     panel(el("h3", "", t.missing(absent.length)), bullets(absent)),
     savedPane(common, data, actions),
   ].filter(Boolean);

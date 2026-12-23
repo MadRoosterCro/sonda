@@ -39,6 +39,7 @@ const STRINGS = {
     failed: "It did not work",
     noBridge: "This page runs outside the Sonda app, so it cannot reach a car.",
     simNote: "Simulated car. All values below are made up.",
+    simBar: ["Simulated car", "data is not from a vehicle"],
     saved: "Saved", menuLabel: "Menu", printLabel: "Print", nothingToPrint: "Nothing has been read yet, so there is nothing to print.",
     print: {
       title: "Diagnostic report", vehicle: "Vehicle", faults: "Faults", software: "Software",
@@ -46,6 +47,7 @@ const STRINGS = {
       code: "Code", module: "Module", description: "Description", state: "State",
       calid: "CALID", cvn: "CVN",
       readOnly: "Sonda only reads. Nothing in the vehicle was erased or changed.",
+      vinHidden: "The VIN is hidden: the first 10 characters are shown, the last 7 are masked.",
       deviation: (percent) => `deviation ${percent} (hatched)`,
     },
     incomplete: "Incomplete",
@@ -76,7 +78,7 @@ const STRINGS = {
       dense: "Denser recording",
       denseText: "Engine speed, road speed, pedal, air, torque and the boost and rail pressures are read on every row, everything else on every tenth. The car then answers more rows per second, and a short deviation of the other values (EGR, turbo vanes) can go unmarked.",
       privacy: "Privacy", hide: "Hide the VIN",
-      hideText: "On screen and in saved files the last 7 characters are replaced with stars.",
+      hideText: "The first 10 characters stay, the last 7 are replaced with dots. The same on screen, in files and in print.",
     },
     shelf: {
       tabs: { kept: "Recordings", removed: "Deleted" },
@@ -281,7 +283,8 @@ const STRINGS = {
       windowLabel: "Chart window", windows: { 30: "30 s", 120: "2 min", 600: "10 min" },
       now: "now", freeze: "Freeze", resume: "Resume", frozen: "Frozen",
       connecting: "Connecting", live: (hz) => `Live \u00b7 ${hz} Hz`,
-      notKept: "The chart is not saved. Open Recording to keep a recording.",
+      chartText: "Plots the selected values as they arrive. Pick up to 4. The chart is not saved; open Recording to keep a recording.",
+      listLabel: "Live values",
     },
   },
   hr: {
@@ -323,6 +326,7 @@ const STRINGS = {
     failed: "Nije uspjelo",
     noBridge: "Ova stranica radi izvan aplikacije Sonda, pa ne može do auta.",
     simNote: "Simulirani auto. Sve vrijednosti ispod su izmišljene.",
+    simBar: ["Simulirani auto", "podaci nisu iz vozila"],
     saved: "Spremljeno", menuLabel: "Izbornik", printLabel: "Ispiši", nothingToPrint: "Još ništa nije pročitano, pa nema što ispisati.",
     print: {
       title: "Nalaz očitanja", vehicle: "Vozilo", faults: "Greške", software: "Softver",
@@ -331,6 +335,7 @@ const STRINGS = {
       code: "Kod", module: "Modul", description: "Opis", state: "Stanje",
       calid: "CALID", cvn: "CVN",
       readOnly: "Sonda samo čita. Ništa u vozilu nije izbrisano ni promijenjeno.",
+      vinHidden: "Broj šasije je skriven: prikazano je prvih 10 znakova, zadnjih 7 je sakriveno.",
       deviation: (percent) => `odstupanje ${percent} (šrafirano)`,
     },
     incomplete: "Nepotpuno",
@@ -361,7 +366,7 @@ const STRINGS = {
       dense: "Gušća snimka",
       denseText: "Okretaji, brzina, papučica, zrak, moment te tlak turba i raila čitaju se u svakom retku, a sve ostalo u svakom desetom. Auto tada odgovara s više redaka u sekundi, a kratko odstupanje ostalih vrijednosti (EGR, lopatice turba) može ostati neoznačeno.",
       privacy: "Privatnost", hide: "Sakrij broj šasije",
-      hideText: "Na ekranu i u spremljenim datotekama zadnjih 7 znakova zamjenjuju zvjezdice.",
+      hideText: "Prvih 10 znakova ostaje, zadnjih 7 se zamjenjuje točkicama. Isto na ekranu, u datotekama i na ispisu.",
     },
     shelf: {
       tabs: { kept: "Snimke", removed: "Obrisano" },
@@ -566,7 +571,8 @@ const STRINGS = {
       windowLabel: "Prozor grafa", windows: { 30: "30 s", 120: "2 min", 600: "10 min" },
       now: "sada", freeze: "Zamrzni", resume: "Nastavi", frozen: "Zamrznuto",
       connecting: "Spajam se", live: (hz) => `Uživo \u00b7 ${hz} Hz`,
-      notKept: "Graf se ne sprema. Za trajnu snimku otvori Snimanje.",
+      chartText: "Crta odabrane vrijednosti kako stižu. Odaberi do 4. Graf se ne sprema; za trajnu snimku otvori Snimanje.",
+      listLabel: "Vrijednosti uživo",
     },
   },
 };

@@ -302,7 +302,10 @@ fn signal_json(signal: &Signal) -> Value {
         .pid
         .decode(&signal.sample)
         .into_iter()
-        .map(|(column, value)| json!({ "column": column, "value": round2(value) }))
+        .map(|(column, value)| {
+            let unit = sonda_core::pids::unit_of(column);
+            json!({ "column": column, "value": round2(value), "unit": unit })
+        })
         .collect();
     json!({
         "pid": format!("{:02X}", signal.pid.pid),
@@ -542,7 +545,7 @@ mod tests {
         // with the chassis number hidden the car cannot be told apart, so nothing is marked
         let mut earlier = old.clone();
         let shown: String = old["vin"].as_str().unwrap().chars().take(10).collect();
-        earlier["vin"] = json!(format!("{shown}*******"));
+        earlier["vin"] = json!(format!("{shown}•••••••"));
         put(out.0.join("faults_SIM_20000101_000000.json"), &earlier);
         let masked = read_faults(&sim(true, "en"), &out.0, &mut |_| true).unwrap();
         assert_eq!(masked["report"]["vin"], earlier["vin"]);
@@ -646,8 +649,8 @@ mod tests {
         assert_eq!(open["engineAnswers"], true);
         assert_eq!(open["vinMismatch"], false);
         let hidden = check(&sim(true, "en")).unwrap();
-        assert_eq!(hidden["vinGateway"], "SIMULATEDC*******");
-        assert_eq!(hidden["vinEngine"], "SIMULATEDC*******");
+        assert_eq!(hidden["vinGateway"], "SIMULATEDC•••••••");
+        assert_eq!(hidden["vinEngine"], "SIMULATEDC•••••••");
     }
 
     #[test]
@@ -715,7 +718,7 @@ mod tests {
         assert_eq!(kinds, ["json", "txt", "csv"]);
         for path in reply["saved"].as_array().unwrap() {
             let content = std::fs::read_to_string(path.as_str().unwrap()).unwrap();
-            assert!(content.contains("SIMULATEDC*******"), "{path}");
+            assert!(content.contains("SIMULATEDC•••••••"), "{path}");
             assert!(!content.contains("SIMULATEDCAR00001"), "{path}");
         }
     }

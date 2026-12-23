@@ -172,8 +172,10 @@ function drawConnection() {
   // the narrow top bar repeats the state of the connection, the first part
   byId("topbar-conn").replaceChildren(parts[0].cloneNode(true));
   byId("conn").replaceChildren(...parts);
-  // a narrow window keeps of this bar only the word that the car is made up
-  byId("conn").classList.toggle("is-sim", state.settings.sim);
+  // a narrow window says that the car is made up in a bar of its own
+  const [name, rest] = strings().simBar;
+  byId("simbar").replaceChildren(`${name} `, el("span", "", `${DOT.trim()} ${rest}`));
+  byId("simbar").hidden = !state.settings.sim;
 }
 
 // Opens or closes the navigation of a narrow window.
@@ -191,7 +193,12 @@ function bindMenu() {
   // a click on the page behind the open navigation closes it
   document.querySelector("main").addEventListener("click", () => setMenu(false));
   // a window made wide again has its navigation back, so nothing is left open
-  if (narrowQuery) narrowQuery.addEventListener("change", () => setMenu(false));
+  if (!narrowQuery) return;
+  narrowQuery.addEventListener("change", () => {
+    setMenu(false);
+    // the values are a table when wide and a stacked list when narrow
+    if (state.view === "pids") showView("pids");
+  });
 }
 
 function setConnection(conn) {
@@ -337,7 +344,7 @@ function showView(view) {
   }
   if (view === "record") return drawRecording();
   if (view === "pids" && showLiveChart(t)) return;
-  const bar = view === "pids" ? [liveSwitch(t)] : [];
+  const bar = view === "pids" ? [liveSwitch(t), liveIntro(t.pids.text)] : [];
   const data = state.results[view];
   if (data === undefined) return showResult(bar);
   const actions = {
@@ -628,6 +635,11 @@ function liveChartChosen() {
   return liveViewOf(state.settings.liveView) === "chart";
 }
 
+// What the Live values screen says under its switch, for the view that is shown.
+function liveIntro(text) {
+  return el("p", "sd-intro", text);
+}
+
 function liveSwitch(t) {
   const choose = (view) => {
     state.settings.liveView = view;
@@ -738,20 +750,23 @@ function showLiveChart(t) {
   }
   const live = state.live;
   const bar = liveSwitch(t);
-  if (state.rec.active) return showResult([bar, el("p", "note", t.whileRecording)]) || true;
+  const intro = liveIntro(t.pids.chartText);
+  if (state.rec.active) {
+    return showResult([bar, intro, el("p", "note", t.whileRecording)]) || true;
+  }
   if (live.error) {
     const retry = { label: t.retry, run: () => {
       live.error = null;
       showView("pids");
     } };
-    return showResult([bar, empty(t.failed, live.error, retry, true)]) || true;
+    return showResult([bar, intro, empty(t.failed, live.error, retry, true)]) || true;
   }
   startWatching();
   const span = liveWindowOf(state.settings.liveWindow);
   const view = {
     hz: state.settings.hz, span, locale: t.locale, chart: t.analysis, waiting: t.working,
   };
-  showResult([bar, ...renderLive(t.pids, state.live, view, liveControls())]);
+  showResult([bar, intro, ...renderLive(t.pids, state.live, view, liveControls())]);
   drawLive(state.live, span, t.locale);
   return true;
 }
@@ -948,6 +963,8 @@ function draw() {
     "view-title": t[state.view].title, "view-text": t[state.view].text,
   };
   for (const [id, text] of Object.entries(labels)) byId(id).textContent = text;
+  // Live values say their text under the switch, one for each of the two views
+  byId("view-text").hidden = state.view === "pids";
   byId("topbar-title").textContent = t.tabs[state.view];
   byId("menu").setAttribute("aria-label", t.menuLabel);
   byId("prefs").hidden = state.view !== "prefs";

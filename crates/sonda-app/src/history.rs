@@ -7,6 +7,8 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 
+use sonda_core::uds::vin_shown;
+
 use crate::commands::stamp;
 
 const FAULTS: &str = "faults_";
@@ -53,12 +55,12 @@ fn load(path: &Path) -> Option<Value> {
 
 // A hidden chassis number keeps only the part that cars of one model share.
 fn hidden(vin: &str) -> bool {
-    vin.contains('*')
+    vin_shown(vin) != vin
 }
 
 // Whether `old` could be a report of the car with this full chassis number.
 fn may_be_same(old: &str, vin: &str) -> bool {
-    let shown = old.trim_end_matches('*');
+    let shown = vin_shown(old);
     old == vin || (hidden(old) && !shown.is_empty() && vin.starts_with(shown))
 }
 

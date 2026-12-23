@@ -3,6 +3,8 @@
 // colour alone. The first part has no DOM in it, so it can be tested alone.
 
 // Charts of the most marked deviations on the page, at most.
+// What the core puts for each hidden character of a VIN (`VIN_HIDDEN` in `uds.rs`).
+const VIN_HIDDEN = "\u2022";
 const PRINT_CHARTS = 3;
 // The drawing of a printed chart, in the units of its viewBox: the whole of it, and
 // the room kept around the lines for the figures and the names of the lines.
@@ -12,7 +14,6 @@ const PRINT_GRID_LINES = 3;
 // The pattern a deviation is filled with on paper; `sd-print` refers to it by name.
 const HATCH = { id: "sd-hatch", size: 6, width: 1.2, turn: 45 };
 const PRINT_CLASS = "print-sheet";
-const DOT = " \u00b7 ";
 
 // The deviation of a trace that is furthest from what was asked.
 function worstGap(trace) {
@@ -119,6 +120,12 @@ function hatchDefs() {
   return holder;
 }
 
+// The day of the read the page reports, or today when nothing printed was read.
+function readDay(t, results) {
+  const when = readTime(results) || new Date();
+  return dateText(when, t.locale, { day: "numeric", month: "numeric", year: "numeric" });
+}
+
 function printHead(t, results, about) {
   const head = el("header", "sd-print__head");
   const brand = el("div", "print-brand");
@@ -126,8 +133,7 @@ function printHead(t, results, about) {
   if (mark) brand.append(mark.cloneNode(true));
   brand.append(el("span", "", "Sonda"));
   const when = readTime(results) || new Date();
-  const day = dateText(when, t.locale, { day: "numeric", month: "numeric", year: "numeric" });
-  const stamp = `${day} ${t.shelf.at} ${timeText(when, t.locale, false)}`;
+  const stamp = `${readDay(t, results)} ${t.shelf.at} ${timeText(when, t.locale, false)}`;
   const side = el("div", "print-title");
   const app = about.version ? `Sonda ${about.version}` : null;
   side.append(el("h1", "", t.print.title), el("div", "", [stamp, app].filter(Boolean).join(DOT)));
@@ -151,7 +157,10 @@ function printVehicle(t, conn, faults) {
     item.append(el("dt", "", name), el("dd", "", value));
     list.append(item);
   }
-  return list.children.length ? printSection(t.print.vehicle, list) : null;
+  if (!list.children.length) return null;
+  const vin = fields[0][1];
+  const hidden = Boolean(vin) && vin.includes(VIN_HIDDEN);
+  return printSection(t.print.vehicle, list, hidden ? el("p", "", t.print.vinHidden) : null);
 }
 
 function printFaultRow(t, module, fault) {
@@ -291,7 +300,7 @@ function printSheet(t, results, about) {
   const sheet = el("div", `sd-print ${PRINT_CLASS}`);
   sheet.dataset.theme = "light";
   const foot = el("footer", "sd-print__foot");
-  foot.append(el("span", "", t.print.readOnly));
+  foot.append(el("span", "", t.print.readOnly), el("span", "", readDay(t, results)));
   sheet.append(...[
     hatchDefs(),
     printHead(t, results, about),

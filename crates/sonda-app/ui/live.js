@@ -193,7 +193,7 @@ function renderLive(t, live, view, on) {
   show(null);
   figure.append(liveHead(t, live, view, on), readrow, panels);
   const side = el("div", "live-side");
-  side.append(figure, el("p", "note", t.notKept));
+  side.append(figure);
   const box = el("div", "sd-live");
   box.append(pane, side);
   live.nodes = { cells, traces, charts };

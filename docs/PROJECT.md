@@ -178,11 +178,21 @@ App:
   the software dates with the verdict, and of the open recording the summary and up
   to three charts of the largest deviations, hatched. Mileage and a "logged at" column
   are not printed because Sonda does not read them. With "Hide the VIN" on, the page
-  has the VIN as the core masks it (the last seven characters as stars); it prints no
-  module serial numbers and no file names. The page has no "page n of m".
+  has the VIN as the core masks it and says so under the vehicle's data; it prints no
+  module serial numbers and no file names. The page is not broken into sheets by the
+  app: the design system's stylesheet asks for "n / m" through `@page` margin boxes,
+  which the macOS web view does not draw, so there the paper has no page number. The
+  sentence that Sonda only reads and the day of the read stand once, at the end.
+- A hidden VIN keeps its first 10 characters and has a dot (`•`) for each of the last
+  7, the same on screen, in files and on paper (`mask_vin`). Files saved before had
+  stars there and are still recognised.
 - Under 760 px the navigation folds into a top bar with a menu button, the name of the
   screen and the state of the connection; the page then leaves out its own title and
-  connection bar, and keeps of that bar only the word that the car is simulated.
+  connection bar. That the car is simulated is then said in a bar of its own
+  (`sd-simbar`) under the top bar, on every screen. Tables are stacked there and never
+  scroll sideways: the live values become a list (`sd-vals`) of name and value with
+  its unit, over the PID and the raw bytes, one row per value; the sample column is
+  left out. The unit comes from the column's name (`pids::unit_of`).
 - Shell: navigation on the left with Settings at the bottom, the connection bar on
   top. All settings are on the Settings view (Cmd+, or Ctrl+,). The window uses an
   overlay title bar on macOS and gets the theme's background colour before the page

@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn hide_vin_masks_and_default_does_not() {
-        assert_eq!(sim(true).vin(Some(SIM_VIN)).unwrap(), "SIMULATEDC*******");
+        assert_eq!(sim(true).vin(Some(SIM_VIN)).unwrap(), "SIMULATEDC•••••••");
         assert_eq!(sim(false).vin(Some(SIM_VIN)).unwrap(), SIM_VIN);
         assert_eq!(sim(true).vin(None), None);
     }

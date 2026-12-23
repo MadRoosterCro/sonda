@@ -5,6 +5,8 @@
 
 use serde_json::{json, Value};
 
+use crate::uds::vin_shown;
+
 const TABLE: &str = include_str!("../data/cars.csv");
 
 /// One row of the table. A figure that is not confirmed yet is left empty.
@@ -34,12 +36,21 @@ fn row(line: &str) -> Option<(&str, &str, Known)> {
     Some((wmi, code, known))
 }
 
+/// A VIN has 17 characters: the maker in the first three, the type in the next four.
+const VIN_LENGTH: usize = 17;
+const TYPE_START: usize = 3;
+const TYPE_END: usize = 7;
+
 fn find_in(table: &str, vin: &str) -> Option<Known> {
-    if vin.len() != 17 || !vin.is_ascii() {
+    // a hidden VIN still has all its characters, and the type is in the part shown
+    let shown = vin_shown(vin);
+    if vin.chars().count() != VIN_LENGTH || !shown.is_ascii() || shown.len() < TYPE_END {
         return None;
     }
     let rows = table.lines().skip(1).filter_map(row);
-    let ours = |found: &(&str, &str, Known)| found.0 == &vin[..3] && found.1 == &vin[3..7];
+    let ours = |found: &(&str, &str, Known)| {
+        found.0 == &vin[..TYPE_START] && found.1 == &vin[TYPE_START..TYPE_END]
+    };
     rows.into_iter().find(ours).map(|found| found.2)
 }
 
@@ -85,8 +96,10 @@ mod tests {
         assert_eq!(find_in(TABLE, "AAA1B2C"), None);
         assert_eq!(find_in(TABLE, "AAA1B2C00000000000"), None);
         assert_eq!(find_in(TABLE, "AAA1B2C000000000\u{e9}"), None);
-        // a hidden VIN keeps its start, and its stars are still 17 characters
+        // a hidden VIN keeps its start, and is still 17 characters
+        assert!(find_in(TABLE, "AAA1B2C000•••••••").is_some());
         assert!(find_in(TABLE, "AAA1B2C000*******").is_some());
+        assert_eq!(find_in(TABLE, "AAA1B2C000••••••"), None);
     }
 
     #[test]

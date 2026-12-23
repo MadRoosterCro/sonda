@@ -38,20 +38,17 @@ p { text-wrap: pretty; }
 .print-keep { white-space: nowrap; }
 .print-sheet figure { margin: var(--space-2) 0 0; break-inside: avoid; }
 @media print {
-  /* the design's page has its edge as padding; on a report of several pages the top
-     and bottom edge have to be the paper's own, so they repeat on every page */
-  @page { size: A4; margin: 14mm 0; }
   /* paper is light whatever theme the window has: without this a dark theme would
      print its own dark ground around the page */
   html, html[data-theme] { color-scheme: light; }
   html, body.sd-root { height: auto; background: none; }
   body { display: block; overflow: visible; }
   body > :not(.print-sheet) { display: none !important; }
-  .print-sheet { display: flex; width: auto; min-height: 0; padding-top: 0; padding-bottom: 0; }
+  .print-sheet { display: flex; }
 }
 
 /* The top bar stands in for the navigation in a narrow window. */
-.sd-topbar { display: none; }
+.sd-topbar, .sd-simbar { display: none; }
 /* a long screen name gives way to the state of the connection, on one line */
 .sd-topbar__title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #topbar-conn { flex: none; }
@@ -224,6 +221,12 @@ body > .sd-scrim { position: fixed; }
   body { display: block; overflow: auto; }
   .sd-topbar { display: flex; position: sticky; top: 0; z-index: 4; }
   .is-mac .sd-topbar { padding-left: var(--mac-buttons); }
+  .sd-simbar:not([hidden]) {
+    display: flex;
+    position: sticky;
+    top: var(--topbar-height);
+    z-index: 4;
+  }
   /* the navigation opens from the menu button, over the page */
   .sd-nav { display: none; }
   .nav-open .sd-nav {
@@ -239,9 +242,6 @@ body > .sd-scrim { position: fixed; }
   .nav-open .drag { display: none; }
   /* the bar says the screen and the connection, so the page does not repeat them */
   #conn, .intro { display: none; }
-  /* that the car is simulated is said at every width: the second part of the bar */
-  #conn.is-sim { display: flex; }
-  #conn.is-sim > :not(:nth-child(2)) { display: none; }
   main { overflow: visible; }
   .page { padding: var(--space-5) var(--space-4) var(--space-7); }
   dl.facts { grid-template-columns: 1fr; gap: 0; }
