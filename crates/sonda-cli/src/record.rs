@@ -1,15 +1,13 @@
 //! `sonda record`: record live engine data to CSV until Ctrl+C.
 
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 
 use sonda_core::drive::{self, Event, Plan};
 use sonda_core::i18n::tr;
 use sonda_core::power::Awake;
-use sonda_core::{Error, Result};
+use sonda_core::Result;
 
-use crate::context::Ctx;
+use crate::context::{stop_on_ctrl_c, Ctx};
 
 /// Says whether the computer will stay awake by itself. The lid must stay open.
 fn tell_awake(awake: &mut Awake) {
@@ -75,10 +73,7 @@ fn print_event(event: Event) {
 }
 
 pub fn run(ctx: &Ctx, hz: f64, duration: Option<f64>) -> Result<ExitCode> {
-    let stop = Arc::new(AtomicBool::new(false));
-    let flag = stop.clone();
-    ctrlc::set_handler(move || flag.store(true, Ordering::Relaxed))
-        .map_err(|e| Error::Io(format!("cannot install the Ctrl+C handler: {e}")))?;
+    let stop = stop_on_ctrl_c()?;
     let mut awake = Awake::start();
     tell_awake(&mut awake);
     let plan = Plan::new(ctx.file_path("drive", "csv"), hz, duration);

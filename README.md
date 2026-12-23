@@ -95,6 +95,8 @@ Reports, recordings and pictures are saved to `Documents/Sonda`.
     sonda versions --all     the same for every module
     sonda pids               which live values the engine module provides
     sonda record             record live engine data to CSV until Ctrl+C
+    sonda sweep --module 12 --from 4000 --to 40FF
+                             list which data identifiers a module answers
 
 Options that work with every command:
 

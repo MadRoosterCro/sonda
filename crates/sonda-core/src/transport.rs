@@ -60,6 +60,17 @@ impl Car {
         self.link.name()
     }
 
+    /// Throws away answers that come late, until nothing has come for `quiet`.
+    pub fn drain(&mut self, quiet: Duration) -> Result<()> {
+        loop {
+            match self.link.recv(quiet) {
+                Ok(_) => {}
+                Err(Error::NoResponse(_)) => return Ok(()),
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
     /// Sends one request and returns the positive response from the addressed module.
     pub fn request(&mut self, target: u8, data: &[u8], timeout: Duration) -> Result<Reply> {
         let expect = if target == FUNCTIONAL {

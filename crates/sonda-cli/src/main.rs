@@ -5,6 +5,7 @@ mod context;
 mod faults;
 mod pids;
 mod record;
+mod sweep;
 mod versions;
 
 use std::net::Ipv4Addr;
@@ -15,6 +16,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use sonda_core::discovery::ProtocolChoice;
 use sonda_core::i18n::{detect_lang, set_lang, tr};
 use sonda_core::session::Options;
+use sonda_core::transport::{FUNCTIONAL, TESTER};
 
 use context::Ctx;
 
@@ -77,6 +79,33 @@ enum Command {
         #[arg(long)]
         duration: Option<f64>,
     },
+    /// List which data identifiers a module answers (read only, no names)
+    Sweep {
+        /// Module address in hex, for example 12 for the engine
+        #[arg(long, value_parser = module_address)]
+        module: u8,
+        /// First identifier in hex
+        #[arg(long, value_parser = hex_u16)]
+        from: u16,
+        /// Last identifier in hex
+        #[arg(long, value_parser = hex_u16)]
+        to: u16,
+    },
+}
+
+/// One module only: not the address that reaches every module at once, and not
+/// the tester's own.
+fn module_address(text: &str) -> Result<u8, String> {
+    let address =
+        u8::from_str_radix(text.trim_start_matches("0x"), 16).map_err(|e| e.to_string())?;
+    if [FUNCTIONAL, TESTER].contains(&address) {
+        return Err("not the address of one module".into());
+    }
+    Ok(address)
+}
+
+fn hex_u16(text: &str) -> Result<u16, std::num::ParseIntError> {
+    u16::from_str_radix(text.trim_start_matches("0x"), 16)
 }
 
 fn main() -> ExitCode {
@@ -112,6 +141,7 @@ fn main() -> ExitCode {
         Command::Versions { all } => versions::run(&ctx, all),
         Command::Pids => pids::run(&ctx),
         Command::Record { hz, duration } => record::run(&ctx, hz, duration),
+        Command::Sweep { module, from, to } => sweep::run(&ctx, module, from..=to),
     };
     match result {
         Ok(code) => code,

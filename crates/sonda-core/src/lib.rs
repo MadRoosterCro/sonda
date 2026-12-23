@@ -23,6 +23,7 @@ pub mod record;
 pub mod safety;
 pub mod session;
 pub mod sim;
+pub mod sweep;
 pub mod transport;
 pub mod uds;
 pub mod versions;
