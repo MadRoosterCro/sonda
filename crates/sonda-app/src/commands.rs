@@ -733,6 +733,11 @@ mod tests {
         assert_eq!(reads[5]["done"], 3);
         assert_eq!(reads[4]["total"], 6);
         assert_eq!(reply["report"]["total_faults"], 3);
+        // the report says what a code means where the table knows it for the module
+        let modules = reply["report"]["modules"].as_array().unwrap();
+        let engine = modules.iter().find(|m| m["address"] == 0x12).unwrap();
+        assert_eq!(engine["faults"][0]["code"], "255C00");
+        assert!(engine["faults"][0]["meaning"]["text"].is_string());
         let kinds: Vec<&str> = reply["saved"]
             .as_array()
             .unwrap()

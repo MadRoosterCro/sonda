@@ -124,7 +124,8 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 .group-aside { float: right; font: 400 13px/22px var(--font-sans); }
 /* stacked, the description goes under the code and the state */
 .sd-faults--stack td.desc { order: 1; }
-.sd-faults__group:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.sd-faults tr[aria-expanded]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.sd-faults tr[aria-expanded] { cursor: pointer; }
 @media (max-width: 759px) {
   /* in a narrow window the saved row keeps only the icons of its actions */
   .sd-saved__actions .sd-btn > span { display: none; }
@@ -159,13 +160,6 @@ button.sd-code { border: 0; background: none; padding: 0; cursor: copy; }
 /* The tooltip's pointer stays on its element when the bubble is moved off the
    window's edge. */
 .sd-tip::after { left: var(--tip-arrow, 50%); }
-/* The three figures of a recording follow the room of their pane, not of the window,
-   which the navigation shares: under 700 px a duration past an hour takes a row. */
-.sd-pane:has(> .sd-rec) { container-type: inline-size; }
-@container (max-width: 700px) {
-  .sd-rec { grid-template-columns: 1fr 1fr; }
-  .sd-rec > div:first-child { grid-column: 1 / -1; }
-}
 /* The state of a recording beside the title of its screen. */
 #view-state { margin-left: var(--space-3); vertical-align: middle; }
 #view-state:empty { display: none; }

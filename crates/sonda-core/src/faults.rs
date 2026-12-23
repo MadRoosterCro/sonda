@@ -53,6 +53,15 @@ impl Kind {
 }
 
 /// Plain-language meaning of each set status bit.
+/// The status flag by which a module asks for its warning lamp.
+const LAMP: u8 = 0x80;
+
+/// Whether a fault with this status asks for the warning lamp.
+fn lamp(status: u8) -> bool {
+    status & LAMP != 0
+}
+
+/// What the flags of a status say, the lamp last: the screen sets that one apart.
 pub fn describe_status(status: u8) -> Vec<&'static str> {
     [
         (
@@ -76,7 +85,7 @@ pub fn describe_status(status: u8) -> Vec<&'static str> {
             ),
         ),
         (
-            0x80,
+            LAMP,
             tr("warning lamp requested", "pali lampicu upozorenja"),
         ),
     ]
@@ -177,6 +186,7 @@ pub fn read_module(car: &mut Car, address: u8) -> Result<Value> {
             "status": format!("{status:02X}"),
             "kind": Kind::of(status).id(),
             "status_text": describe_status(status),
+            "lamp": lamp(status),
             "freeze_frame": raw(car, address, &[0x19, 0x04, c[0], c[1], c[2], 0xFF])?,
             "extended_data": raw(car, address, &[0x19, 0x06, c[0], c[1], c[2], 0xFF])?,
         }));
@@ -206,6 +216,44 @@ pub fn read_all(car: &mut Car, mut progress: impl FnMut(Progress) -> bool) -> Re
     })
 }
 
+/// Writes into every fault what its code means, where Sonda's table knows it for the module
+/// it was read from: the words and the kind of module they are said of. Where the table knows
+/// the code only for other kinds of module, the fault gets those as `possible` and no
+/// meaning. A fault the table does not know stays without both, and so do all of them should
+/// the table not read.
+pub fn describe(modules: &mut [Value]) {
+    let codes_of = |module: &Value| {
+        let faults = module["faults"].as_array().cloned().unwrap_or_default();
+        faults
+            .into_iter()
+            .filter_map(|fault| fault["code"].as_str().map(str::to_string))
+    };
+    let mut codes: Vec<String> = modules.iter().flat_map(codes_of).collect();
+    codes.sort();
+    codes.dedup();
+    let known = crate::codes::meanings(&codes).unwrap_or_default();
+    for module in modules {
+        let address = module["address"].as_u64().unwrap_or(0) as u8;
+        let Some(faults) = module["faults"].as_array_mut() else {
+            continue;
+        };
+        for fault in faults {
+            let Some(rows) = fault["code"].as_str().and_then(|code| known.get(code)) else {
+                continue;
+            };
+            let said =
+                |row: &crate::codes::Meaning| json!({ "text": row.text, "module": row.module });
+            match crate::codes::best(rows, address) {
+                Some(row) => fault["meaning"] = said(row),
+                None => {
+                    let all = crate::codes::possible(rows);
+                    fault["possible"] = all.into_iter().map(said).collect();
+                }
+            }
+        }
+    }
+}
+
 pub fn count(modules: &[Value]) -> usize {
     modules
         .iter()
@@ -219,7 +267,8 @@ pub fn collect(
     options: &Options,
     progress: impl FnMut(Progress) -> bool,
 ) -> Result<Value> {
-    let modules = read_all(&mut session.car, progress)?;
+    let mut modules = read_all(&mut session.car, progress)?;
+    describe(&mut modules);
     let vin = session.best_vin()?;
     Ok(json!({
         "time": crate::clock::iso_seconds(),
@@ -279,6 +328,17 @@ fn fault_lines(fault: &Value) -> Vec<String> {
         Kind::of(status).label(),
         describe_status(status).join("; ")
     )];
+    if let Some(meaning) = fault["meaning"]["text"].as_str() {
+        lines.push(format!("      {meaning}"));
+    }
+    for row in list(fault, "possible") {
+        let maybe = tr("possibly", "moguće");
+        lines.push(format!(
+            "      {maybe}: {} ({})",
+            text(&row, "text"),
+            text(&row, "module")
+        ));
+    }
     let extended = tr("extended data", "prošireni podaci");
     for (title, key) in [
         ("freeze frame", "freeze_frame"),
@@ -324,11 +384,15 @@ fn notes() -> [&'static str; 5] {
     [
         tr("Notes:", "Napomene:"),
         tr(
-            "- Codes are in BMW's hexadecimal form (for example 255C00). This tool does NOT \
-             know what a code means: BMW's descriptions are not public. Look the code up in \
-             ISTA or give it to a workshop.",
-            "- Kodovi su u BMW-ovom heksadekadskom obliku (npr. 255C00). Ovaj alat NE zna \
-             opis koda: BMW-ovi opisi nisu javni. Potraži kod u ISTA-i ili ga daj servisu.",
+            "- Codes are in BMW's hexadecimal form (for example 255C00). The line under a \
+             code says what it means, in English, from Sonda's own table. It is a \
+             guide: the same code can mean something else on another model. \"possibly\" \
+             marks what the code means for another kind of module. A code without such a \
+             line is not in the table.",
+            "- Kodovi su u BMW-ovom heksadekadskom obliku (npr. 255C00). Redak ispod koda \
+             kaže što znači, na engleskom, iz Sondine tablice. To je putokaz: \
+             isti kod na drugom modelu može značiti nešto drugo. \"moguće\" označava što \
+             kod znači za drugu vrstu modula. Kod bez takvog retka nije u tablici.",
         ),
         tr(
             "- Freeze frames and extended data are stored RAW (hexadecimal). BMW does not \
@@ -421,6 +485,41 @@ mod tests {
     }
 
     #[test]
+    fn a_fault_is_described_from_the_table_by_the_module_it_was_read_from() {
+        let fault = |code: &str| json!({ "code": code, "status": "2F" });
+        let mut modules = vec![
+            json!({ "address": 0x29, "faults": [fault("480763"), fault("FFFFFE")] }),
+            json!({ "address": 0x12, "note": "no answer" }),
+            json!({ "address": 0x72, "faults": [fault("480763")] }),
+        ];
+        describe(&mut modules);
+        let known = &modules[0]["faults"][0];
+        assert_eq!(
+            known["meaning"]["text"],
+            "EPBi right - Electrical short circuit"
+        );
+        assert!(known["meaning"]["module"]
+            .as_str()
+            .unwrap()
+            .starts_with("Brakes"));
+        assert!(known.get("possible").is_none());
+        assert!(modules[0]["faults"][1].get("meaning").is_none());
+        assert!(modules[0]["faults"][1].get("possible").is_none());
+        // read from the seat module the same code is not described, only offered
+        let other = &modules[2]["faults"][0];
+        assert!(other.get("meaning").is_none());
+        let offered = other["possible"].as_array().unwrap();
+        assert!(offered.len() >= 2);
+        assert!(offered[0]["module"].as_str().unwrap().starts_with("Brakes"));
+        let lines = fault_lines(other);
+        assert!(lines[1].starts_with("      possibly: EPBi"), "{}", lines[1]);
+        // the report says it under the code, and nothing for a code it does not know
+        let said = fault_lines(known);
+        assert_eq!(said[1], "      EPBi right - Electrical short circuit");
+        assert_eq!(fault_lines(&modules[0]["faults"][1]).len(), said.len() - 1);
+    }
+
+    #[test]
     fn the_text_report_names_the_stored_distance_when_there_is_one() {
         let fault = |frame: Value| {
             json!({ "code": "CD9763", "status": "2F", "freeze_frame": frame,
@@ -470,5 +569,14 @@ mod tests {
         assert_eq!(Kind::of(0x2F), Kind::Active);
         assert_eq!(Kind::of(0x28), Kind::Stored);
         assert_eq!(Kind::of(0x20), Kind::Historic);
+    }
+
+    #[test]
+    fn the_lamp_is_its_own_flag_and_the_last_one_said() {
+        assert!(lamp(0xAF));
+        assert!(!lamp(0x7F));
+        let all = describe_status(0xFF);
+        assert_eq!(all.last(), describe_status(LAMP).first());
+        assert_eq!(describe_status(0x7F).len(), all.len() - 1);
     }
 }

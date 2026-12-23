@@ -68,12 +68,13 @@ const INCOMPLETE: &str =
 /// Put before such a cell, so it is shown as the text it is.
 const TEXT_MARK: char = '\'';
 
-const FAULT_COLUMNS: [&str; 10] = [
+const FAULT_COLUMNS: [&str; 11] = [
     "time",
     "vin",
     "module_address",
     "module",
     "code",
+    "description",
     "status",
     "kind",
     "status_text",
@@ -203,13 +204,14 @@ pub fn faults(style: Style, report: &Value) -> String {
         let note = shown(&module["note"]);
         let faults = list(module, "faults");
         if faults.is_empty() {
-            let empty = [const { String::new() }; 5];
+            let empty = [const { String::new() }; 6];
             out += &line(style, &[&head[..], &place, &empty, &[note]].concat());
             continue;
         }
         for fault in faults {
             let cells = [
                 hex_code(&fault["code"]),
+                shown(&fault["meaning"]["text"]),
                 hex_code(&fault["status"]),
                 shown(&fault["kind"]),
                 joined(&fault["status_text"], shown),
@@ -327,6 +329,7 @@ mod tests {
             "modules": [
                 { "address": 0x12, "name": "DDE", "faults": [
                     { "code": "123E45", "status": "08", "kind": "active",
+                      "meaning": { "text": "=EGR, stuck", "module": "DDE" },
                       "status_text": ["active", "stored"], "freeze_frame": { "km": 123_456 } },
                     { "code": "D01A00", "status": "2F", "kind": "stored",
                       "status_text": ["stored"], "freeze_frame": { "km": null } },
@@ -339,14 +342,20 @@ mod tests {
         let rows = rows(&csv);
         assert_eq!(rows[0], FAULT_COLUMNS.join(","));
         // codes carry a mark, so a spreadsheet does not read them as numbers
-        let first = "2026-12-22T18:00:00,\"VIN, hidden\",0x12,DDE,0x123E45,0x08,active";
-        assert_eq!(rows[1], format!("{first},active; stored,123456,"));
-        assert!(rows[2].ends_with("0x12,DDE,0xD01A00,0x2F,stored,stored,,"));
-        assert!(rows[3].ends_with("0x18,EGS,,,,,,"));
-        assert!(rows[4].ends_with("0x29,DSC,,,,,,refused: busy"));
+        // what the code means is text even when it starts like a formula
+        let first = "2026-12-22T18:00:00,\"VIN, hidden\",0x12,DDE,0x123E45,\"'=EGR, stuck\"";
+        assert_eq!(
+            rows[1],
+            format!("{first},0x08,active,active; stored,123456,")
+        );
+        assert!(rows[2].ends_with("0x12,DDE,0xD01A00,,0x2F,stored,stored,,"));
+        assert!(rows[3].ends_with("0x18,EGS,,,,,,,"));
+        assert!(rows[4].ends_with("0x29,DSC,,,,,,,refused: busy"));
         assert_eq!(rows.len(), 5);
         // every row has as many cells as the heading; the quoted comma does not count
-        let plain = csv.replace("\"VIN, hidden\"", "v");
+        let plain = csv
+            .replace("\"VIN, hidden\"", "v")
+            .replace("\"'=EGR, stuck\"", "d");
         assert!(plain
             .lines()
             .all(|row| row.split(',').count() == FAULT_COLUMNS.len()));

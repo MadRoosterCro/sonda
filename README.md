@@ -117,8 +117,9 @@ reaches the network. See `crates/sonda-core/src/safety.rs`.
 
 ## Limits
 
-- Fault codes are shown in BMW's hexadecimal form. Sonda does not know what a code
-  means, because BMW's descriptions are not public.
+- A fault code is described from Sonda's own table, in English, and only when the
+  table has the code for the kind of module it was read from. The description is a
+  guide: the same code can mean something else on another model.
 - The programming date comes from the module's software list. Tuning tools usually do
   not update it, so it shows the last programming with BMW's own tools.
 - Sonda recognises about a thousand BMW, MINI and Rolls-Royce types by VIN, mostly

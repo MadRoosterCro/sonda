@@ -445,14 +445,14 @@ html { color-scheme: light dark; } html[data-theme="light"] { color-scheme: ligh
 .sd-pulls__pull[aria-current="true"] { background: var(--ink); top: 0; bottom: 0; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--ink); z-index: 1; }
 
 /* ---------- Rec (ekran Snimanje) ---------- */
-.sd-rec { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); padding: var(--space-4); }
+.sd-rec { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4); padding: var(--space-4); }
 .sd-rec > div { display: grid; gap: 2px; align-content: start; }
 .sd-rec__file { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-top: 1px solid var(--line); }
 .sd-rec__file .sd-code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
 .sd-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
 .sd-tiles .sd-readout { min-width: 0; padding: var(--space-3); }
 .sd-tiles .sd-readout__value { font-size: 24px; line-height: 28px; }
-@media (max-width: 759px) { .sd-rec { grid-template-columns: 1fr 1fr; } .sd-rec > div:first-child { grid-column: 1 / -1; } .sd-tiles { grid-template-columns: 1fr 1fr; } }
+.sd-tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .sd-details > summary { cursor: pointer; padding: var(--space-3) var(--space-4); font: 600 15px/22px var(--font-sans); color: var(--ink); list-style-position: inside; }
 .sd-details > div { padding: 0 var(--space-4) var(--space-4); font: 400 13px/20px var(--font-sans); color: var(--ink-muted); }
 
@@ -461,13 +461,22 @@ html { color-scheme: light dark; } html[data-theme="light"] { color-scheme: ligh
 .sd-trace .lbl--val { font-variant-numeric: tabular-nums; }
 .sd-trace .pt { fill: var(--ink); }
 
+/* ---------- Simbar: snimanje u uskom prozoru ---------- */
+.sd-simbar--rec { background: var(--surface-raised); color: var(--ink); }
+.sd-simbar--rec::before { border-radius: var(--radius-pill); transform: none; width: 8px; height: 8px; background: var(--signal); animation: sd-pulse 1.2s ease-in-out infinite; }
+.sd-simbar--rec button { margin-left: auto; }
+/* ---------- FaultList: opis, jezik opisa, zastavice ---------- */
+.sd-flag { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; margin-right: var(--space-1); border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px var(--line-strong); font: 600 11px/16px var(--font-sans); letter-spacing: .04em; color: var(--ink); white-space: nowrap; }
+.sd-lang { margin-left: 6px; font: 600 10px/14px var(--font-sans); letter-spacing: .06em; color: var(--ink-muted); vertical-align: 1px; }
+.sd-faults__detail td { background: var(--surface-raised); font: 400 13px/18px var(--font-sans); color: var(--ink-muted); }
+
 @media (prefers-contrast: more) {
   .sd-readout, .sd-faults, .sd-conn, .sd-trace, .sd-steps, .sd-group, .sd-seg, .sd-pane, .sd-dialog { border-color: var(--line-strong); }
   .sd-faults td, .sd-row, .sd-steps li + li { border-top-color: var(--line-strong); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sd-status--live::before, .sd-skeleton, .sd-confirm, .sd-confirm__icon path, .sd-confirm__proof .sd-chip, .sd-notice, .sd-dialog { animation: none; }
+  .sd-status--live::before, .sd-simbar--rec::before, .sd-skeleton, .sd-confirm, .sd-confirm__icon path, .sd-confirm__proof .sd-chip, .sd-notice, .sd-dialog { animation: none; }
   .sd-confirm__icon::before { animation: none; opacity: 0; }
   .sd-spinner, .sd-steps li[data-state="now"] .sd-steps__mark::after { animation-duration: 2.4s; }
   .sd-progress--indeterminate .sd-progress__bar { animation: none; width: 100%; opacity: .5; }

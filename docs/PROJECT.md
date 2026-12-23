@@ -74,6 +74,20 @@ library are left out). It is fetched by `npx` when run and is no part of the bui
   after each module), as text for the terminal and as data for the window. The caller
   answers each step with whether to go on; a read told to stop ends before the next
   module with the `Stopped` error and sends nothing more to the car.
+- `codes`: says what a fault code means, from `sonda-core/data/fault_codes.csv.gz`,
+  Sonda's table of fault descriptions, which is built into the program. The table is
+  large (about 240,000 rows, 48 MB as text), so it is kept compressed and read
+  through once per fault read for the codes that were found, never held in memory
+  and never written to disk. A code can have a row for each kind of module that uses
+  it. A fault gets a `meaning` (`text`, `module`) only from a row about the kind of
+  module it was read from, and among those the row marked for the G20 before one
+  marked as likely for it before the rest. When the table has the code only for
+  other kinds of module, the fault gets those rows as `possible` and no meaning: the
+  words of another module are never chosen. The words are English and are not
+  translated. `faults::collect` adds both to the report; the text report prints the
+  meaning under the code and each possible one after "possibly", and `faults_*.csv`
+  has it in the `description` column. Each fault also carries `lamp`, whether its
+  status asks for the warning lamp.
 - `cars`: knows a car by the first seven characters of its VIN, the maker and the
   type code, from `sonda-core/data/cars.csv`, which is built into the program. A row
   gives a name, the engine's power and the mass, each only when confirmed, and says
@@ -147,8 +161,13 @@ App:
   element or below when there is no room, never outside the window, and closed
   by Escape without closing anything else. No element uses the native `title`.
   A fault row shows its code, description and stored data; what its status means
-  is the tooltip of the status mark, and the sentence with every flag stays in
-  the saved report. Croatian dates in figures are put together by the app
+  is the tooltip of the status mark. The description carries the mark "EN" when
+  the interface is in another language, and "Warning lamp on" when the car asks for
+  the lamp. A row with more to say opens by click or Enter into a row beneath it:
+  the car's other flags, each on its own line, and, for a code not confirmed for its
+  module, what it may mean with the kind of module each is said of. The saved
+  report and the printed page carry every flag. Croatian dates in figures are put
+  together by the app
   ("21. 12. 2026."), because WebKit leaves their spaces out.
 - `recording.js` is the Recording screen while a recording runs, as the design
   system's `ScreenSnimanje` sets out: the duration counted from the first row (it
@@ -337,8 +356,7 @@ App:
 - Known gaps against the design system: the connection confirmation has no module
   count (the check does not scan modules), live readouts have no range bar or trend
   line (no ranges are known), the Live values view is a one-off table and not
-  readouts, and fault rows do not expand (of a stored record only the distance is
-  shown, see below).
+  readouts, and of a fault's stored record only the distance is shown (see below).
 
 - The app saves reports and recordings to `Documents/Sonda`. Recording runs on its
   own thread and reports to the window through `record` events.
@@ -458,6 +476,7 @@ Each one needs explicit approval before it is added.
 | chrono | core | local timestamps |
 | socket2 | core | bind sockets to the cable's interface, UDP broadcast |
 | if-addrs | core | list local network interfaces |
+| flate2 | core | read the compressed table of fault descriptions |
 | clap | cli | command line arguments |
 | ctrlc | cli | stop a recording cleanly |
 | tauri, tauri-build | app | the window and the bridge between it and Rust |

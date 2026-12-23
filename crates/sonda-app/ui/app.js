@@ -396,7 +396,7 @@ function showView(view) {
 // What is open and closed in the fault list, kept with the read it belongs to, and
 // the filter, which is a setting.
 function faultView(data) {
-  if (!data.listView) data.listView = { closed: new Set(), cleanOpen: false };
+  if (!data.listView) data.listView = { closed: new Set(), cleanOpen: false, opened: new Set() };
   data.listView.filter = state.settings.faultFilter;
   return data.listView;
 }

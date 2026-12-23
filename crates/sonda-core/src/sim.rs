@@ -297,6 +297,7 @@ mod tests {
         let engine = modules.iter().find(|m| m["address"] == 0x12).unwrap();
         assert_eq!(engine["faults"][0]["code"], "255C00");
         assert_eq!(engine["faults"][0]["kind"], "active");
+        assert_eq!(engine["faults"][0]["lamp"], false);
         // reading twice gives the same result: the read did not change the memory
         assert_eq!(
             faults::count(&faults::read_all(&mut car, |_| true).unwrap()),

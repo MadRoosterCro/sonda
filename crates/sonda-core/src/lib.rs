@@ -6,6 +6,7 @@
 pub mod analysis;
 pub mod cars;
 pub mod clock;
+pub mod codes;
 pub mod discovery;
 pub mod doip;
 pub mod drive;

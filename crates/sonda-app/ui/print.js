@@ -167,7 +167,9 @@ function printFaultRow(t, module, fault) {
   const { short } = moduleParts(module.name);
   const address = "0x" + module.address.toString(16).toUpperCase().padStart(2, "0");
   const stored = storedText(t.faults, fault, t.locale);
-  const said = [t.faults.unknown, fault.status_text.join("; "), stored].filter(Boolean);
+  const meaning = meaningText(t.faults, fault);
+  const possible = possibleText(t.faults, fault);
+  const said = [meaning, possible, fault.status_text.join("; "), stored].filter(Boolean);
   const state = status(KIND_STATUS[fault.kind] || "", t.faults.kinds[fault.kind] || fault.kind);
   return [fault.code, el("span", "print-keep", `${short} ${address}`), said.join(". "), state];
 }

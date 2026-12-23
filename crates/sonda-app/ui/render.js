@@ -434,7 +434,6 @@ function renderFaults(t, reply, common, actions) {
     saveNotice(common, reply, actions),
     incompleteNote(common, reply),
     ...faultList(t, reply, common, actions.view, actions),
-    el("p", "note", t.noMeaning),
   ].filter(Boolean);
 }
 
