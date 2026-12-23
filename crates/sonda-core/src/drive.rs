@@ -8,9 +8,10 @@ use std::time::{Duration, Instant};
 
 use crate::error::{Error, Result};
 use crate::i18n::tr;
-use crate::record::{find_engine_while, probe, Latest, Recorder};
-use crate::session::Options;
+use crate::record::{find_engine_while, note_vin, probe, Latest, Recorder};
+use crate::session::{Options, Session};
 use crate::transport::Car;
+use crate::uds::read_vin;
 
 const RETRY_EVERY: Duration = Duration::from_secs(2);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
@@ -120,10 +121,11 @@ impl Run<'_> {
     }
 
     /// Probes the car and opens the file on the first successful connection.
-    fn prepare(&mut self, car: &mut Car) -> Result<()> {
+    fn prepare(&mut self, session: &mut Session) -> Result<()> {
         if self.recorder.is_some() {
             return Ok(());
         }
+        let car = &mut session.car;
         let no_engine = tr(
             "the engine module does not answer (is the engine running?)",
             "računalo motora ne odgovara (radi li motor?)",
@@ -139,7 +141,20 @@ impl Run<'_> {
         if signals.is_empty() {
             return Err(Error::Link("the engine module gives no OBD values".into()));
         }
-        let recorder = Recorder::new(self.open()?, signals)?.dense(self.plan.dense);
+        let mut out = self.open()?;
+        // a file that is kept says which car it is of; a VIN that cannot be read is
+        // no reason to lose the recording
+        if self.plan.path.is_some() {
+            // the gateway's, or the one of the engine module that was just found
+            let vin = match session.vin.clone() {
+                Some(vin) => Some(vin),
+                None => read_vin(&mut session.car, engine).ok().flatten(),
+            };
+            if let Some(vin) = self.options.vin(vin.as_deref()) {
+                note_vin(&mut out, &vin)?;
+            }
+        }
+        let recorder = Recorder::new(out, signals)?.dense(self.plan.dense);
         (self.on_event)(Event::Recording {
             columns: recorder.column_names(),
             path: self.plan.path.as_deref(),
@@ -184,7 +199,7 @@ impl Run<'_> {
 
     fn attempt(&mut self) -> Result<()> {
         let mut session = self.options.connect(CONNECT_TIMEOUT)?;
-        self.prepare(&mut session.car)?;
+        self.prepare(&mut session)?;
         self.connections += 1;
         (self.on_event)(Event::Connected {
             link: session.car.link_name(),
@@ -279,7 +294,12 @@ mod tests {
         let path = plan.path.as_ref().unwrap();
         assert_eq!(summary.path.as_ref(), Some(path));
         let text = std::fs::read_to_string(path).unwrap();
-        assert_eq!(text.lines().count() as u64, summary.rows + 1);
+        // the VIN, the header, then the rows
+        assert!(
+            text.starts_with("# vin=SIMULATEDCAR00001\ntime,t_s,"),
+            "{text}"
+        );
+        assert_eq!(text.lines().count() as u64, summary.rows + 2);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 

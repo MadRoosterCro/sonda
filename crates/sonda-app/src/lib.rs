@@ -372,7 +372,7 @@ fn analyse_recording(
     rated_kw: Option<f64>,
 ) -> Result<Value, String> {
     let car = Car::new(mass_kg, rated_kw);
-    commands::analyse_recording(&request.lang, &out_dir(&app)?, &name, car)
+    commands::analyse_recording(&request.lang, request.hide_vin, &out_dir(&app)?, &name, car)
 }
 
 /// Moves recordings to the `Deleted` folder. The one being written stays.

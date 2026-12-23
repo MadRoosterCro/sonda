@@ -16,8 +16,9 @@ use sonda_core::net::local_interfaces;
 use sonda_core::pids::{round2, Pid};
 use sonda_core::progress::{Progress, SCAN_LAST};
 use sonda_core::record::{find_engine, missing, probe, Signal};
+
 use sonda_core::session::{Options, Session};
-use sonda_core::uds::{hex, module_name};
+use sonda_core::uds::{hex, mask_vin, module_name};
 use sonda_core::versions::{verdict_of, Verdict};
 use sonda_core::wheel::{self, Car};
 use sonda_core::{cars, faults, versions};
@@ -349,7 +350,13 @@ pub(crate) fn stamp<'a>(name: &'a str, prefix: &str) -> &'a str {
 /// Charts for one recording in `out`: actual against commanded, with deviations.
 /// `car` is what the user said about the car, if anything; with it the report also
 /// carries a power estimate.
-pub fn analyse_recording(lang: &str, out: &Path, name: &str, car: Option<Car>) -> Reply {
+pub fn analyse_recording(
+    lang: &str,
+    hide_vin: bool,
+    out: &Path,
+    name: &str,
+    car: Option<Car>,
+) -> Reply {
     set_lang(detect_lang(Some(lang)));
     if !recordings::is_name(name) {
         return Err(tr("not a recording", "nije snimka").into());
@@ -364,6 +371,10 @@ pub fn analyse_recording(lang: &str, out: &Path, name: &str, car: Option<Car>) -
     let csv = std::fs::read_to_string(&path).map_err(|e| format!("{name}: {e}"))?;
     let mut report = analysis::analyse(&csv).map_err(text)?;
     report["name"] = json!(name);
+    // a VIN noted in full is still hidden while the user asks for that
+    if let (true, Some(vin)) = (hide_vin, report["vin"].as_str()) {
+        report["vin"] = json!(mask_vin(vin));
+    }
     report["car_known"] = json!(car.is_some());
     report["power"] = json!(car.map(|car| wheel::estimate(&csv, &car)));
     Ok(report)
@@ -743,7 +754,7 @@ mod tests {
         assert_eq!(names.len(), 2);
         assert_eq!(names[1]["name"], "drive_20200101_000000.csv");
         let newest = names[0]["name"].as_str().unwrap();
-        let report = analyse_recording("en", &out.0, newest, None).unwrap();
+        let report = analyse_recording("en", false, &out.0, newest, None).unwrap();
         let ids: Vec<&str> = report["traces"]
             .as_array()
             .unwrap()
@@ -751,6 +762,24 @@ mod tests {
             .filter_map(|t| t["id"].as_str())
             .collect();
         assert!(ids.contains(&"boost") && ids.contains(&"rpm"), "{ids:?}");
+    }
+
+    #[test]
+    fn a_recording_tells_its_vin_and_hides_it_when_asked() {
+        let out = Out::new("noted");
+        std::fs::create_dir_all(&out.0).unwrap();
+        let name = "drive_20200101_000000.csv";
+        let body = "time,t_s,rpm\nx,0.0,800\nx,0.2,900\n";
+        std::fs::write(out.0.join(name), format!("# vin=TESTCAR0000000001\n{body}")).unwrap();
+        let open = analyse_recording("en", false, &out.0, name, None).unwrap();
+        assert_eq!(open["vin"], "TESTCAR0000000001");
+        assert_eq!(open["rows"], 2);
+        let hidden = analyse_recording("en", true, &out.0, name, None).unwrap();
+        assert_eq!(hidden["vin"], format!("TESTCAR000{}", "\u{2022}".repeat(7)));
+        // a recording from before the note has none, hidden or not
+        std::fs::write(out.0.join(name), body).unwrap();
+        let old = analyse_recording("en", true, &out.0, name, None).unwrap();
+        assert_eq!(old["vin"], Value::Null);
     }
 
     #[test]
@@ -766,14 +795,14 @@ mod tests {
         std::fs::create_dir_all(&out.0).unwrap();
         std::fs::write(out.0.join(name), format!("t_s,rpm,speed_kmh\n{rows}")).unwrap();
         let car = Car::new(Some(1700.0), Some(140.0));
-        let with = analyse_recording("en", &out.0, name, car).unwrap();
+        let with = analyse_recording("en", false, &out.0, name, car).unwrap();
         assert!(
             with["power"]["best_kw"].as_f64().unwrap() > 80.0,
             "{}",
             with["power"]
         );
         assert_eq!(with["power"]["trace"]["id"], "wheel_power");
-        let without = analyse_recording("en", &out.0, name, None).unwrap();
+        let without = analyse_recording("en", false, &out.0, name, None).unwrap();
         assert!(without["power"].is_null());
         assert_eq!(
             (&with["car_known"], &without["car_known"]),
@@ -793,7 +822,7 @@ mod tests {
             "inner/drive_x.csv",
             "drive_/../secret.csv",
         ] {
-            let refused = analyse_recording("en", &out.0.join("inner"), name, None);
+            let refused = analyse_recording("en", false, &out.0.join("inner"), name, None);
             assert_eq!(refused.unwrap_err(), "not a recording", "{name}");
         }
     }
@@ -890,6 +919,8 @@ mod tests {
         assert!(recordings::saved_file("en", &out.0, "missing.csv").is_err());
     }
 
+    use sonda_core::record::table_of;
+
     // How many rows of a short simulated recording hold engine load, and how many rows.
     fn load_cells(dense: bool, name: &str) -> (usize, usize) {
         let out = Out::new(name);
@@ -900,7 +931,8 @@ mod tests {
             stop.store(seen >= 1, Ordering::Relaxed);
         };
         let last = record(&sim(false, "en"), &out.0, (50.0, dense), &stop, &mut emit);
-        let text = std::fs::read_to_string(last["path"].as_str().unwrap()).unwrap();
+        let whole = std::fs::read_to_string(last["path"].as_str().unwrap()).unwrap();
+        let text = table_of(&whole);
         let at = text
             .lines()
             .next()

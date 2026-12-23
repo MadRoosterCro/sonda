@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use crate::error::{Error, Result};
 use crate::i18n::tr;
 use crate::pids::round2;
+use crate::record::{noted_vin, table_of};
 
 /// Actual is flagged when it is this far from commanded, relative to commanded.
 const GAP_RATIO: f64 = 0.15;
@@ -184,6 +185,7 @@ pub(crate) struct Table<'a> {
 impl<'a> Table<'a> {
     pub(crate) fn parse(text: &'a str) -> Result<Table<'a>> {
         // A recording still being written can end in a half-written row.
+        let text = table_of(text);
         let complete = text.rfind('\n').map_or("", |end| &text[..=end]);
         let mut lines = complete.lines();
         let header: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();
@@ -358,6 +360,7 @@ pub fn analyse(csv: &str) -> Result<Value> {
         "duration_s": last.unwrap_or(0.0),
         "traces": traces,
         "panels": panels_json(),
+        "vin": noted_vin(csv),
     }))
 }
 

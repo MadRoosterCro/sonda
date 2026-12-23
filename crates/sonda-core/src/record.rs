@@ -10,13 +10,55 @@ use crate::clock;
 use crate::error::{Error, Result};
 use crate::pids::{round2, Pid, PIDS};
 use crate::transport::{Car, ENGINE, FUNCTIONAL};
-use crate::uds::{hex, read_pid, scan_modules_while, PidMethod};
+use crate::uds::{hex, read_pid, scan_modules_while, PidMethod, VIN_HIDDEN};
 
 /// Slow values (temperatures...) are read every this many cycles.
 const SLOW_EVERY: u64 = 10;
 const PID_TIMEOUT: Duration = Duration::from_millis(400);
 const PROBE_TIMEOUT: Duration = Duration::from_millis(800);
 const FAILED_CYCLES_BEFORE_GIVING_UP: u32 = 5;
+
+/// A line before the header that says something about the whole recording starts
+/// with this. Readers of the table skip such lines, so a recording from before the
+/// notes still opens. A Sonda from before the notes does not open one that has them.
+const NOTE_MARK: char = '#';
+/// The note that holds the car's VIN, as it was to be shown when recording began.
+const VIN_NOTE: &str = "# vin=";
+/// A VIN has 17 characters; a longer note is not one Sonda wrote.
+const VIN_LENGTH: usize = 17;
+
+// Whether the text reads as a VIN, whole or with its end hidden. What a module
+// answers is not trusted to be one, and neither is what a file holds.
+fn is_vin(text: &str) -> bool {
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == VIN_HIDDEN;
+    text.chars().count() == VIN_LENGTH && text.chars().all(plain)
+}
+
+/// Writes the VIN as the first line of a recording. `vin` is what may be saved:
+/// already hidden when the user asked for that. Text that does not read as a VIN is
+/// left out, so it cannot break the table that follows.
+pub fn note_vin(out: &mut impl Write, vin: &str) -> Result<()> {
+    if !is_vin(vin) {
+        return Ok(());
+    }
+    writeln!(out, "{VIN_NOTE}{vin}").map_err(io)
+}
+
+/// The table of a recording, without the notes before its header.
+pub fn table_of(text: &str) -> &str {
+    let mut rest = text;
+    while rest.starts_with(NOTE_MARK) {
+        rest = rest.split_once('\n').map_or("", |(_, after)| after);
+    }
+    rest
+}
+
+/// The VIN noted in a recording, if it has one that reads as a VIN.
+pub fn noted_vin(text: &str) -> Option<&str> {
+    let notes = &text[..text.len() - table_of(text).len()];
+    let vin = notes.lines().find_map(|line| line.strip_prefix(VIN_NOTE))?;
+    is_vin(vin).then_some(vin)
+}
 
 /// One PID the engine module answers, and how to read it.
 pub struct Signal {
@@ -293,6 +335,29 @@ impl<W: Write> Recorder<W> {
 mod tests {
     use super::*;
     use crate::sim::SimLink;
+
+    #[test]
+    fn a_vin_is_noted_before_the_header_and_read_back() {
+        let mut out = Vec::new();
+        note_vin(&mut out, "TESTCAR0000000001").unwrap();
+        out.extend_from_slice(b"time,t_s\nx,0\n");
+        let text = String::from_utf8(out).unwrap();
+        assert_eq!(table_of(&text), "time,t_s\nx,0\n");
+        assert_eq!(noted_vin(&text), Some("TESTCAR0000000001"));
+        let hidden =
+            "# vin=TESTCAR000\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\ntime,t_s\n";
+        assert!(noted_vin(hidden).unwrap().starts_with("TESTCAR000"));
+        // a recording from before the note, and a note that is not a VIN
+        assert_eq!(table_of("time,t_s\n"), "time,t_s\n");
+        assert_eq!(noted_vin("time,t_s\n# vin=TESTCAR0000000001\n"), None);
+        assert_eq!(noted_vin("# vin=SHORT\ntime,t_s\n"), None);
+        assert_eq!(noted_vin("# vin=TESTCAR00000<b>01\ntime,t_s\n"), None);
+        assert_eq!(table_of("# vin=half"), "");
+        // what a module answers is written only when it reads as a VIN
+        let mut odd = Vec::new();
+        note_vin(&mut odd, "TESTCAR\n000000001").unwrap();
+        assert!(odd.is_empty());
+    }
 
     #[test]
     fn records_rows_from_the_simulated_car() {

@@ -8,6 +8,7 @@ use std::time::UNIX_EPOCH;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sonda_core::i18n::{detect_lang, set_lang, tr};
+use sonda_core::record::table_of;
 
 use crate::commands::stamp;
 
@@ -118,7 +119,8 @@ fn figures_of(path: &Path, size: u64) -> Option<Figures> {
         return None;
     }
     let text = std::fs::read_to_string(path).ok()?;
-    let mut lines = text.lines().filter(|line| !line.trim().is_empty());
+    let table = table_of(&text);
+    let mut lines = table.lines().filter(|line| !line.trim().is_empty());
     let at = lines
         .next()?
         .split(',')
@@ -365,7 +367,7 @@ mod tests {
 
     const A: &str = "drive_20200101_000000.csv";
     const B: &str = "drive_20200102_000000.csv";
-    const BODY: &str = "time,t_s,rpm\nx,0.5,800\nx,1.5,900\nx,12.75,950\n";
+    const BODY: &str = "# vin=TESTCAR0000000001\ntime,t_s,rpm\nx,0.5,800\nx,1.5,900\nx,12.75,950\n";
 
     fn put(out: &Out, name: &str, text: &str) {
         std::fs::write(out.0.join(name), text).unwrap();

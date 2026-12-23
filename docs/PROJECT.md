@@ -197,8 +197,10 @@ App:
   bytes (`picture.rs`) only when they start as a
   PNG does and are under 16 MiB, beside the recordings, as
   `chart_<the recording's stamp>.png` or `chart_live_<stamp>.png`, and never over a
-  file: a second picture gets `-2`. The picture of a recording has no VIN, because a
-  recording holds none; the live one has the VIN of the connection as it is shown.
+  file: a second picture gets `-2`. The picture of a recording has the VIN the
+  recording was noted with, hidden while "Hide VIN" is on, and none for a recording
+  from before the note: the car connected now may be another. The live one has the
+  VIN of the connection as it is shown.
   Sonda has no pulls to step through, so a picture is of the whole recording and its
   title is the recording's date. After a save a row under the chart shows the file,
   "Show in folder" and "Copy image" (the page's own clipboard call, not seen working
@@ -272,7 +274,13 @@ App:
   English they are comma separated with a decimal point; in Croatian the cells are
   parted by a semicolon and numbers have a decimal comma, which is what a spreadsheet
   set up for Croatian opens in columns. Recordings (`drive_*.csv`) are always comma
-  separated with a decimal point, because Sonda reads them back. A cell that a
+  separated with a decimal point, because Sonda reads them back. A recording that is
+  kept starts with one line before the header, `# vin=<VIN>`, hidden as everywhere
+  else when "Hide VIN" was on as the recording began; a VIN that could not be read
+  leaves the line out. Lines that start with `#` before the header are skipped by
+  everything that reads the table, so recordings from before the note still open; a
+  Sonda from before the note does not open a recording that has it. Turning "Hide
+  VIN" on later hides the VIN where Sonda shows it and does not rewrite the file. A cell that a
   spreadsheet would run as a formula
   (text starting with `=`, `+`, `-` or `@`, also after blanks, or with a tab or a
   carriage return) gets a leading `'`. Hex codes are written with `0x` in front, so

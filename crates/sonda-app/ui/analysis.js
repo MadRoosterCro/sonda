@@ -204,7 +204,9 @@ function analysisPicture(t, recording, pinned) {
   return {
     title: titleText(t.shelf, start, t.locale),
     sub: start ? [`${clock(span[0])}\u2013${clock(span[1])}`, lengthText(span)].join(DOT) : "",
-    sim: recording.sim ? t.conn.sim : null, vin: null,
+    sim: recording.sim ? t.conn.sim : null,
+    // only what the recording itself says: the car now connected may be another
+    vin: data.vin ? `${t.conn.vin} ${data.vin}` : null,
     panels, span, pinned, locale: t.locale,
     deviation: deviationLine(t.picture, panels, t.locale),
     footLeft: [recording.name, sampleText(recording, t.locale)].filter(Boolean).join(DOT),
