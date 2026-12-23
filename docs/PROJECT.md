@@ -141,6 +141,18 @@ library are left out). It is fetched by `npx` when run and is no part of the bui
   middle of the lowest and the highest approved, left empty when they are more
   than 60 kg apart. That the variant is the type code was checked on a handful of
   types, among them one read from a car.
+- `timers`: how long the car took through a few usual ranges of road speed in a
+  recording: 0 to 100, 80 to 120 and 100 to 200 km/h. The moment a speed was passed
+  is placed between two rows in proportion, so a time is good to a few tenths of a
+  second. A run begins where the speed last left its start. It ends without a
+  time when rows are more than a second apart or their time does not move forward,
+  when the speed falls more than 2 km/h under its highest, or when it stays under
+  its highest for more than three seconds, so ordinary driving is not timed. For
+  each range the analysis reply carries the best run in `timers`, with `pull`
+  saying whether the pedal was down for all of it, counted from the first row the
+  car was past the start in; a run that was goes before a quicker one that was
+  not. `pull` is null when the recording has no pedal value. The window does not
+  show these yet.
 - `wheel`: estimates power at the wheels from a recording, from how fast the car
   gained speed inside one gear, for a mass the user gives. Speed is taken from engine
   speed and the gear's ratio, because road speed comes in whole km/h. Rotating parts

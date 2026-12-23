@@ -28,6 +28,7 @@ pub mod serial;
 pub mod session;
 pub mod sim;
 pub mod sweep;
+pub mod timers;
 pub mod transport;
 pub mod uds;
 pub mod versions;

@@ -8,6 +8,7 @@ use crate::i18n::tr;
 use crate::pids::round2;
 use crate::pulls;
 use crate::record::{noted_vin, table_of};
+use crate::timers;
 
 /// Actual is flagged when it is this far from commanded, relative to commanded.
 const GAP_RATIO: f64 = 0.15;
@@ -480,6 +481,8 @@ const DROP_WATCHED: [(&str, &str); 3] = [
     ("maf", "maf_gs"),
 ];
 const SPEED_COLUMN: &str = "rpm";
+/// The car's speed on the road, which the timers are taken from.
+const ROAD_SPEED_COLUMN: &str = "speed_kmh";
 
 // The readings of one column, each with its second; none when the column is absent.
 fn series(table: &Table, name: &str) -> Vec<(f64, f64)> {
@@ -541,6 +544,27 @@ fn pulls_json(table: &Table, charted: &[(&Trace, Vec<Point>)]) -> Value {
         .collect()
 }
 
+/// The best time through each usual range of road speed. A run with the pedal down
+/// for all of it goes first, and `pull` says whether the one given is such a run:
+/// only then does the time mean something.
+fn timers_json(table: &Table) -> Value {
+    let pulls = pulls::find(&series(table, PEDAL_COLUMN));
+    let pulled = |run: &timers::Timed| {
+        // down by the first row past the start: from standstill the clock starts earlier
+        let ends = run.at + run.seconds;
+        let within = |pull: &pulls::Pull| pull.from <= run.moving && ends <= pull.to;
+        pulls.iter().any(within)
+    };
+    let mut timed = timers::json(&timers::find(&series(table, ROAD_SPEED_COLUMN), pulled));
+    // a car that gives no pedal value does not say whether it was down
+    if table.column(PEDAL_COLUMN).is_none() {
+        for run in timed.as_array_mut().into_iter().flatten() {
+            run["pull"] = Value::Null;
+        }
+    }
+    timed
+}
+
 pub fn analyse(csv: &str) -> Result<Value> {
     let table = Table::parse(csv)?;
     let charted: Vec<(&Trace, Vec<Point>)> = TRACES
@@ -561,6 +585,7 @@ pub fn analyse(csv: &str) -> Result<Value> {
         "traces": traces,
         "panels": panels_json(),
         "pulls": pulls_json(&table, &charted),
+        "timers": timers_json(&table),
         "vin": noted_vin(csv),
     }))
 }
@@ -601,6 +626,52 @@ mod tests {
             csv += &format!("x,{t:.3},1,800,200,{},0c80\n", actual(t));
         }
         csv
+    }
+
+    /// Rows every quarter second: two seconds at 70 km/h, up through 80 and 120,
+    /// two seconds at 126, with the pedal as given for each row.
+    fn timed_run(pedal: impl Fn(usize) -> u32) -> Value {
+        // engine speed passes the same figures in the other direction
+        let mut csv = String::from("time,t_s,link,rpm,speed_kmh,pedal_d_pct\n");
+        let climb = [72, 74, 76, 78, 82, 90, 100, 110, 118, 122];
+        let speeds = [&[70; 8][..], &climb[..], &[126; 8][..]].concat();
+        for (i, speed) in speeds.iter().enumerate() {
+            let (t, rpm) = (i as f64 * 0.25, 3000 - speed * 20);
+            csv += &format!("x,{t:.3},1,{rpm},{speed},{}\n", pedal(i));
+        }
+        analyse(&csv).unwrap()["timers"].clone()
+    }
+
+    #[test]
+    fn a_recording_is_timed_by_its_road_speed_and_says_if_the_pedal_was_down() {
+        // 80 is passed between rows 11 and 12, and 120 between rows 16 and 17
+        let run = |pull: bool| {
+            let (seconds, at) = (1.25, 2.88);
+            json!([{ "from": 80.0, "to": 120.0, "seconds": seconds, "at": at, "pull": pull }])
+        };
+        assert_eq!(timed_run(|_| 100), run(true));
+        assert_eq!(timed_run(|_| 20), run(false));
+        // the pedal came down only after the run had begun, or was let go before its end
+        assert_eq!(timed_run(|row| if row < 13 { 20 } else { 100 }), run(false));
+        assert_eq!(timed_run(|row| if row > 15 { 20 } else { 100 }), run(false));
+        // down in the very row the car first moves in still counts from standstill
+        let mut launch = String::from("time,t_s,link,speed_kmh,pedal_d_pct\n");
+        for (i, speed) in [0, 0, 30, 60, 90, 101, 110, 120, 130, 140, 150, 160]
+            .iter()
+            .enumerate()
+        {
+            let pedal = if i < 2 { 10 } else { 100 };
+            launch += &format!("x,{:.3},1,{speed},{pedal}\n", i as f64 * 0.25);
+        }
+        assert_eq!(analyse(&launch).unwrap()["timers"][0]["pull"], json!(true));
+        // a car that gives no pedal value leaves it open
+        let bare = "time,t_s,link,speed_kmh\nx,0.0,1,70\nx,0.25,1,90\nx,0.5,1,125\n";
+        assert_eq!(analyse(bare).unwrap()["timers"][0]["pull"], Value::Null);
+        // a recording without road speed has no times
+        assert_eq!(
+            analyse(&recording(|_| 200.0, 2)).unwrap()["timers"],
+            json!([])
+        );
     }
 
     #[test]
