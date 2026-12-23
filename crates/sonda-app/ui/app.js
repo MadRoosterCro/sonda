@@ -129,7 +129,11 @@ const ACTIONS = {
       kind: () => "secondary",
     },
   ],
-  pids: [{ label: (t) => t.run, command: "read_pids", args: () => ({}) }],
+  pids: [{
+    label: (t) => (state.results.pids ? t.again : t.run),
+    command: "read_pids",
+    args: () => ({}),
+  }],
   record: [
     {
       label: (t) => t.start,

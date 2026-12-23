@@ -125,7 +125,11 @@ function table(headers, rows) {
     const tr = body.appendChild(el("tr"));
     for (const cell of row) {
       const td = tr.appendChild(el("td"));
-      td.append(...(Array.isArray(cell) ? cell : [cell]).filter(Boolean));
+      // a cell that stands for several rows says so and holds its content
+      const tall = cell && cell.rows;
+      if (tall) td.rowSpan = cell.rows;
+      const content = tall ? cell.content : cell;
+      td.append(...(Array.isArray(content) ? content : [content]).filter(Boolean));
     }
   }
   wrap.append(node);
@@ -449,36 +453,56 @@ function renderVersions(t, data, common, actions) {
   ].filter(Boolean);
 }
 
-function signalRow(t, signal) {
-  const sample = signal.values.map((v) => `${v.column} = ${v.value}`).join(", ");
+// The rows of one signal in the wide table: one for each value, with the PID, the
+// name and the raw bytes once, in cells as tall as the group.
+function signalRows(t, signal) {
   const name = [signal.label + " ", signal.verified ? null : status("caution", t.unverified)];
-  const example = el("span", "sd-code wrap", sample);
-  return [code("0x" + signal.pid), name, example, code(signal.raw, true)];
+  const sample = (value) => el("span", "sd-code wrap", `${value.column} = ${value.value}`);
+  const samples = signal.values.map(sample);
+  const rows = Math.max(samples.length, 1);
+  const tall = (content) => ({ rows, content });
+  const first = [
+    tall(code("0x" + signal.pid)), tall(name), samples[0] || "", tall(code(signal.raw, true)),
+  ];
+  return [first, ...samples.slice(1).map((sample) => [sample])];
 }
 
-// One value of a signal for the stacked list: the name and the value with its unit,
-// under them the PID and the raw bytes. A PID of several values names each one.
-function stackedValue(t, signal, value, locale) {
+// One value of a signal for the stacked list: the name and the sample with its unit,
+// under them `id`, and the raw bytes unless the group above says them.
+function stackedValue(t, signal, value, id, locale) {
   const item = el("li");
   const name = el("span", "sd-vals__n", signal.label + " ");
   if (!signal.verified) name.append(status("caution", t.unverified));
   const figure = el("span", "sd-vals__v", formatNumber(value.value, locale));
   if (value.unit) figure.append(el("span", "", value.unit));
-  const several = signal.values.length > 1;
-  const id = several ? `0x${signal.pid}${DOT}${value.column}` : `0x${signal.pid}`;
-  item.append(name, figure, el("span", "sd-vals__id", id), el("span", "sd-vals__raw", signal.raw));
+  const raw = id === value.column ? el("span") : el("span", "sd-vals__raw", signal.raw);
+  item.append(name, figure, el("span", "sd-vals__id", id), raw);
   return item;
+}
+
+// The rows of one signal in the stacked list. A PID of several values has a row for
+// the group, with the PID and the raw bytes once, and under it a row for each value.
+function stackedSignal(t, signal, locale) {
+  const pid = `0x${signal.pid}`;
+  if (signal.values.length <= 1) {
+    // answered but not understood: the raw answer is still worth a row
+    const value = signal.values[0] || { value: NaN, column: "" };
+    const id = [pid, value.column].filter(Boolean).join(DOT);
+    return [stackedValue(t, signal, value, id, locale)];
+  }
+  const group = el("li", "sd-vals__group");
+  const count = formatNumber(signal.values.length, locale);
+  group.append(
+    el("span", "sd-vals__id", t.several(pid, count)), el("span", "sd-vals__raw", signal.raw),
+  );
+  return [group, ...signal.values.map((v) => stackedValue(t, signal, v, v.column, locale))];
 }
 
 // The values in a narrow window: stacked, nothing to scroll sideways.
 function stackedValues(t, signals, locale) {
   const list = el("ul", "sd-vals");
   list.setAttribute("aria-label", t.listLabel);
-  for (const signal of signals) {
-    // answered but not understood: the raw answer is still worth a row
-    const values = signal.values.length ? signal.values : [{ value: NaN, column: "" }];
-    list.append(...values.map((value) => stackedValue(t, signal, value, locale)));
-  }
+  for (const signal of signals) list.append(...stackedSignal(t, signal, locale));
   const pane = el("section", "sd-pane");
   pane.append(list);
   return pane;
@@ -486,7 +510,7 @@ function stackedValues(t, signals, locale) {
 
 function renderPids(t, data, common, actions) {
   if (!data.engine) return [panel(el("h3", "", t.noEngine))];
-  const rows = data.signals.map((s) => signalRow(t, s));
+  const rows = data.signals.flatMap((s) => signalRows(t, s));
   const absent = data.missing.map((p) => `0x${p.pid} ${p.label}`);
   const wide = table(["PID", t.value, t.sample, t.raw], rows);
   return [

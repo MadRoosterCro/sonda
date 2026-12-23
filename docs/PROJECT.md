@@ -143,18 +143,25 @@ App:
   and actual. Colours are read from the tokens and the charts are redrawn when the
   theme changes. There is no state band above the panels, because a recording holds
   no gear or full-throttle state to show there.
-  A recording is charted in seven panels of a fixed order, which the core names
-  (`PANELS` in `analysis.rs`): boost pressure, torque, rail pressure, engine speed,
-  positions (pedal, EGR and turbo vanes, which share percent), air flow and speed.
-  Values share a panel only when they share a unit; the second and third line of a
-  panel have their own colour and end mark, and are named where they end. At most four
-  panels are chosen, the first four until the user chooses otherwise in the "Panels"
-  menu in the head of the chart (`ui/panels.js`, the design system's `PanelPicker`);
-  the choice is a setting and holds for every recording. A panel the recording has no
-  values for is offered but cannot be ticked. The screen draws the first two chosen
-  panels and the large view all of them. Torque is charted in percent, as the car gives
-  it. The intake pressure is in no panel and is charted only live. The estimate of
-  power is a chart of its own above the panels, and the first panel of the large view.
+  A recording is charted in eight panels of a fixed order, which the core names
+  (`PANELS` in `analysis.rs`): power at the wheels, boost pressure with the intake
+  pressure as its second line, torque, engine speed, rail pressure, positions (pedal,
+  EGR and turbo vanes, which share percent), air flow and speed. Values share a panel
+  only when they share a unit; the second and third line of a panel have their own
+  colour and end mark, and are named where they end. The power is an estimate, and its
+  panel and its line always say so. At most four panels are shown, the first four
+  until the user chooses otherwise in the "Panels" menu in the head of the chart
+  (`ui/panels.js`, the design system's `PanelPicker`); the choice is a setting and
+  holds for every recording. A panel in which the recording has a deviation is shown
+  by itself for that recording, in place of the last shown panel without one when four
+  are on, and the stored choice is not changed. The user can turn it off for that
+  recording; the text of the deviation under the chart then offers to show it. The
+  last shown panel cannot be turned off. A panel the recording has no values for is
+  offered but cannot be ticked, and when it has none of the shown ones the chart says
+  so and points to the menu. The screen draws two of the shown panels the recording
+  has values for, those with a deviation first, and the large view all of them. The
+  first choice of the version before, which every save wrote down, is read as none.
+  Torque is charted in percent, as the car gives it.
   Every deviation is also written as text under the chart, whichever panels are drawn.
   The icon button in the head (and the F key, or a double click) makes the charts
   large, as the design system's `ScreenGrafVeliki` sets out: the panels over the
@@ -189,7 +196,7 @@ App:
   the connection check or the fault read gave it, every fault whatever the filter,
   the software dates with the verdict, and of the open recording the summary and up
   to three charts of the largest deviations, hatched. Mileage and a "logged at" column
-  are not printed because Sonda does not read them. With "Hide the VIN" on, the page
+  are not printed because Sonda does not read them. With "Hide VIN" on, the page
   has the VIN as the core masks it and says so under the vehicle's data; it prints no
   module serial numbers and no file names. The page is not broken into sheets by the
   app: the design system's stylesheet asks for "n / m" through `@page` margin boxes,
@@ -203,8 +210,9 @@ App:
   connection bar. That the car is simulated is then said in a bar of its own
   (`sd-simbar`) under the top bar, on every screen. Tables are stacked there and never
   scroll sideways: the live values become a list (`sd-vals`) of name and value with
-  its unit, over the PID and the raw bytes, one row per value; the sample column is
-  left out. The unit comes from the column's name (`pids::unit_of`).
+  its unit, over the PID with the column and the raw bytes, one row per value. A PID
+  of several values has a row for the group with the PID and the bytes once, in the
+  list and in the wide table. The unit comes from the column's name (`pids::unit_of`).
 - Shell: navigation on the left with Settings at the bottom, the connection bar on
   top. All settings are on the Settings view (Cmd+, or Ctrl+,). The window uses an
   overlay title bar on macOS and gets the theme's background colour before the page
@@ -247,7 +255,7 @@ App:
   `08` or `123E45` stays text. A programming date from a software list that was not
   understood goes into the note, not the date column. When the engine module did not
   answer, the last row says the read is incomplete. The chassis number follows the
-  "Hide the VIN" setting, as in the other files. Live values were not saved at all
+  "Hide VIN" setting, as in the other files. Live values were not saved at all
   before; they are shown also when the table cannot be saved.
 - Saved row: under each of these results a quiet row says when the read was saved and
   names the table, with "Show in folder". There is no export button: saving is

@@ -409,28 +409,122 @@ test("names of lines that end close together are moved apart, in their order", (
   assert.deepEqual(plain(spread([52, 50, 51], 10)), [70, 50, 60]);
 });
 
-test("the chosen panels are drawn in their order, only where the recording has them", () => {
+// A trace as the core sends it, as far as the panels look at it.
+function traceOf(id, gaps = []) {
+  return { id, gaps };
+}
+
+const PANEL_DATA = {
+  panels: [
+    { id: "power", unit: "kW", traces: ["wheel_power"], estimate: true },
+    { id: "boost", unit: "kPa", traces: ["boost", "map"], estimate: false },
+    { id: "torque", unit: "%", traces: ["torque"], estimate: false },
+    { id: "rpm", unit: "rpm", traces: ["rpm"], estimate: false },
+    { id: "positions", unit: "%", traces: ["pedal", "egr", "vgt"], estimate: false },
+    { id: "speed", unit: "km/h", traces: ["speed"], estimate: false },
+  ],
+  power: { trace: traceOf("wheel_power") },
+  traces: [
+    traceOf("egr", [{ from: 1, to: 3 }]), traceOf("boost"), traceOf("pedal"), traceOf("rpm"),
+    traceOf("torque"),
+  ],
+};
+
+test("the panels of a recording hold its traces, the estimate and whether one deviates", () => {
   const t = ui("STRINGS").hr.analysis;
-  const data = {
-    panels: [
-      { id: "boost", unit: "kPa", traces: ["boost"] },
-      { id: "positions", unit: "%", traces: ["pedal", "egr", "vgt"] },
-      { id: "speed", unit: "km/h", traces: ["speed"] },
-    ],
-    traces: [{ id: "egr" }, { id: "boost" }, { id: "pedal" }],
-  };
-  const panels = ui("recordingPanels")(t, data);
-  assert.deepEqual(panels.map((panel) => panel.label), ["Tlak punjenja", "Položaji", "Brzina"]);
-  assert.deepEqual(plain(panels[1].traces), [{ id: "pedal" }, { id: "egr" }]);
-  const drawn = (picks, limit) => ui("drawnPanels")(panels, picks, limit).map((one) => one.id);
-  assert.deepEqual(drawn(["boost", "positions", "speed"], 4), ["boost", "positions"]);
-  assert.deepEqual(drawn(["positions", "boost"], 1), ["boost"]);
-  // a chosen panel the recording lacks keeps its place: no other is drawn for it
-  assert.deepEqual(drawn(["positions", "speed"], 2), ["positions"]);
-  const lacking = ui("recordingPanels")(t, { ...data, traces: [{ id: "egr" }] });
-  const first = ui("drawnPanels")(lacking, ["boost", "positions"], 1);
-  assert.deepEqual(plain(first), []);
+  const panels = ui("recordingPanels")(t, PANEL_DATA);
+  const labels = ["Snaga na kotačima", "Tlak punjenja", "Moment", "Okretaji", "Položaji"];
+  assert.deepEqual(panels.map((panel) => panel.label), [...labels, "Brzina"]);
+  assert.deepEqual(panels[4].traces.map((trace) => trace.id), ["pedal", "egr"]);
+  const loud = panels.filter((panel) => panel.deviates).map((panel) => panel.id);
+  assert.deepEqual(loud, ["positions"]);
+  // the estimate is said by the panel and by its line, and by no other
+  assert.equal(panels[0].traces[0].estimate, true);
+  assert.equal(panels[1].traces[0].estimate, false);
+  assert.equal(ui("lineName")(t, panels[0].traces[0]), "procjena");
+  assert.equal(ui("lineName")(t, panels[1].traces[0]), t.actual);
   const note = ui("panelNote");
-  assert.equal(note(t, panels[0]), "kPa \u00b7 stvarno i zadano");
-  assert.equal(note(t, panels[2]), "km/h \u00b7 nema u ovoj snimci");
+  assert.equal(note(t, panels[0]), "kW \u00b7 procjena iz ubrzanja");
+  assert.equal(note(t, panels[5]), "km/h \u00b7 nema u ovoj snimci");
+});
+
+test("a panel with a deviation is on by itself and leaves the stored choice alone", () => {
+  const t = ui("STRINGS").hr.analysis;
+  const panels = ui("recordingPanels")(t, PANEL_DATA);
+  const shown = (picks, dismissed = []) => plain(ui("shownPicks")(panels, picks, dismissed));
+  assert.deepEqual(shown(["boost"]), ["boost", "positions"]);
+  // four on already: it takes the place of the last one without a deviation
+  const four = ["power", "boost", "torque", "rpm"];
+  assert.deepEqual(shown(four), ["power", "boost", "torque", "positions"]);
+  assert.deepEqual(four, ["power", "boost", "torque", "rpm"]);
+  // turned off for this recording, it stays off and nothing is replaced
+  assert.deepEqual(shown(four, ["positions"]), four);
+  assert.deepEqual(shown(["positions", "boost"], ["positions"]), ["boost"]);
+  const calm = ui("recordingPanels")(t, { ...PANEL_DATA, traces: [traceOf("boost")] });
+  assert.deepEqual(plain(ui("shownPicks")(calm, four, [])), four);
+});
+
+test("four deviating panels leave no room for a fifth", () => {
+  const ids = ["power", "boost", "torque", "rpm", "rail"];
+  const panels = ids.map((id) => ({ id, deviates: true, traces: [traceOf(id)] }));
+  const shown = plain(ui("shownPicks")(panels, ["power", "boost", "torque", "rpm"], []));
+  assert.deepEqual(shown, ["power", "boost", "torque", "rpm"]);
+});
+
+test("the shown panels are drawn in their order, the deviating one among the first", () => {
+  const t = ui("STRINGS").hr.analysis;
+  const panels = ui("recordingPanels")(t, PANEL_DATA);
+  const drawn = (shown, limit) => ui("drawnPanels")(panels, shown, limit).map((one) => one.id);
+  const all = ["power", "boost", "positions", "speed"];
+  assert.deepEqual(drawn(all, 4), ["power", "boost", "positions"]);
+  assert.deepEqual(drawn(["power", "boost", "torque", "positions"], 2), ["power", "positions"]);
+  assert.deepEqual(drawn(["boost", "torque"], 1), ["boost"]);
+  // a shown panel the recording lacks takes no place from one it has
+  const bare = ui("recordingPanels")(t, { ...PANEL_DATA, power: null, traces: [traceOf("rpm")] });
+  const few = ui("drawnPanels")(bare, ["power", "boost", "rpm"], 1).map((one) => one.id);
+  assert.deepEqual(few, ["rpm"]);
+  assert.deepEqual(drawn(["speed"], 4), []);
+});
+
+test("a tick changes the stored choice, or only this recording for a deviating panel", () => {
+  const toggled = (panel, chart) => plain(ui("toggledPanel")(panel, chart));
+  const calm = { id: "rpm", deviates: false };
+  const loud = { id: "positions", deviates: true };
+  const chart = { picks: ["boost", "rpm"], dismissed: [], shown: ["boost", "rpm", "positions"] };
+  assert.deepEqual(toggled(calm, chart), { picks: ["boost"], dismissed: [] });
+  assert.deepEqual(toggled(loud, chart), { picks: ["boost", "rpm"], dismissed: ["positions"] });
+  const off = { picks: ["boost"], dismissed: ["positions"], shown: ["boost"] };
+  assert.deepEqual(toggled(loud, off), { picks: ["boost"], dismissed: [] });
+  assert.deepEqual(toggled(calm, off), { picks: ["boost", "rpm"], dismissed: ["positions"] });
+  // a stored deviating panel that is turned off and on again stays in the choice
+  const both = ["boost", "positions"];
+  const kept = { picks: both, dismissed: [], shown: both };
+  assert.deepEqual(toggled(loud, kept), { picks: both, dismissed: ["positions"] });
+  const again = { picks: both, dismissed: ["positions"], shown: ["boost"] };
+  assert.deepEqual(toggled(loud, again), { picks: both, dismissed: [] });
+});
+
+test("room made in a full menu is not taken by the panel that had given way", () => {
+  const toggled = (panel, chart) => plain(ui("toggledPanel")(panel, chart));
+  const picks = ["power", "boost", "torque", "rpm"];
+  const chart = { picks, dismissed: [], shown: ["power", "boost", "torque", "positions"] };
+  const less = toggled({ id: "torque", deviates: false }, chart);
+  assert.deepEqual(less, { picks: ["power", "boost", "rpm"], dismissed: ["rpm"] });
+  // a fifth choice takes the place of the one turned off here
+  const full = { picks, dismissed: ["rpm"], shown: ["power", "boost", "torque"] };
+  const more = toggled({ id: "speed", deviates: false }, full);
+  assert.deepEqual(more.picks, ["power", "boost", "torque", "speed"]);
+});
+
+test("the last panel shown, and the last one chosen, cannot be turned off", () => {
+  const locked = ui("panelLocked");
+  const boost = { id: "boost" };
+  const both = ["boost", "positions"];
+  assert.equal(locked(boost, { picks: ["boost", "rpm"], shown: ["boost", "rpm"] }), false);
+  assert.equal(locked(boost, { picks: ["boost", "rpm"], shown: ["boost"] }), true);
+  assert.equal(locked(boost, { picks: ["boost"], shown: both }), true);
+  assert.equal(locked({ id: "positions" }, { picks: ["boost"], shown: both }), false);
+  // turning off a deviating panel leaves the choice, so the only chosen one may go
+  const loud = { id: "boost", deviates: true };
+  assert.equal(locked(loud, { picks: ["boost"], shown: both }), false);
 });

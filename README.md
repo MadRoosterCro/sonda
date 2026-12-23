@@ -115,7 +115,7 @@ reaches the network. See `crates/sonda-core/src/safety.rs`.
 
 ## Privacy
 
-Reports and recordings contain your VIN unless you use `--hide-vin`, or "Hide the VIN" in
+Reports and recordings contain your VIN unless you use `--hide-vin`, or "Hide VIN" in
 the window's settings. They stay in the output folder on your computer. Nothing is
 uploaded. Hide the VIN before you share a file or a screenshot.
 

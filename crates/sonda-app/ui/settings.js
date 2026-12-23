@@ -13,13 +13,20 @@ const LIVE_WINDOW = 120;
 
 // The panels of the analysis chart in their fixed order, as the core names them, how
 // many can be shown at once, and the first ones, which are shown until chosen otherwise.
-const PANEL_IDS = ["boost", "torque", "rail", "rpm", "positions", "air", "speed"];
+const PANEL_IDS = ["power", "boost", "torque", "rpm", "rail", "positions", "air", "speed"];
 const PANEL_MAX = 4;
 
-// A stored choice of panels made safe: known ones, once each, in the fixed order.
+// The first choice before the power estimate became a panel. Every save wrote it
+// down, so it is read as no choice, not as one the user made.
+const PANELS_BEFORE = ["boost", "torque", "rail", "rpm"];
+
+// A stored choice of panels made safe: known ones, once each, in the fixed order,
+// and never none.
 function panelsOf(value) {
-  if (!Array.isArray(value)) return PANEL_IDS.slice(0, PANEL_MAX);
-  return PANEL_IDS.filter((id) => value.includes(id)).slice(0, PANEL_MAX);
+  const known = Array.isArray(value) ? PANEL_IDS.filter((id) => value.includes(id)) : [];
+  const former = known.length === PANELS_BEFORE.length
+    && PANELS_BEFORE.every((id) => known.includes(id));
+  return (known.length && !former ? known : PANEL_IDS).slice(0, PANEL_MAX);
 }
 
 function liveViewOf(value) {

@@ -8,7 +8,7 @@ const [tidyIp, validIp, cleanSettings] = ["tidyIp", "validIp", "cleanSettings"].
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 const NO_CAR = { massKg: null, ratedKw: null, car: null };
-const FIRST_PANELS = ["boost", "torque", "rail", "rpm"];
+const FIRST_PANELS = ["power", "boost", "torque", "rpm"];
 
 test("an address is four plain numbers up to 255, or empty for automatic", () => {
   assert.equal(validIp(""), true);
@@ -167,8 +167,15 @@ test("a stored choice of panels keeps known ones, once, in the fixed order, four
   assert.deepEqual(plain(ui("panelsOf")(null)), FIRST_PANELS);
   assert.deepEqual(plain(ui("panelsOf")("boost")), FIRST_PANELS);
   assert.deepEqual(plain(ui("panelsOf")(["speed", "x", "boost", "boost"])), ["boost", "speed"]);
-  assert.deepEqual(plain(ui("panelsOf")([])), []);
+  // a choice of none would leave the chart with nothing to turn on from
+  assert.deepEqual(plain(ui("panelsOf")([])), FIRST_PANELS);
+  assert.deepEqual(plain(ui("panelsOf")(["x"])), FIRST_PANELS);
+  // the first choice of before was written by every save and is nobody's choice
+  assert.deepEqual(plain(ui("panelsOf")(["rpm", "rail", "torque", "boost"])), FIRST_PANELS);
+  assert.deepEqual(plain(ui("panelsOf")(["rail", "torque", "boost"])), ["boost", "torque", "rail"]);
+  const wider = ["boost", "torque", "rail", "rpm", "speed"];
+  assert.deepEqual(plain(ui("panelsOf")(wider)), ["boost", "torque", "rpm", "rail"]);
   const all = ["speed", "air", "positions", "rpm", "rail"];
-  assert.deepEqual(plain(ui("panelsOf")(all)), ["rail", "rpm", "positions", "air"]);
+  assert.deepEqual(plain(ui("panelsOf")(all)), ["rpm", "rail", "positions", "air"]);
   assert.deepEqual(plain(ui("cleanSettings")({ panels: ["air"] }).panels), ["air"]);
 });

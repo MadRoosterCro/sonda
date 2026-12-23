@@ -394,6 +394,11 @@ html { color-scheme: light dark; } html[data-theme="light"] { color-scheme: ligh
 .sd-vals__raw { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
 .sd-intro { font: 400 15px/22px var(--font-sans); color: var(--ink-muted); max-width: 60ch; margin: 0; }
 
+.sd-vals li.sd-vals__group { min-height: 0; padding-top: var(--space-2); padding-bottom: var(--space-1); background: var(--surface-raised); }
+.sd-vals li.sd-vals__group + li { border-top: 0; }
+.sd-trace__empty { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-6) var(--space-4); text-align: center; font: 400 13px/18px var(--font-sans); color: var(--ink-muted); border-top: 1px solid var(--line); }
+.sd-trace__empty b { font: 600 15px/22px var(--font-sans); color: var(--ink); }
+
 @media (prefers-contrast: more) {
   .sd-readout, .sd-faults, .sd-conn, .sd-trace, .sd-steps, .sd-group, .sd-seg, .sd-pane, .sd-dialog { border-color: var(--line-strong); }
   .sd-faults td, .sd-row, .sd-steps li + li { border-top-color: var(--line-strong); }

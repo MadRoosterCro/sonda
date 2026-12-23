@@ -134,17 +134,29 @@ const TRACES: &[Trace] = &[
 /// The panels a recording is charted in, in the order they are offered, and the
 /// traces of each. Traces share a panel only when they share a unit.
 const PANELS: &[(&str, &[&str])] = &[
-    ("boost", &["boost"]),
+    ("power", &[POWER.id]),
+    ("boost", &["boost", "map"]),
     ("torque", &["torque"]),
-    ("rail", &["rail"]),
     ("rpm", &["rpm"]),
+    ("rail", &["rail"]),
     ("positions", &["pedal", "egr", "vgt"]),
     ("air", &["maf"]),
     ("speed", &["speed"]),
 ];
 
+/// The estimate of power at the wheels. It is worked out, not read: no column of a
+/// recording holds it.
+const POWER: Trace = single(
+    "wheel_power",
+    "Power at the wheels (estimate)",
+    "Snaga na kotačima (procjena)",
+    "kW",
+    "",
+);
+
 fn trace_named(id: &str) -> Option<&'static Trace> {
-    TRACES.iter().find(|trace| trace.id == id)
+    let all = TRACES.iter().chain(std::iter::once(&POWER));
+    all.into_iter().find(|trace| trace.id == id)
 }
 
 // Every panel with its unit and its traces, whether a recording has them or not.
@@ -154,7 +166,8 @@ fn panels_json() -> Value {
             .first()
             .and_then(|id| trace_named(id))
             .map(|t| t.unit);
-        json!({ "id": id, "unit": unit, "traces": traces })
+        let estimate = traces.contains(&POWER.id);
+        json!({ "id": id, "unit": unit, "traces": traces, "estimate": estimate })
     });
     Value::Array(panels.collect())
 }
@@ -307,13 +320,6 @@ fn trace_json(trace: &Trace, points: &[Point]) -> Value {
 /// The charts a recording can give. Values the car did not provide are left out.
 /// The chart of estimated power at the wheels, from `(time, kW)` points.
 pub(crate) fn power_trace(points: &[(f64, f64)]) -> Value {
-    const POWER: Trace = single(
-        "wheel_power",
-        "Power at the wheels (estimate)",
-        "Snaga na kotačima (procjena)",
-        "kW",
-        "",
-    );
     let points: Vec<Point> = points.iter().map(|p| (p.0, p.1, None)).collect();
     trace_json(&POWER, &points)
 }
@@ -373,11 +379,13 @@ mod tests {
             assert!(units.windows(2).all(|pair| pair[0] == pair[1]), "{panel}");
         }
         let panels = panels_json();
-        assert_eq!(
-            panels[0],
-            json!({ "id": "boost", "unit": "kPa", "traces": ["boost"] })
-        );
-        assert_eq!(panels[4]["traces"], json!(["pedal", "egr", "vgt"]));
+        let power = json!({
+            "id": "power", "unit": "kW", "traces": ["wheel_power"], "estimate": true,
+        });
+        assert_eq!(panels[0], power);
+        assert_eq!(panels[1]["traces"], json!(["boost", "map"]));
+        assert_eq!(panels[1]["estimate"], false);
+        assert_eq!(panels[5]["traces"], json!(["pedal", "egr", "vgt"]));
         assert_eq!(panels.as_array().unwrap().len(), PANELS.len());
     }
 

@@ -20,6 +20,8 @@ function newShelf() {
     token: 0,
     // Bumped when the charts to show have changed.
     version: 0,
+    // The panels turned off for one recording: its name and their ids.
+    dismissed: null,
     // Whether the charts of the open recording fill the content area.
     large: false,
   };
@@ -132,7 +134,7 @@ function drawSide() {
   const data = state.results.analysis;
   const ready = Boolean(recording && data && data.name === recording.name);
   const key = JSON.stringify(
-    [t.locale, recording, shelf.slow, shelf.error, ready ? shelf.version : null, chosenPanels()],
+    [t.locale, recording, shelf.slow, shelf.error, ready ? shelf.version : null, panelsKey()],
   );
   if (key === nodes.sideKey) return;
   nodes.sideKey = key;
@@ -172,6 +174,18 @@ function chosenPanels() {
   return panelsOf(state.settings.panels);
 }
 
+// The panels the user turned off for the open recording. Another recording starts
+// from the stored choice again.
+function dismissedPanels() {
+  const kept = state.shelf.dismissed;
+  return kept && kept.name === state.recording ? kept.ids : [];
+}
+
+// Changes whenever the panels to draw may have.
+function panelsKey() {
+  return JSON.stringify([chosenPanels(), dismissedPanels()]);
+}
+
 // What the head of the charts of `recording` needs: the title, the size, the chosen
 // panels and what its controls do.
 function chartControls(t, recording, large) {
@@ -179,9 +193,14 @@ function chartControls(t, recording, large) {
     title: titleText(t.shelf, startOf(recording.name), t.locale),
     large,
     picks: chosenPanels(),
+    dismissed: dismissedPanels(),
+    shown: shownPicks(
+      recordingPanels(t.analysis, state.results.analysis), chosenPanels(), dismissedPanels(),
+    ),
     resize: () => setLarge(!large),
-    choose: (picks, focusId) => {
-      state.settings.panels = picks;
+    choose: (choice, focusId) => {
+      state.settings.panels = choice.picks;
+      state.shelf.dismissed = { name: recording.name, ids: choice.dismissed };
       saveSettings();
       mountShelf();
       const focus = byId(focusId) || byId("panels-open");
@@ -206,7 +225,7 @@ function sizeControl() {
 
 function mountLarge(open) {
   const t = strings();
-  const key = [open.name, state.shelf.version, state.settings.lang, chosenPanels()].join("|");
+  const key = [open.name, state.shelf.version, state.settings.lang, panelsKey()].join("|");
   const shown = byId("result").querySelector(".sd-trace--expanded");
   // drawn already: the cursor and the place in the list of deviations are kept
   if (shown && key === shelfNodes.largeKey) return;

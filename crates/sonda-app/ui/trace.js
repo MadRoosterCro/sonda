@@ -132,6 +132,12 @@ function lastX(plot, trace) {
   return plot.valToPos(trace.t[index], "x", true);
 }
 
+// What the one line of a panel is called where it ends. A value that is worked out
+// and not read always says so.
+function lineName(t, trace) {
+  return trace.estimate ? t.estimate : t.actual;
+}
+
 // Names the lines where they end, in place of a legend. Close ends are moved apart.
 function drawLabels(plot, t, trace, colors, locale) {
   const ratio = window.devicePixelRatio || 1;
@@ -158,7 +164,7 @@ function drawLabels(plot, t, trace, colors, locale) {
   const newest = `${formatNumber(lastValue(trace.actual), locale)} ${trace.unit}`;
   for (const [y, text, weight, color] of [
     [commanded, t.setpoint, 400, colors.muted],
-    [actual, trace.live ? newest : t.actual, 600, colors.ink],
+    [actual, trace.live ? newest : lineName(t, trace), 600, colors.ink],
   ]) {
     if (y === null) continue;
     ctx.font = `${weight} ${12 * ratio}px ${colors.font}`;
@@ -341,16 +347,6 @@ function chartOptions(t, lines, view, onIndex) {
   };
 }
 
-// What the cursor is over, in words: time, actual and commanded.
-function readingText(t, trace, index, locale) {
-  const value = (v) => `${formatNumber(v, locale)} ${trace.unit}`;
-  const parts = [`${formatNumber(trace.t[index], locale)} s`];
-  if (trace.actual[index] !== null) parts.push(`${t.actual} ${value(trace.actual[index])}`);
-  const commanded = trace.setpoint ? trace.setpoint[index] : null;
-  if (commanded !== null) parts.push(`${t.setpoint} ${value(commanded)}`);
-  return parts.join(" \u00b7 ");
-}
-
 // Builds the chart once its box has a width, and again when the width changes.
 function mountChart(holder, build) {
   const chart = { plot: null, width: 0, build, holder };
@@ -378,7 +374,7 @@ function sweepCharts() {
   liveCharts = liveCharts.filter((entry) => entry.holder.isConnected);
 }
 
-// The deviations again as text, so the finding does not depend on seeing the chart.
+// The deviations of one value as text.
 function gapList(t, trace, locale) {
   const seconds = (v) => formatNumber(Math.round(v * 10) / 10, locale);
   return trace.gaps.map((gap) => {
@@ -414,24 +410,6 @@ function chartHolder(t, panel, view, onTime) {
     return new uPlot(options, chartData(lines), holder);
   });
   return { holder, chart };
-}
-
-// `expand` makes the charts large; a double click on the chart does the same.
-function traceFigure(t, trace, view, expand) {
-  const figure = el("figure", "sd-trace");
-  const reading = el("div", "sd-code sd-code--muted reading", t.hover);
-  const head = el("div", "sd-trace__head");
-  const title = el("span", "sd-trace__title", `${trace.label} \u00b7 ${trace.unit}`);
-  const flag = trace.gaps.length ? status("danger", t.deviates) : null;
-  head.append(...[title, flag, sizeButton(t, "expand", expand)].filter(Boolean));
-  const onTime = (time) => {
-    const index = time === null ? -1 : trace.t.indexOf(time);
-    reading.textContent = index < 0 ? t.hover : readingText(t, trace, index, view.locale);
-  };
-  const { holder } = chartHolder(t, soloPanel(trace), view, onTime);
-  holder.addEventListener("dblclick", expand);
-  figure.append(head, reading, holder, ...gapList(t, trace, view.locale));
-  return figure;
 }
 
 // What the cursor is over, one chip for each line of each panel, after the time.
@@ -541,7 +519,8 @@ function stackedPanels(t, shown, view, onTime) {
   const roomy = { ...view, room: named ? NAME_ROOM : LABEL_ROOM };
   const charts = shown.map((panel) => {
     const { holder, chart } = chartHolder(t, panel, roomy, onTime);
-    panels.append(el("div", "label muted", `${panel.label}${DOT}${panel.unit}`), holder);
+    const title = [panel.label, panel.unit, panel.estimate ? t.estimate : null];
+    panels.append(el("div", "label muted", title.filter(Boolean).join(DOT)), holder);
     return chart;
   });
   return { panels, charts };
@@ -579,15 +558,17 @@ function largeControls(t, traces, locale, cursor) {
 // size, the chosen panels and what the controls do.
 function panelFigure(t, data, common, chart) {
   const all = recordingPanels(t, data);
-  const chosen = drawnPanels(all, chart.picks, chart.large ? PANEL_MAX : PANELS_SMALL);
-  const power = chart.large && data.power && data.power.trace;
-  const shown = power ? [soloPanel(power), ...chosen] : chosen;
+  const shown = drawnPanels(all, chart.shown, chart.large ? PANEL_MAX : PANELS_SMALL);
   const traces = shown.flatMap((panel) => panel.traces);
   const view = { locale: common.locale, span: sharedSpan(shownTraces(data)) };
   const figure = el("figure", chart.large ? "sd-trace sd-trace--expanded" : "sd-trace");
   const head = el("div", "sd-trace__head");
   const size = sizeButton(t, chart.large ? "collapse" : "expand", chart.resize);
   head.append(el("span", "sd-trace__title", chart.title), panelPicker(t, all, chart), size);
+  if (!shown.length) {
+    figure.append(head, emptyPanels(t));
+    return figure;
+  }
   const readrow = el("div", "sd-readrow");
   const cursor = { time: null, pinned: null };
   cursor.show = (at) => {
@@ -630,6 +611,21 @@ function verdict(t, traces, flagged) {
   return compared === traces.length ? t.clean : t.cleanSome(compared, traces.length);
 }
 
+// Every deviation again as text, whichever panels are drawn, so the finding does not
+// depend on seeing the chart. A panel that is off offers to be shown.
+function gapsTold(t, data, common, chart) {
+  return recordingPanels(t, data).filter((panel) => panel.deviates).flatMap((panel) => {
+    const told = panel.traces.flatMap((trace) => gapList(t, trace, common.locale));
+    // offered only where the user turned it off; four other deviations leave no room
+    if (chart.shown.includes(panel.id) || !chart.dismissed.includes(panel.id)) return told;
+    const show = () => chart.choose(
+      { picks: chart.picks, dismissed: chart.dismissed.filter((id) => id !== panel.id) },
+      "panels-open",
+    );
+    return [...told, smallButton("ghost", t.showOnChart, show, null, `panel-show-${panel.id}`)];
+  });
+}
+
 // `chart` is what `panelFigure` takes: the title, the chosen panels, the controls.
 function renderAnalysis(t, data, common, chart) {
   const seconds = formatNumber(Math.round(data.duration_s), common.locale);
@@ -652,13 +648,8 @@ function renderAnalysis(t, data, common, chart) {
   const rule = el("p", "note", t.rule);
   const power = powerPanel(t, data, common.locale);
   if (!data.traces.length) return [summary, rule, power, panel(el("h3", "", t.noTraces))];
-  const view = { locale: common.locale, span: sharedSpan(shownTraces(data)) };
-  const drawn = data.power && data.power.trace;
-  const estimate = drawn ? traceFigure(t, drawn, view, chart.resize) : null;
-  // every deviation again as text, whichever panels are drawn
-  const told = data.traces.flatMap((trace) => gapList(t, trace, common.locale));
-  return [summary, rule, power, estimate, panelFigure(t, data, common, chart), ...told]
-    .filter(Boolean);
+  const charts = panelFigure(t, data, common, chart);
+  return [summary, rule, power, charts, ...gapsTold(t, data, common, chart)].filter(Boolean);
 }
 
 // What the estimate says, or why there is none: a title, the share of the expected

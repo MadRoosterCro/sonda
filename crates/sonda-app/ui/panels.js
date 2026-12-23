@@ -4,22 +4,47 @@
 // How many of the chosen panels the screen draws. The large view draws them all.
 const PANELS_SMALL = 2;
 
-// Every panel the core names, with its name and the traces this recording has for it.
+// Every panel the core names, with its name, the traces this recording has for it
+// and whether one of them has a marked deviation.
 function recordingPanels(t, data) {
-  return data.panels.map((panel) => ({
-    id: panel.id, unit: panel.unit, label: t.panelNames[panel.id],
-    detail: t.panelDetails[panel.id] || null,
-    traces: panel.traces
-      .map((id) => data.traces.find((trace) => trace.id === id))
-      .filter(Boolean),
-  }));
+  const traces = shownTraces(data);
+  return data.panels.map((panel) => {
+    const own = panel.traces
+      .map((id) => traces.find((trace) => trace.id === id))
+      .filter(Boolean)
+      .map((trace) => ({ ...trace, estimate: panel.estimate }));
+    return {
+      id: panel.id, unit: panel.unit, estimate: panel.estimate, traces: own,
+      label: t.panelNames[panel.id], detail: t.panelDetails[panel.id] || null,
+      deviates: own.some((trace) => trace.gaps.length > 0),
+    };
+  });
 }
 
-// The chosen panels the recording has values for, `limit` at most. A panel that is
-// chosen but not in the recording is left out, and no other takes its place.
-function drawnPanels(panels, picks, limit) {
-  const chosen = panels.filter((panel) => picks.includes(panel.id)).slice(0, limit);
-  return chosen.filter((panel) => panel.traces.length);
+// The panels shown for one recording: the user's choice, and every panel with a
+// deviation, which the chart must not keep quiet about. When four are on already,
+// such a panel takes the place of the last one without a deviation. `dismissed` are
+// the panels the user turned off for this recording.
+function shownPicks(panels, picks, dismissed) {
+  const deviating = panels.filter((panel) => panel.deviates).map((panel) => panel.id);
+  let shown = picks.filter((id) => !dismissed.includes(id));
+  for (const id of deviating.filter((one) => !dismissed.includes(one))) {
+    if (shown.includes(id)) continue;
+    const calm = shown.filter((one) => !deviating.includes(one));
+    if (shown.length >= PANEL_MAX && !calm.length) break;
+    if (shown.length >= PANEL_MAX) shown = shown.filter((one) => one !== calm[calm.length - 1]);
+    shown.push(id);
+  }
+  return PANEL_IDS.filter((id) => shown.includes(id));
+}
+
+// The shown panels that are drawn: those the recording has values for, `limit` at
+// most, a panel with a deviation before one without, in the fixed order.
+function drawnPanels(panels, shown, limit) {
+  const on = panels.filter((panel) => shown.includes(panel.id) && panel.traces.length);
+  const calm = on.filter((panel) => !panel.deviates);
+  const first = [...on.filter((panel) => panel.deviates), ...calm].slice(0, limit);
+  return on.filter((panel) => first.includes(panel));
 }
 
 // Under the name of a panel in the menu: its unit, and what it holds or that the
@@ -31,6 +56,36 @@ function panelNote(t, panel) {
 
 function sameChoice(a, b) {
   return a.length === b.length && a.every((id) => b.includes(id));
+}
+
+// What a tick in the menu does to the stored choice and to the panels turned off for
+// this recording. A panel with a deviation is on by itself, so turning it off or on
+// is remembered for the recording only and the stored choice stays as it is.
+function toggledPanel(panel, chart) {
+  const { picks, dismissed, shown } = chart;
+  const back = dismissed.filter((id) => id !== panel.id);
+  if (panel.deviates) {
+    return { picks, dismissed: shown.includes(panel.id) ? [...dismissed, panel.id] : back };
+  }
+  if (shown.includes(panel.id)) {
+    // a chosen panel that gave its place to a deviating one must not take the room made
+    const waiting = picks.filter((id) => !shown.includes(id) && !dismissed.includes(id));
+    return {
+      picks: picks.filter((id) => id !== panel.id), dismissed: [...dismissed, ...waiting],
+    };
+  }
+  // with four chosen, the new one takes the place of those turned off here
+  const full = picks.length >= PANEL_MAX;
+  const kept = full ? picks.filter((id) => !dismissed.includes(id)) : picks;
+  return { picks: panelsOf([...kept, panel.id]), dismissed: back };
+}
+
+// Whether a shown panel has to stay on: the last one shown, or the last one chosen,
+// since a choice of none would leave the next recording with nothing. Turning off a
+// panel with a deviation does not change the choice.
+function panelLocked(panel, chart) {
+  const only = chart.picks.length === 1 && chart.picks[0] === panel.id;
+  return chart.shown.length === 1 || (only && !panel.deviates);
 }
 
 // The menu stays open while its boxes are ticked, though the chart is drawn again.
@@ -45,46 +100,71 @@ function closePanelMenu(wrap, back) {
   if (back) opener.focus();
 }
 
-// One row of the menu: a tick box, the name and what the panel holds.
+// One row of the menu: a tick box, the name and what the panel holds, and beside
+// them that it has a deviation or why it cannot be turned off.
 function panelRow(t, panel, chart) {
   const item = el("li");
   const box = el("input", "sd-check");
   box.type = "checkbox";
   box.id = `panel-${panel.id}`;
-  box.checked = chart.picks.includes(panel.id);
-  const full = chart.picks.length >= PANEL_MAX;
-  // a chosen panel can always be put away, also one this recording does not have
-  box.disabled = !box.checked && (full || !panel.traces.length);
+  box.checked = chart.shown.includes(panel.id);
+  const full = chart.shown.length >= PANEL_MAX;
+  const locked = box.checked && panelLocked(panel, chart);
+  // a shown panel can be put away, also one this recording has no values for
+  box.disabled = locked || (!box.checked && (full || !panel.traces.length));
   box.setAttribute("aria-label", t.showPanel(panel.label));
   if (box.disabled) item.setAttribute("aria-disabled", "true");
-  box.addEventListener("change", () => {
-    chart.choose(panelsOf(togglePick(chart.picks, panel.id, PANEL_MAX)), box.id);
-  });
+  box.addEventListener("change", () => chart.choose(toggledPanel(panel, chart), box.id));
   const name = el("span", "sd-pick__l", panel.label);
   name.append(el("small", "", panelNote(t, panel)));
-  item.append(box, name, el("span"));
+  const aside = el("span");
+  if (panel.deviates) aside.append(status("danger", t.deviation));
+  else if (locked) aside.append(el("span", "caption muted", t.panelLast));
+  item.append(box, name, aside);
   item.addEventListener("click", (event) => {
     if (event.target !== box && !box.disabled) box.click();
   });
   return item;
 }
 
-function panelFoot(t, chart) {
-  const full = chart.picks.length >= PANEL_MAX;
+// Under the list: why no more can be ticked, which panels are on by themselves, and
+// the way back to the first choice.
+function panelFoot(t, panels, chart) {
+  const lines = [];
+  if (chart.shown.length >= PANEL_MAX) lines.push(t.panelsFull(PANEL_MAX));
+  const own = (panel) => chart.shown.includes(panel.id) && !chart.picks.includes(panel.id);
+  lines.push(...panels.filter(own).map((panel) => t.panelAuto(panel.label)));
   const changed = !sameChoice(chart.picks, panelsOf(null));
-  if (!full && !changed) return null;
+  if (!lines.length && !changed) return null;
   const foot = el("div", "sd-menu__foot");
-  if (full) foot.append(el("div", "", t.panelsFull(PANEL_MAX)));
-  const reset = () => chart.choose(panelsOf(null), "panels-reset");
+  foot.append(...lines.map((line) => el("div", "", line)));
+  const reset = () => chart.choose({ picks: panelsOf(null), dismissed: [] }, "panels-reset");
   if (changed) foot.append(smallButton("ghost", t.panelsReset, reset, null, "panels-reset"));
   return foot;
 }
 
-// The button in the head of the chart and the menu it opens. `chart.picks` are the
-// chosen panels and `chart.choose` takes a new choice and what to focus afterwards.
+// What stands in place of the charts when the recording has none of the shown
+// panels: the reason, and the way to the menu.
+function emptyPanels(t) {
+  const node = el("div", "sd-trace__empty");
+  const open = (event) => {
+    // the click must not reach the listener that closes the menu it opens
+    event.stopPropagation();
+    byId("panels-open").click();
+  };
+  node.append(
+    el("b", "", t.panelsNone),
+    el("span", "", t.panelsOther),
+    smallButton("secondary", t.panelsTitle, open, null, "panels-empty"),
+  );
+  return node;
+}
+
+// The button in the head of the chart and the menu it opens. `chart.shown` are the
+// panels that are on, and `chart.choose` takes a new choice and what to focus afterwards.
 function panelPicker(t, panels, chart) {
   const wrap = el("div", "panel-picker");
-  const count = formatNumber(chart.picks.length, t.locale);
+  const count = formatNumber(chart.shown.length, t.locale);
   const opener = smallButton("secondary", t.panels(count), () => {
     if (panelMenu.open) return closePanelMenu(wrap, true);
     panelMenu.open = true;
@@ -103,7 +183,7 @@ function panelPicker(t, panels, chart) {
   title.append(el("span", "", t.panelsTitle), el("span", "", t.panelsCount(count, PANEL_MAX)));
   const list = el("ul", "sd-pick");
   list.append(...panels.map((panel) => panelRow(t, panel, chart)));
-  menu.append(...[title, list, panelFoot(t, chart)].filter(Boolean));
+  menu.append(...[title, list, panelFoot(t, panels, chart)].filter(Boolean));
   wrap.append(opener, menu);
   wrap.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !panelMenu.open) return;
