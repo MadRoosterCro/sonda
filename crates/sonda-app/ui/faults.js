@@ -367,7 +367,7 @@ function faultTable(t, rows) {
 
 // The filter above the list, with how many faults each choice shows.
 function faultFilter(t, totals, chosen, [locale, partial], choose) {
-  const bar = el("div", "sd-toolbar");
+  const bar = el("div", "sd-toolbar sd-filterrow");
   const seg = segmentGroup(t.filter, false);
   for (const filter of FAULT_FILTERS) {
     const label = `${t.filters[filter]} \u00b7 ${formatNumber(totals[filter], locale)}`;
@@ -376,7 +376,8 @@ function faultFilter(t, totals, chosen, [locale, partial], choose) {
     seg.append(segment(id, label, filter === chosen, pick));
   }
   bar.append(seg);
-  // beside the counts, so it is seen with the warning out of sight too
+  // beside the counts, so it is seen with the warning out of sight too; in a
+  // narrow window it falls under the filter
   if (partial) bar.append(el("span", "sd-faults__partial", t.partialMark));
   return bar;
 }

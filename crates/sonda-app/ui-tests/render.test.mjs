@@ -1159,6 +1159,31 @@ test("a read that is not the whole car names the modules that gave no answer", (
   ]);
 });
 
+test("the figures of a fall stand where there is room for them", () => {
+  const box = { left: 40, top: 10, height: 150 };
+  const place = (line, levels, ratio = 1) => (
+    plain(ui("levelTextPlace")(box, line, levels, 36, ratio))
+  );
+  // under the level after, left of the drop's line
+  assert.deepEqual(place(120, { before: 60, after: 100 }), {
+    x: 114, y: 104, align: "right", baseline: "top",
+  });
+  // the panel ends within 18 px below: over the level before
+  assert.equal(place(120, { before: 60, after: 142 }).baseline, "top");
+  assert.deepEqual(place(120, { before: 60, after: 143 }), {
+    x: 114, y: 56, align: "right", baseline: "bottom",
+  });
+  // less than the figures and 12 px left of the line: right of it
+  assert.equal(place(88, { before: 60, after: 100 }).align, "right");
+  assert.deepEqual(place(87, { before: 60, after: 100 }), {
+    x: 93, y: 104, align: "left", baseline: "top",
+  });
+  // on a dense screen the distances are in its pixels
+  assert.deepEqual(place(240, { before: 60, after: 100 }, 2), {
+    x: 228, y: 108, align: "right", baseline: "top",
+  });
+});
+
 const DROP_T = () => ui("STRINGS").hr.analysis.drop;
 const fallen = (at, falls, held = []) => ({ state: "drop", at, falls, held });
 const unchecked = (why) => ({ state: "unchecked", why });
