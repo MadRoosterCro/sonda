@@ -23,6 +23,7 @@ const AGE_TICK_MS = 500;
 const REC_CHIP_ID = "rec-chip";
 const REC_FOCUS_IDS = ["rec-show", "rec-list-head"];
 const REC_BAR_STOP_ID = "rec-bar-stop";
+const RATE_NOTE_ID = "rec-rate";
 const IS_MAC = document.documentElement.classList.contains("is-mac");
 const MOD = IS_MAC ? "\u2318" : "Ctrl+";
 
@@ -570,6 +571,29 @@ function drawActions() {
   actions.forEach((action, index) => drawAction(t, action, box.children[index]));
   // an empty state carries its own single button, and a view may have none
   box.hidden = !actions.length || Boolean(emptyKind(state.view));
+  drawRateNote(box, t);
+}
+
+// Beside the button that starts a recording: the rate that will be asked for, and
+// the way to where it is chosen. Drawn anew only when what it says changes.
+function drawRateNote(box, t) {
+  const on = state.view === "record" && !state.rec.active;
+  const said = on ? `${t.record.requesting(formatNumber(state.settings.hz, t.locale))}${DOT}` : "";
+  const old = byId(RATE_NOTE_ID);
+  if (old && old.dataset.said === said) return;
+  if (old) old.remove();
+  if (!on) return;
+  const note = el("span", "caption muted", said);
+  note.id = RATE_NOTE_ID;
+  note.dataset.said = said;
+  const link = el("a", "", t.record.inSettings);
+  link.href = "#prefs";
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    selectView("prefs");
+  });
+  note.append(link);
+  box.append(note);
 }
 
 // The design system's icons: each is a list of shapes on a 24 by 24 grid.
@@ -866,7 +890,9 @@ function showLiveChart(t) {
 function analyseAction(t) {
   const name = recordedName(state.rec.path);
   if (state.rec.last !== "finished" || !state.recordings.includes(name)) return null;
-  return { label: t.record.openInAnalysis, run: () => openInAnalysis(name) };
+  // the screen's primary button is the one that starts a recording
+  const run = () => openInAnalysis(name);
+  return { label: t.record.openInAnalysis, run, kind: "secondary" };
 }
 
 // Goes to the charts of one recording.
@@ -880,9 +906,7 @@ function openInAnalysis(name) {
 function lastAction(t) {
   const last = lastRecording(state.library.recordings, state.library.live);
   if (!last) return null;
-  const title = shortTitleText(t.shelf, last.start, t.locale);
-  const open = () => openInAnalysis(last.name);
-  return { title, duration: durationText(last.durationS), open };
+  return { said: lastSaid(t.shelf, last, t.locale), open: () => openInAnalysis(last.name) };
 }
 
 function drawRecording() {

@@ -242,7 +242,6 @@ function recordMessage(t, rec) {
   if (rec.last === "finished") return t.finished(rec.rows);
   if (rec.last === "nothing") return t.nothing;
   if (rec.last === "failed") return rec.message;
-  if (!rec.active) return t.idle;
   if (rec.offline) return t.noConnection;
   return rec.link ? t.connected(rec.link) : t.starting;
 }
@@ -294,16 +293,22 @@ function recSaved(t, rec, about) {
   return confirmBlock(true, t.saved, detail, about.analyse, proof);
 }
 
-// The row of the newest recording that is kept: when it was, how long it is, and the
-// way to its charts. `last` holds its `title`, `duration` and `open`.
+// The row of the newest recording that is kept: what there is to say of it, and the
+// way to its charts. `last` holds what is `said` and `open`.
 function recLast(t, last) {
-  const row = el("div", "sd-rec__file");
-  const said = el("span", "sd-code sd-code--muted");
-  said.append(`${t.lastRecording}${DOT}${last.title}${DOT}${last.duration}`);
-  row.append(said, smallButton("ghost", t.openInAnalysis, last.open, null, "rec-last"));
-  const pane = el("section", "sd-pane");
-  pane.append(row);
-  return pane;
+  const row = el("div", "sd-last");
+  row.append(
+    el("span", "sd-last__k", t.lastRecording), el("span", "sd-last__v", last.said),
+    smallButton("secondary", t.openInAnalysis, last.open, null, "rec-last"),
+  );
+  return row;
+}
+
+// When the newest kept recording was, how long it is and, once counted, its pulls.
+function lastSaid(t, last, locale) {
+  const pulls = last.pulls === null ? null : counted(t.pullCountWords, last.pulls, locale);
+  const facts = [shortTitleText(t, last.start, locale), durationText(last.durationS), pulls];
+  return facts.filter(Boolean).join(DOT);
 }
 
 // `about` carries what the screen needs beside the recording: the language, the rate
@@ -311,8 +316,9 @@ function recLast(t, last) {
 function renderRecord(t, rec, about) {
   if (rec.last === "finished" && about.analyse) return [recSaved(t, rec, about)];
   if (!rec.active) {
-    const idle = [panel(panelHead(recordMessage(t, rec), null))];
-    return about.last ? [...idle, recLast(t, about.last)] : idle;
+    // before anything was recorded the button says enough
+    const ended = rec.last ? [panel(panelHead(recordMessage(t, rec), null))] : [];
+    return about.last ? [...ended, recLast(t, about.last)] : ended;
   }
   const nodes = [recPane(t, rec, about)];
   if (rec.offline || !rec.link) nodes.push(el("p", "note", recordMessage(t, rec)));

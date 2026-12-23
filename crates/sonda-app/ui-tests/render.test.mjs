@@ -401,6 +401,12 @@ test("the last recording is the newest one that is kept and not being written", 
   assert.equal(last(list, "c").name, "b");
   assert.equal(last([], null), null);
   assert.equal(last([at("c", 23)], "c"), null);
+  const t = ui("STRINGS").hr.shelf;
+  const kept = { start: new Date(2026, 11, 23, 14, 5), durationS: 1522, pulls: 14 };
+  const said = (recording) => ui("lastSaid")(t, recording, "hr").replace(/\s/g, " ");
+  assert.match(said(kept), /23\. 12\. u 14:05 \u00b7 25 min 22 s \u00b7 14 vuča$/);
+  // pulls are said only once they are counted
+  assert.match(said({ ...kept, pulls: null }), /25 min 22 s$/);
 });
 
 test("a fault shows the stored distance only when the core read one", () => {
@@ -423,30 +429,38 @@ test("a fault says what its code means only for its own module", () => {
   const known = { meaning: { text: "EGR actuator" }, possible, status_text: [] };
   assert.equal(said(t, known), "EGR actuator");
   assert.equal(said(t, { possible }), "Opis nije potvrđen za ovaj modul");
-  assert.equal(said(t, { possible: [] }), "Opis nije poznat");
+  assert.equal(said(t, { possible, depends: "engine" }), "Opis ovisi o motoru");
+  assert.equal(said(t, { possible: [], depends: "engine" }), "Opis nije poznat");
   assert.equal(said(t, {}), "Opis nije poznat");
   // what the code means elsewhere is offered only when this module has no words
   assert.equal(ui("possibleOf")(known).length, 0);
   assert.equal(ui("possibleOf")({ possible }).length, 2);
-  assert.equal(t.possible(2), "Mogući opisi (2)");
+  const note = ui("possibleNote");
+  assert.equal(note(t, { engine: "diesel", module: "DDE" }), "Dizel \u00b7 DDE");
+  assert.equal(note(t, { engine: null, module: "Seats" }), "Seats");
   const line = ui("possibleText");
-  assert.equal(line(t, { possible }), "Mogući opisi (2): A (Seats); B (Climate)");
+  assert.equal(line(t, { possible }), "Mogući opisi \u00b7 2: A (Seats); B (Climate)");
   assert.equal(line(t, known), "");
   assert.equal(line(t, {}), "");
 });
 
-test("a fault row opens only when there is something under it", () => {
-  const flags = ui("otherFlags");
-  const opens = ui("faultOpens");
-  const lit = { lamp: true, status_text: ["confirmed", "lamp"] };
-  assert.deepEqual(plain(flags(lit)), ["confirmed"]);
-  assert.deepEqual(plain(flags({ lamp: false, status_text: ["confirmed"] })), ["confirmed"]);
-  assert.equal(opens(lit), true);
-  assert.equal(opens({ lamp: true, status_text: ["lamp"] }), false);
-  assert.equal(opens({ status_text: [], possible: [{ text: "A", module: "Seats" }] }), true);
+test("under a fault stand what it may mean, its other flags and its stored record", () => {
+  const t = ui("STRINGS").hr.faults;
+  const parts = (fault, stored) => plain(ui("detailParts")(t, fault, stored));
+  const possible = [{ text: "A", module: "Seats" }];
+  const lit = { lamp: true, status_text: ["confirmed", "lamp"], possible };
+  assert.deepEqual(parts(lit, "na 5 km"), [
+    { label: "Mogući opisi \u00b7 1", kind: "possible", lines: possible },
+    { label: "Stanje", kind: "flags", lines: ["confirmed"] },
+    { label: "Zamrznuti okvir", kind: "stored", lines: ["na 5 km"] },
+  ]);
+  // the lamp has its mark in the row; a row with nothing under it does not open
+  assert.deepEqual(parts({ lamp: true, status_text: ["lamp"] }, null), []);
+  const flags = parts({ lamp: false, status_text: ["confirmed"] }, null);
+  assert.deepEqual(flags.map((part) => part.kind), ["flags"]);
   // with words for its own module the possible ones are not shown
-  const known = { meaning: { text: "x" }, status_text: [], possible: [{ text: "A" }] };
-  assert.equal(opens(known), false);
+  const known = { meaning: { text: "x" }, status_text: [], possible };
+  assert.deepEqual(parts(known, null), []);
   const id = ui("faultRowId");
   assert.notEqual(id({ address: 18 }, { code: "255C00" }), id({ address: 24 }, { code: "255C00" }));
 });

@@ -83,7 +83,11 @@ library are left out). It is fetched by `npx` when run and is no part of the bui
   module it was read from, and among those the row marked for the G20 before one
   marked as likely for it before the rest. When the table has the code only for
   other kinds of module, the fault gets those rows as `possible` and no meaning: the
-  words of another module are never chosen. The words are English and are not
+  words of another module are never chosen. The engine module is a diesel or a
+  petrol one and the table words them apart: where both have rows for a code
+  and their words differ the fault says it `depends` on the engine and gets the engine rows as `possible`,
+  each with its `engine`, since the car does not say which it has. Rows marked as
+  German only are left out. The words are English and are not
   translated. `faults::collect` adds both to the report; the text report prints the
   meaning under the code and each possible one after "possibly", and `faults_*.csv`
   has it in the `description` column. Each fault also carries `lamp`, whether its
@@ -167,11 +171,13 @@ App:
   A fault row shows its code, description and stored data; what its status means
   is the tooltip of the status mark. The description carries the mark "EN" when
   the interface is in another language, and "Warning lamp on" when the car asks for
-  the lamp. A row with more to say opens by click or Enter into a row beneath it:
-  the car's other flags, each on its own line, and, for a code not confirmed for its
-  module, what it may mean with the kind of module each is said of. The saved
-  report and the printed page carry every flag. Croatian dates in figures are put
-  together by the app
+  the lamp. A row with more to say has a mark at its right end and opens by click,
+  Enter or Space into a row beneath it, set in under the description: what the
+  code may mean when the table does not choose (each with its engine and kind of
+  module), the car's other flags, and the stored record, each part under its
+  title. One line under the list says that a description is a pointer and not a
+  diagnosis. The saved report and the printed page carry every flag. Croatian
+  dates in figures are put together by the app
   ("21. 12. 2026."), because WebKit leaves their spaces out.
 - `recording.js` is the Recording screen while a recording runs, as the design
   system's `ScreenSnimanje` sets out: the duration counted from the first row (it
@@ -188,8 +194,10 @@ App:
   seconds later than its own pace, since slow values are read only on some rows.
   While the read rate is under 3.5 rows a second, the least the power estimate
   needs, the screen says so under the rate, and the saved confirmation says it of
-  the whole recording. While nothing is recorded the only action is to start, and
-  the screen offers the newest kept recording with the way to its charts. In a
+  the whole recording, outages left out. While nothing is recorded the only action
+  is to start; beside it stands the rate that will be asked for with the way to
+  Settings, and under it the newest kept recording with the way to its charts,
+  also when no car is connected. In a
   narrow window the top bar keeps the connection's state; the bar under it says
   that a recording runs and for how long, and that the car is simulated when it is,
   with a button to stop it on every screen but Recording. A window loaded again

@@ -349,7 +349,9 @@ function confirmBlock(ok, title, detail, next, proof) {
     }
     text.append(chips);
   }
-  node.append(icon, text, button(ok ? "primary" : "secondary", next.label, next.run));
+  // `next.kind` is given where the screen already has its one primary button
+  const kind = next.kind || (ok ? "primary" : "secondary");
+  node.append(icon, text, button(kind, next.label, next.run));
   return node;
 }
 

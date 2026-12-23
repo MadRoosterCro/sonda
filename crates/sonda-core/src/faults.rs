@@ -216,11 +216,13 @@ pub fn read_all(car: &mut Car, mut progress: impl FnMut(Progress) -> bool) -> Re
     })
 }
 
-/// Writes into every fault what its code means, where Sonda's table knows it for the module
-/// it was read from: the words and the kind of module they are said of. Where the table knows
-/// the code only for other kinds of module, the fault gets those as `possible` and no
-/// meaning. A fault the table does not know stays without both, and so do all of them should
-/// the table not read.
+/// Writes into every fault what its code means, where Sonda's table knows it for the
+/// module it was read from: a `meaning` with the words and the kind of module they are
+/// said of. Where the table knows the code only for other kinds of module, the fault
+/// gets those as `possible` and no meaning. Where its rows for a diesel and a petrol
+/// engine differ, the fault says it `depends` on the engine and gets the engine rows
+/// as `possible`, each with its `engine`. A fault the table does not know stays
+/// without any of these, and so do all of them should the table not read.
 pub fn describe(modules: &mut [Value]) {
     let codes_of = |module: &Value| {
         let faults = module["faults"].as_array().cloned().unwrap_or_default();
@@ -241,13 +243,20 @@ pub fn describe(modules: &mut [Value]) {
             let Some(rows) = fault["code"].as_str().and_then(|code| known.get(code)) else {
                 continue;
             };
-            let said =
-                |row: &crate::codes::Meaning| json!({ "text": row.text, "module": row.module });
-            match crate::codes::best(rows, address) {
-                Some(row) => fault["meaning"] = said(row),
-                None => {
-                    let all = crate::codes::possible(rows);
-                    fault["possible"] = all.into_iter().map(said).collect();
+            let said = |row: &crate::codes::Meaning| {
+                let engine = crate::codes::fuel(row);
+                json!({ "text": row.text, "module": row.module, "engine": engine })
+            };
+            use crate::codes::{about, best, possible, Choice};
+            match best(rows, address) {
+                Choice::Row(row) => fault["meaning"] = said(row),
+                Choice::Engine => {
+                    fault["depends"] = json!("engine");
+                    let engines = possible(about(rows, address));
+                    fault["possible"] = engines.into_iter().map(said).collect();
+                }
+                Choice::Unknown => {
+                    fault["possible"] = possible(rows).into_iter().map(said).collect();
                 }
             }
         }
@@ -517,6 +526,33 @@ mod tests {
         let said = fault_lines(known);
         assert_eq!(said[1], "      EPBi right - Electrical short circuit");
         assert_eq!(fault_lines(&modules[0]["faults"][1]).len(), said.len() - 1);
+    }
+
+    #[test]
+    fn an_engine_fault_the_table_words_by_engine_says_that_it_depends() {
+        // a code the table also has for the battery module
+        let fault = json!({ "code": "030DA1", "status": "28" });
+        let mut modules = vec![json!({ "address": 0x12, "faults": [fault] })];
+        describe(&mut modules);
+        let told = &modules[0]["faults"][0];
+        assert!(told.get("meaning").is_none());
+        assert_eq!(told["depends"], "engine");
+        let engines: Vec<&str> = told["possible"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|row| row["engine"].as_str())
+            .collect();
+        assert!(engines.contains(&"diesel") && engines.contains(&"petrol"));
+        // only the engine's rows are offered, not another module's
+        assert_eq!(engines.len(), told["possible"].as_array().unwrap().len());
+        // the brakes row of the earlier test has no engine and says nothing of one
+        let other = json!({ "code": "480763", "status": "28" });
+        let mut modules = vec![json!({ "address": 0x72, "faults": [other] })];
+        describe(&mut modules);
+        let told = &modules[0]["faults"][0];
+        assert!(told.get("depends").is_none());
+        assert!(told["possible"][0]["engine"].is_null());
     }
 
     #[test]

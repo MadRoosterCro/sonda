@@ -4,6 +4,9 @@
 const FAULT_FILTERS = ["all", "active"];
 const CHEVRON = { open: "\u25be", closed: "\u25b8" };
 const CLEAN_ROW_ID = "fault-group-clean";
+// The columns of the list: code, description, state, and the mark of a row that opens.
+const FAULT_COLUMNS = 4;
+const OPEN_KEYS = ["Enter", " "];
 // The language of the descriptions in the core's table. They are never translated.
 const MEANING_LANG = "en";
 
@@ -83,21 +86,29 @@ function faultFilterOf(value) {
   return FAULT_FILTERS.includes(value) ? value : FAULT_FILTERS[0];
 }
 
-// What a fault's code means, as one line: the table's words for this module, or
-// that the code is known only for other modules, or that it is not known at all.
+// What a fault's code means, as one line: the table's words for this module, or that
+// they depend on the engine, or that the code is known only for other modules, or
+// that it is not known at all.
 function meaningText(t, fault) {
   if (fault.meaning) return fault.meaning.text;
-  return possibleOf(fault).length ? t.unconfirmed : t.unknown;
+  if (!possibleOf(fault).length) return t.unknown;
+  return fault.depends === "engine" ? t.dependsOnEngine : t.unconfirmed;
 }
 
-// What the code means for other kinds of module, when it is not known for this one.
+// What the code may mean, when the table does not choose for this module.
 function possibleOf(fault) {
   return fault.meaning ? [] : fault.possible || [];
 }
 
+// What stands under a possible description: the engine it is said of, when it is
+// said of one alone, and the kind of module.
+function possibleNote(t, { engine, module }) {
+  return [t.engines[engine], module].filter(Boolean).join(DOT);
+}
+
 // What the code may mean, as one line for the printed page; empty when there is none.
 function possibleText(t, fault) {
-  const maybe = possibleOf(fault).map(({ text, module }) => `${text} (${module})`);
+  const maybe = possibleOf(fault).map((row) => `${row.text} (${possibleNote(t, row)})`);
   return maybe.length ? `${t.possible(maybe.length)}: ${maybe.join("; ")}` : "";
 }
 
@@ -107,9 +118,16 @@ function otherFlags(fault) {
   return fault.lamp ? fault.status_text.slice(0, -1) : fault.status_text;
 }
 
-// Whether a fault's row opens: only when there is something under it.
-function faultOpens(fault) {
-  return possibleOf(fault).length + otherFlags(fault).length > 0;
+// What is under a fault's row, as titled parts in their order; a part without lines
+// is left out. `stored` is the line of the stored record, or null.
+function detailParts(t, fault, stored) {
+  const possible = possibleOf(fault);
+  const parts = [
+    { label: t.possible(possible.length), kind: "possible", lines: possible },
+    { label: t.state, kind: "flags", lines: otherFlags(fault) },
+    { label: t.freezeFrame, kind: "stored", lines: stored ? [stored] : [] },
+  ];
+  return parts.filter((part) => part.lines.length);
 }
 
 function faultRowId(module, fault) {
@@ -136,10 +154,10 @@ function redrawKeeping(id, redraw) {
   if (again) again.focus();
 }
 
-// Makes a row open and close what is under it, by a click or one of `keys`. A click
-// or key on a control inside the row is that control's own, and so is a click that
-// ends a selection of text.
-function opensUnder(row, id, open, keys, toggle) {
+// Makes a row open and close what is under it, by a click, Enter or Space. A click or
+// key on a control inside the row is that control's own, and so is a click that ends
+// a selection of text.
+function opensUnder(row, id, open, toggle) {
   row.id = id;
   row.tabIndex = 0;
   row.setAttribute("aria-expanded", String(open));
@@ -148,18 +166,18 @@ function opensUnder(row, id, open, keys, toggle) {
     if (String(getSelection()) === "") toggle();
   });
   row.addEventListener("keydown", (event) => {
-    if (event.target !== row || !keys.includes(event.key)) return;
+    if (event.target !== row || !OPEN_KEYS.includes(event.key)) return;
     event.preventDefault();
     toggle();
   });
 }
 
-// A row that opens and closes its group, by click, Enter or Space.
+// A row that opens and closes its group.
 function groupRow(id, open, toggle, parts) {
   const row = el("tr", "sd-faults__group");
-  opensUnder(row, id, open, ["Enter", " "], toggle);
+  opensUnder(row, id, open, toggle);
   const cell = el("td");
-  cell.colSpan = 3;
+  cell.colSpan = FAULT_COLUMNS;
   cell.append(el("span", "sd-faults__chev", open ? CHEVRON.open : CHEVRON.closed), ...parts);
   row.append(cell);
   return row;
@@ -189,44 +207,53 @@ function meaningLine(t, fault, locale) {
   return line;
 }
 
-// The row under an opened fault: what its code may mean, each with the kind of module
-// it is said of, and the car's other flags, each on its own line.
-function faultDetail(t, fault) {
+// One line of a part under a fault: a possible description with what it is said of
+// beneath it, or plain words.
+function detailLine(t, kind, line) {
+  if (kind !== "possible") return el("li", "", line);
+  const item = el("li");
+  const words = el("span", "", line.text);
+  words.lang = MEANING_LANG;
+  item.append(words, el("small", "", possibleNote(t, line)));
+  return item;
+}
+
+// The row under an opened fault, set in under the description: what its code may
+// mean, the car's other flags and the stored record, each part under its title.
+function faultDetail(t, parts) {
   const row = el("tr", "sd-faults__detail");
   const cell = el("td");
-  cell.colSpan = 3;
-  const possible = possibleOf(fault);
-  if (possible.length) cell.append(el("div", "", t.possible(possible.length)));
-  for (const { text, module } of possible) {
-    const line = el("div");
-    const words = el("span", "", text);
-    words.lang = MEANING_LANG;
-    line.append(words, ` \u00b7 ${module}`);
-    cell.append(line);
+  cell.colSpan = FAULT_COLUMNS - 1;
+  const detail = el("div", "sd-detail");
+  for (const part of parts) {
+    const block = el("div");
+    const list = el("ul");
+    list.append(...part.lines.map((line) => detailLine(t, part.kind, line)));
+    block.append(el("div", "sd-detail__label", part.label), list);
+    detail.append(block);
   }
-  for (const flag of otherFlags(fault)) cell.append(el("div", "", flag));
-  row.append(cell);
+  cell.append(detail);
+  row.append(el("td"), cell);
   return row;
 }
 
 // One fault. `opens` is null for a row with nothing under it, and otherwise holds
 // its `id`, whether it is `open`, and `toggle`.
 function faultLine(t, fault, locale, opens) {
-  const stored = storedText(t, fault, locale);
   const row = el("tr");
-  if (opens) opensUnder(row, opens.id, opens.open, ["Enter"], opens.toggle);
+  if (opens) opensUnder(row, opens.id, opens.open, opens.toggle);
   const first = el("td");
   first.append(copyCode(t, fault.code));
   if (fault.new === true) first.append(tipped(el("span", "sd-new", t.isNew), t.newTip));
   const details = el("td", "desc");
   details.append(meaningLine(t, fault, locale));
-  if (stored) details.append(el("div", "note", stored));
   const state = el("td");
   const mark = status(KIND_STATUS[fault.kind] || "", t.kinds[fault.kind] || fault.kind);
   // what the mark means; the car's own flags are under the row and in the report
   if (t.kindTips[fault.kind]) tipped(mark, t.kindTips[fault.kind]);
   state.append(mark);
-  row.append(first, details, state);
+  const chevron = opens ? CHEVRON[opens.open ? "open" : "closed"] : "";
+  row.append(first, details, state, el("td", "more", chevron));
   return row;
 }
 
@@ -237,7 +264,7 @@ function moduleLine(module, text) {
   name.append(...moduleLabel(module));
   const details = el("td", "desc");
   if (text) details.append(el("div", "note", text));
-  row.append(name, details, el("td"));
+  row.append(name, details, el("td"), el("td", "more"));
   return row;
 }
 
@@ -251,7 +278,8 @@ function faultRowsOf(t, sorted, view, locale, redraw) {
     redrawKeeping(idOf(address), redraw);
   };
   const faultRows = (module, fault) => {
-    if (!faultOpens(fault)) return [faultLine(t, fault, locale, null)];
+    const parts = detailParts(t, fault, storedText(t, fault, locale));
+    if (!parts.length) return [faultLine(t, fault, locale, null)];
     const id = faultRowId(module, fault);
     const open = view.opened.has(id);
     const toggle = () => {
@@ -259,7 +287,7 @@ function faultRowsOf(t, sorted, view, locale, redraw) {
       redrawKeeping(id, redraw);
     };
     const line = faultLine(t, fault, locale, { id, open, toggle });
-    return open ? [line, faultDetail(t, fault)] : [line];
+    return open ? [line, faultDetail(t, parts)] : [line];
   };
   for (const { module, counts, faults } of sorted.groups) {
     const open = !view.closed.has(module.address);
@@ -271,7 +299,7 @@ function faultRowsOf(t, sorted, view, locale, redraw) {
   for (const module of sorted.silent) {
     const row = el("tr", "sd-faults__group");
     const cell = el("td");
-    cell.colSpan = 3;
+    cell.colSpan = FAULT_COLUMNS;
     cell.append(el("span", "sd-faults__chev"), ...moduleLabel(module), status("", t.silent));
     row.append(cell);
     rows.push(row, moduleLine(module, module.note));
@@ -293,6 +321,7 @@ function faultTable(t, rows) {
   const table = el("table", "sd-faults sd-faults--plain");
   const head = el("tr");
   for (const title of [t.code, t.details, t.status]) head.append(el("th", "", title));
+  head.append(el("th", "more"));
   table.appendChild(el("thead")).append(head);
   table.appendChild(el("tbody")).append(...rows);
   setStacked(table);
@@ -339,5 +368,7 @@ function faultList(t, reply, common, view, on) {
   }
   const saved = savedRow(common, reply, on);
   if (saved) pane.append(saved);
-  return [faultFilter(t, totals, filter, common.locale, on.filter), pane];
+  // said once under the list, whatever it shows
+  const pointer = el("p", "sd-note", t.pointer);
+  return [faultFilter(t, totals, filter, common.locale, on.filter), pane, pointer];
 }
