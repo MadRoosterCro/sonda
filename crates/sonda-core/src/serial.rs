@@ -173,7 +173,13 @@ mod tests {
         // without a product the maker names it; without either, the end of the path
         assert_eq!(listed(port(first, usb(None))).unwrap().name, "Maker");
         let plain = listed(port(second, SerialPortType::BluetoothPort)).unwrap();
-        assert_eq!((plain.name.as_str(), plain.kind), (second, "bluetooth"));
+        // on Windows the whole name is the end of the path
+        let last = if cfg!(windows) {
+            at(second)
+        } else {
+            second.to_string()
+        };
+        assert_eq!((plain.name, plain.kind), (last, "bluetooth"));
         assert_eq!(
             listed(port(second, SerialPortType::Unknown)).unwrap().kind,
             "other"
