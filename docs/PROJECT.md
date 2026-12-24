@@ -79,10 +79,10 @@ library are left out). It is fetched by `npx` when run and is no part of the bui
   connection did. A request to every module lets the engine's long answer go on.
   The connection reads the chassis number from the engine, and a USB adapter is
   tried at 38400, 115200 and 9600 baud. The allowlist is checked here again.
-- `serial`: the device file an adapter is behind, on macOS and Linux, read by a
-  thread and put into raw mode with the system's `/bin/stty`, so no library is
-  needed. Only a plain name under `/dev/` is opened, and on macOS not the `tty.`
-  name of a device, which would wait forever.
+- `serial`: the serial device an adapter is behind, opened with the `serialport`
+  library: raw bytes, eight data bits, no parity, one stop bit. Only a plain name
+  under `/dev/` is opened, on Windows only `COM` and a number, and on macOS not
+  the `tty.` name of a device, which would wait forever.
 - `uds`, `pids`: reading identifiers and OBD values, and decoding them.
 - `faults`, `versions`, `record`: the three readers. They return data, they do not print.
   A fault's stored record is kept raw. Its `km` field holds the distance on the clock
@@ -608,6 +608,7 @@ made-up data only, never a real car. Retake them when a pictured view changes.
 ## Dependencies
 
 Each one needs explicit approval before it is added.
+`serialport` is under MPL-2.0, used unchanged and without its `libudev` feature.
 
 | Crate | Used by | Why |
 |---|---|---|
@@ -617,6 +618,7 @@ Each one needs explicit approval before it is added.
 | socket2 | core | bind sockets to the cable's interface, UDP broadcast |
 | if-addrs | core | list local network interfaces |
 | flate2 | core | read the compressed table of fault descriptions |
+| serialport | core | open an OBD adapter's serial device on every system |
 | clap | cli | command line arguments |
 | ctrlc | cli | stop a recording cleanly |
 | tauri, tauri-build | app | the window and the bridge between it and Rust |
@@ -643,7 +645,7 @@ when the owner asked for the Tauri app the same day.
   clones are reported to lack commands. Every request through it takes about as
   long as its wait for an answer, so a search for modules takes minutes and a
   recording will be slow. A Bluetooth LE adapter is not a serial device and
-  cannot be used. Windows has no serial support, and the app's
+  cannot be used. The Windows side was built but never run, and the app's
   window has no setting for an adapter.
 - Installers were built on GitHub for Windows only so far, and that installer was
   not installed or started by anyone.

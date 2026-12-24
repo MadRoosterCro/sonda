@@ -102,6 +102,7 @@ What to check:
   1. Is the adapter in the OBD socket, with the IGNITION ON?
   2. Is it paired with this computer, or plugged in by USB?
   3. Is the device name right?   ls /dev/cu.*   (macOS)   ls /dev/tty*   (Linux)
+     On Windows it is a COM port, listed in Device Manager under Ports.
   4. A Bluetooth LE adapter is not a serial device and cannot be used.
 ",
         "
@@ -109,6 +110,7 @@ What to check:
   1. Je li adapter u OBD utičnici i je li KONTAKT UPALJEN?
   2. Je li uparen s ovim računalom ili utaknut USB-om?
   3. Je li ime uređaja točno?   ls /dev/cu.*   (macOS)   ls /dev/tty*   (Linux)
+     Na Windowsu je to COM port, na popisu u Upravitelju uređaja pod Priključci.
   4. Bluetooth LE adapter nije serijski uređaj i ne može se koristiti.
 ",
     )

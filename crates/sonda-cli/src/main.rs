@@ -35,7 +35,7 @@ struct Cli {
     #[arg(long, global = true)]
     ip: Option<Ipv4Addr>,
     /// Serial device of an ELM327 OBD adapter to use in place of the ENET cable,
-    /// for example /dev/cu.OBDII-SerialPort (macOS and Linux; not tried on a car yet)
+    /// for example /dev/cu.OBDII-SerialPort or COM3 (not tried on a car yet)
     #[arg(long, global = true, conflicts_with = "ip")]
     adapter: Option<String>,
     /// Protocol to use
