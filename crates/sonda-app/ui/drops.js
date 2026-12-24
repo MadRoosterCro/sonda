@@ -17,29 +17,10 @@ const DROP_LINE_PX = 1.5;
 // The flag at the top of the drop's line: its height, its corner and the room
 // round its words, in the design's pixels.
 const DROP_FLAG = { tall: 18, corner: 3, pad: 7, font: 11 };
-// How far a level fell, written beside the drop's line: the size of its figures,
-// how far from the line they stand (`beside`) and from the level they are under or
-// over (`off`), the room they need below the level after (`below`) and the room a
-// side needs past their width (`spare`). A level stops short of the drop's line by
-// `gap`.
-const LEVEL_TEXT = { font: 12, beside: 6, off: 4, below: 18, spare: 12, gap: 3 };
-
-// Where the figures of a fall stand, in the chart's own pixels. Under the level
-// after, or over the level before when the panel ends too soon below; left of the
-// drop's line, or right of it when the left side is too narrow for them. `box` is
-// the drawing area, `line` the x of the drop's line, `levels` the y of both levels,
-// `width` that of the figures and `ratio` the pixels of the screen in one of CSS.
-function levelTextPlace(box, line, levels, width, ratio) {
-  const text = LEVEL_TEXT;
-  const under = box.top + box.height - levels.after >= text.below * ratio;
-  const left = line - box.left >= width + text.spare * ratio;
-  return {
-    x: line + (left ? -1 : 1) * text.beside * ratio,
-    y: under ? levels.after + text.off * ratio : levels.before - text.off * ratio,
-    align: left ? "right" : "left",
-    baseline: under ? "top" : "bottom",
-  };
-}
+// The shape of a drop where no element can be drawn, as in a picture's title.
+const DROP_GLYPH = "\u25bc";
+// A level stops this short of the drop's line, in CSS pixels.
+const LEVEL_GAP = 3;
 
 function hasDrop(pull) {
   return pull.drop.state === "drop";
@@ -318,11 +299,34 @@ function howCounted(t) {
   return [details, el("p", "sd-note", t.markNote)];
 }
 
-// The legend in the strip's head: the two shapes and their names.
+// The legend under the strip's marks: the two shapes and their names.
 function stripLegend(t) {
-  const legend = el("span", "sd-pulls__legend");
-  legend.append(shapeMark("drop"), ` ${t.legend[0]} `, shapeMark("dev"), ` ${t.legend[1]}`);
+  const legend = el("div", "sd-pulls__legend");
+  legend.append(
+    shapeMark("drop"), el("span", "", t.legend[0]), shapeMark("dev"), el("span", "", t.legend[1]),
+  );
   return legend;
+}
+
+// How far the values of `panel` fell at the drop that is drawn with its levels:
+// the deepest fall among them as text, or null when none of them fell.
+function panelFall(panel, drops) {
+  const levels = (drops || []).flatMap((drop) => Object.values(drop.levels));
+  const own = levels.filter((level) => panel.traces.some((trace) => trace.id === level.id));
+  if (!own.length) return null;
+  return own.reduce((a, b) => (b.percent > a.percent ? b : a)).text;
+}
+
+// The word and the figure of a panel's fall.
+function panelFallWords(t, text) {
+  return `${t.legend[0]}\u00a0${text}`;
+}
+
+// The same over a panel on screen, after the shape.
+function panelDropMark(t, text) {
+  const mark = el("span", "sd-paneldrop");
+  mark.append(shapeMark("drop"), panelFallWords(t, text));
+  return mark;
 }
 
 function stripMarkRow(marks) {
@@ -384,31 +388,19 @@ function drawDropFlag(plot, x, text, colors) {
 }
 
 // The levels of one value round a drop: its median over the seconds before and
-// over the seconds after, and by the second how far it fell.
+// over the seconds after. How far it fell stands over the panel, not in it.
 function drawLevels(plot, at, level, colors) {
   const ctx = plot.ctx;
   const ratio = colors.ratio;
   const x = (seconds) => plot.valToPos(seconds, "x", true);
   const y = (value) => plot.valToPos(value, "y", true);
   ctx.beginPath();
-  const gap = LEVEL_TEXT.gap * ratio;
+  const gap = LEVEL_GAP * ratio;
   ctx.moveTo(x(at - LEVEL_S), y(level.before));
   ctx.lineTo(x(at) - gap, y(level.before));
   ctx.moveTo(x(at) + gap, y(level.after));
   ctx.lineTo(x(at + LEVEL_S), y(level.after));
   ctx.stroke();
-  ctx.font = `600 ${LEVEL_TEXT.font * ratio}px ${colors.font}`;
-  const levels = { before: y(level.before), after: y(level.after) };
-  const width = ctx.measureText(level.text).width;
-  const place = levelTextPlace(plot.bbox, x(at), levels, width, ratio);
-  ctx.textAlign = place.align;
-  ctx.textBaseline = place.baseline;
-  ctx.lineJoin = "round";
-  ctx.lineWidth = PERCENT_HALO * ratio;
-  ctx.strokeStyle = colors.surface;
-  ctx.strokeText(level.text, place.x, place.y);
-  ctx.fillStyle = colors.danger;
-  ctx.fillText(level.text, place.x, place.y);
 }
 
 // Draws the drops over one panel: a line through it at each, the flag on the top

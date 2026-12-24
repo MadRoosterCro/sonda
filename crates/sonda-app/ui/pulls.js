@@ -190,7 +190,7 @@ function pullStrip(t, pulls, span, room, view) {
   strip.style.paddingLeft = `${room[0]}px`;
   strip.style.paddingRight = `${room[1]}px`;
   const head = el("div", "sd-pulls__head", t.pullsHead(formatNumber(pulls.length, view.locale)));
-  head.append(" ", el("span", "", t.pullsHint), stripLegend(t.drop));
+  head.append(" ", el("span", "", t.pullsHint));
   const track = el("div", "sd-pulls__track");
   const places = pullPlaces(pulls, span);
   pulls.forEach((pull, index) => {
@@ -214,6 +214,7 @@ function pullStrip(t, pulls, span, room, view) {
   track.addEventListener("dblclick", (event) => event.stopPropagation());
   numberPulls(track);
   const deviates = (pull) => gapsIn(view.gaps, pull).length > 0;
-  strip.append(head, track, stripMarkRow(stripMarks(pulls, places, deviates)));
+  const marks = stripMarkRow(stripMarks(pulls, places, deviates));
+  strip.append(head, track, marks, stripLegend(t.drop));
   return strip;
 }

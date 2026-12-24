@@ -1164,29 +1164,23 @@ test("a read that is not the whole car names the modules that gave no answer", (
   ]);
 });
 
-test("the figures of a fall stand where there is room for them", () => {
-  const box = { left: 40, top: 10, height: 150 };
-  const place = (line, levels, ratio = 1) => (
-    plain(ui("levelTextPlace")(box, line, levels, 36, ratio))
-  );
-  // under the level after, left of the drop's line
-  assert.deepEqual(place(120, { before: 60, after: 100 }), {
-    x: 114, y: 104, align: "right", baseline: "top",
-  });
-  // the panel ends within 18 px below: over the level before
-  assert.equal(place(120, { before: 60, after: 142 }).baseline, "top");
-  assert.deepEqual(place(120, { before: 60, after: 143 }), {
-    x: 114, y: 56, align: "right", baseline: "bottom",
-  });
-  // less than the figures and 12 px left of the line: right of it
-  assert.equal(place(88, { before: 60, after: 100 }).align, "right");
-  assert.deepEqual(place(87, { before: 60, after: 100 }), {
-    x: 93, y: 104, align: "left", baseline: "top",
-  });
-  // on a dense screen the distances are in its pixels
-  assert.deepEqual(place(240, { before: 60, after: 100 }, 2), {
-    x: 228, y: 108, align: "right", baseline: "top",
-  });
+test("how far a panel's values fell stands in its title, the deepest fall of them", () => {
+  const panel = { traces: [{ id: "rail" }, { id: "boost" }] };
+  const drop = (levels) => [{ at: 3.6, levels }];
+  const fall = ui("panelFall");
+  const levels = {
+    rail: { id: "rail", percent: 12, text: "\u221212\u00a0%" },
+    boost: { id: "boost", percent: 24, text: "\u221224\u00a0%" },
+    maf: { id: "maf", percent: 40, text: "\u221240\u00a0%" },
+  };
+  assert.equal(fall(panel, drop(levels)), "\u221224\u00a0%");
+  // a panel none of whose values fell, a drop without levels and no drops at all
+  assert.equal(fall({ traces: [{ id: "egr" }] }, drop(levels)), null);
+  assert.equal(fall(panel, drop({})), null);
+  assert.equal(fall(panel, undefined), null);
+  // the word and the figure never part
+  const said = ui("panelFallWords")(ui("STRINGS").hr.analysis.drop, "\u221224\u00a0%");
+  assert.equal(said, "pad\u00a0\u221224\u00a0%");
 });
 
 const DROP_T = () => ui("STRINGS").hr.analysis.drop;

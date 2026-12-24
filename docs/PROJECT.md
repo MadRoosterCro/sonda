@@ -358,9 +358,9 @@ App:
   does. The saved picture and the printed page tell the drop too. The list of
   recordings says in how many pulls a drop was found, kept beside the count of
   pulls (`src/recordings.rs`), and nothing when no pull could be checked.
-  How far a value fell stands under the level after it and left of the drop's
-  line; over the level before when the panel ends too close below, and right of the
-  line when the left side is too narrow.
+  How far a panel's values fell stands in the panel's title, after the unit: the
+  shape, the word and the deepest fall among them. Nothing is written in the
+  drawing. The strip's legend is a row of its own under the marks.
   A drop with no deviation in its pull gets a sentence: one when the
   recording has no deviation at all, another when it has one elsewhere. A sentence
   that counts pulls takes the word's form from `Intl.PluralRules`, and of a single

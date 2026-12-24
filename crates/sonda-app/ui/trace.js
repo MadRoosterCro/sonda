@@ -860,9 +860,11 @@ function findingPane(t, found, pulls, locale, goTo) {
 }
 
 // The same over a panel on screen, where the word "estimate" says how it was made.
-function panelLabel(t, panel) {
+function panelLabel(t, panel, drops) {
   const label = el("div", "label muted", [panel.label, panel.unit].filter(Boolean).join(DOT));
   if (panel.estimate) label.append(DOT, abbr(t.estimate, t.estimateTip));
+  const fell = panelFall(panel, drops);
+  if (fell) label.append(panelDropMark(t.drop, fell));
   return label;
 }
 
@@ -908,7 +910,7 @@ function stackedPanels(t, shown, view, onTime) {
   const charts = shown.map((panel, index) => {
     const [first, timed] = [index === 0, index === shown.length - 1];
     const { holder, chart } = chartHolder(t, panel, { ...roomy, first, timed }, onTime);
-    panels.append(panelLabel(t, panel), holder);
+    panels.append(panelLabel(t, panel, view.drops), holder);
     return chart;
   });
   return { panels, charts };

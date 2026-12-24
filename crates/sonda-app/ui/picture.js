@@ -258,7 +258,14 @@ async function drawPicture(t, about) {
   if (banded) drawBand(ctx, t, about, layout.band, [view.room, name, colors.muted]);
   for (const [index, panel] of about.panels.entries()) {
     const top = layout.tops[index];
-    pictureText(ctx, panelTitle(t, panel), m.pad, top + m.nameLine / 2, name, colors.muted);
+    const title = panelTitle(t, panel);
+    pictureText(ctx, title, m.pad, top + m.nameLine / 2, name, colors.muted);
+    const fell = panelFall(panel, about.drops);
+    if (fell) {
+      const said = `${DROP_GLYPH} ${panelFallWords(t.drop, fell)}`;
+      const after = m.pad + ctx.measureText(`${title}  `).width;
+      pictureText(ctx, said, after, top + m.nameLine / 2, name, colors.danger);
+    }
     const timed = { ...view, first: index === 0, timed: index === about.panels.length - 1 };
     const chart = await panelCanvas(t, panel, timed);
     ctx.drawImage(chart, m.pad, top + m.nameLine + m.nameRoom, inner, panelHeight(timed));
