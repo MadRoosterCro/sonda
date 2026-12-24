@@ -237,6 +237,12 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-2); m
 .shelf { margin-top: var(--space-4); }
 .shelf > .sd-pane { align-self: start; min-height: 320px; max-height: 100%; }
 .shelf .sd-bulk__n { min-width: 0; }
+/* the line above the selection bar, which has no room for a sentence */
+.bulk-hint {
+  margin: 0; padding: var(--space-2) var(--space-4) 0; background: var(--surface-raised);
+}
+/* a stacked table of two recordings keeps its three values side by side */
+.sd-cmp--stack.pair-table tr { grid-template-columns: 1fr 1fr 1fr; }
 @media (max-width: 400px) {
   /* the selection bar stays one line: the size goes first */
   .bulk-size { display: none; }

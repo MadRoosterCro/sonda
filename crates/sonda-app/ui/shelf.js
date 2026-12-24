@@ -316,7 +316,12 @@ function bulkBar(t, model, on) {
   text.append(el("span", "bulk-size", size));
   const move = smallButton("danger", t.move, on.moveSelected, "trash", "shelf-move");
   move.disabled = !chosen.length;
-  bar.append(text, move);
+  bar.append(text);
+  // two recordings can be compared
+  if (chosen.length === PAIR_SIZE) {
+    bar.append(smallButton("secondary", t.compare, on.compare, null, PAIR_IDS.open));
+  }
+  bar.append(move);
   return bar;
 }
 
@@ -357,6 +362,9 @@ function renderNotice(t, notice, on) {
 // The whole pane below its head: list, selection bar or footer, and the notice.
 function shelfRest(t, model, on) {
   const rest = [shelfBody(t, model, on)];
+  // with any other number than two chosen, a line says how many a comparison takes
+  const chosen = model.shown.filter((recording) => model.selected.has(recording.name)).length;
+  if (model.selecting && chosen !== PAIR_SIZE) rest.push(el("p", "note bulk-hint", t.compareHint));
   if (model.selecting) rest.push(bulkBar(t, model, on));
   else if (model.total) rest.push(shelfFoot(t, model, on));
   if (model.notice) {

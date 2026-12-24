@@ -221,6 +221,19 @@ App:
   a read of the engine and gearbox alone says nothing about the others. The
   calibration is compared only when both reads got any. The window shows and
   prints only what differs; the saved files do not hold the comparison.
+- Two recordings can be compared in the Analysis view (`ui/compare.js`, the design
+  system's ScreenUsporedba): with exactly two selected in the list, the older is A
+  and the newer B. A table gives the pulls, those with a drop, those with a
+  deviation, the estimate of power and the three timed ranges, with B less A; the
+  count of pulls is never subtracted, and two times are subtracted only when both
+  were driven at full throttle. Under it one pull of each recording is drawn on
+  the same charts, counted from where full throttle began, A solid and B dashed;
+  a panel is drawn only for a value both recordings have, and of a panel with
+  several values the first. No commanded value, drop or deviation is drawn there.
+  The window analyses the two files again for it and stores nothing. It warns
+  when the chassis numbers differ; with their ends hidden, two cars of one model
+  cannot be told apart and no warning comes. The comparison has no picture and
+  no print yet.
 - `sonda-app/ui`: `strings.js` (interface text), `settings.js` (what a setting may
   be), `render.js` (JSON to DOM), `app.js` (navigation, calls). The Analysis view has
   three of its own: `library.js` (the rules of the recordings list, no page needed),

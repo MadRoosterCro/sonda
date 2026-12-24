@@ -24,6 +24,8 @@ function newShelf() {
     dismissed: null,
     // Whether the charts of the open recording fill the content area.
     large: false,
+    // The two recordings being compared in place of the open one, or null.
+    pair: null,
   };
 }
 
@@ -133,12 +135,16 @@ function drawSide() {
   const recording = recordingNamed(state.recording);
   const data = state.results.analysis;
   const ready = Boolean(recording && data && data.name === recording.name);
-  const key = JSON.stringify(
-    [t.locale, recording, shelf.slow, shelf.error, ready ? shelf.version : null, panelsKey()],
-  );
+  const { names, swapped, pulls, slow, error } = shelf.pair || {};
+  const narrow = Boolean(narrowQuery && narrowQuery.matches);
+  const compared = shelf.pair ? [names, swapped, pulls, slow, error, shelf.version, narrow] : null;
+  const key = JSON.stringify([
+    t.locale, recording, shelf.slow, shelf.error, ready ? shelf.version : null, panelsKey(),
+    compared,
+  ]);
   if (key === nodes.sideKey) return;
   nodes.sideKey = key;
-  nodes.side.replaceChildren(...sideParts(t, recording));
+  nodes.side.replaceChildren(...(shelf.pair ? pairParts(t) : sideParts(t, recording)));
   sweepCharts();
 }
 
@@ -337,6 +343,8 @@ function showRun(name, index) {
 // key made a step. In the list and wherever else the keys scroll, they are left be.
 function pullKey(event) {
   const { key, target } = event;
+  // two recordings have a pull each, and each its own arrows
+  if (state.shelf.pair) return false;
   const step = pullKeyOf(key);
   if (!step) return false;
   // the spare keys also scroll: they step only from the charts
@@ -448,6 +456,7 @@ function mountShelf() {
   }
   drawShelf(false);
   ensureAnalysis();
+  ensurePair();
 }
 
 // Charts of one recording are not left under the name of another.
@@ -471,6 +480,8 @@ function settleShelf(justRecorded) {
     pickRecording(justRecorded);
   }
   if (!names.includes(state.recording)) pickRecording(names[0] || "");
+  // a comparison does not outlive one of its recordings
+  if (shelf.pair && !shelf.pair.names.every((name) => names.includes(name))) shelf.pair = null;
 }
 
 async function loadRecordings(justRecorded) {
@@ -545,9 +556,139 @@ async function analyse(name) {
   drawSide();
 }
 
+// ---- two recordings compared ----
+
+function pairOrder(pair) {
+  return pair.swapped ? [...pair.names].reverse() : pair.names;
+}
+
+// Opens the comparison of the two selected recordings in place of the open one.
+function openPair() {
+  const shelf = state.shelf;
+  const names = pairNames(shownNames().filter((name) => shelf.selected.has(name)));
+  if (names.length !== PAIR_SIZE) return;
+  const pair = { names, swapped: false, data: {}, pulls: {}, error: null, slow: false };
+  Object.assign(shelf, {
+    pair, step: "detail", large: false, selecting: false, selected: new Set(), anchor: null,
+  });
+  mountShelf();
+}
+
+// What the analyses of a comparison were asked with: a change of it asks again.
+function pairAsked() {
+  const { massKg, ratedKw, lang } = state.settings;
+  return JSON.stringify([massKg, ratedKw, lang]);
+}
+
+// Reads both files, not the car, and keeps each recording's pull where it was.
+async function ensurePair() {
+  const pair = state.shelf.pair;
+  if (state.view !== "analysis" || !pair || pair.loading) return;
+  const asked = pairAsked();
+  if (pair.asked === asked) return;
+  Object.assign(pair, { loading: true, error: null });
+  const timer = setTimeout(() => {
+    if (state.shelf.pair !== pair || !pair.loading) return;
+    pair.slow = true;
+    drawSide();
+  }, LOADER_DELAY_MS);
+  const { massKg, ratedKw } = state.settings;
+  const read = (name) => invoke("analyse_recording", { request: request(), name, massKg, ratedKw });
+  let [data, error] = [{}, null];
+  try {
+    const both = await Promise.all(pair.names.map(read));
+    pair.names.forEach((name, index) => {
+      data[name] = both[index];
+    });
+    const named = (name) => data[name] && data[name].name === name;
+    if (!pair.names.every(named)) [data, error] = [{}, strings().failed];
+  } catch (problem) {
+    [data, error] = [{}, String(problem)];
+  }
+  clearTimeout(timer);
+  if (state.shelf.pair !== pair) return;
+  Object.assign(pair, { loading: false, slow: false, error, data, asked });
+  for (const name of pair.names.filter((one) => data[one])) {
+    const pulls = data[name].pulls || [];
+    if (!pulls[pair.pulls[name]]) pair.pulls[name] = firstPairPull(pulls);
+  }
+  state.shelf.version += 1;
+  drawSide();
+  // a setting changed while the files were read: read them again
+  ensurePair();
+}
+
+function closePair() {
+  state.shelf.pair = null;
+  drawSide();
+}
+
+// How the comparison is shown and what its controls do. Focus goes back to the
+// control that was used, which is drawn anew.
+function pairControls(t, pair) {
+  const names = pairOrder(pair);
+  const both = names.map((name) => pair.data[name]);
+  const pulls = names.map((name) => pair.pulls[name]);
+  const charted = both.every((data) => (data.pulls || []).length);
+  const all = charted ? pairPanels(t.analysis, both, pulls) : [];
+  const redraw = (focusId) => {
+    state.shelf.version += 1;
+    drawSide();
+    const focus = byId(focusId);
+    if (focus) focus.focus();
+  };
+  return {
+    recordings: names.map(recordingNamed),
+    titles: names.map((name) => shortTitleText(t.shelf, startOf(name), t.locale)),
+    narrow: Boolean(narrowQuery && narrowQuery.matches),
+    pulls, picks: chosenPanels(), dismissed: [],
+    shown: shownPicks(all, chosenPanels(), []),
+    swap: () => {
+      pair.swapped = !pair.swapped;
+      redraw(PAIR_IDS.swap);
+    },
+    setPull: (index, next) => {
+      const used = document.activeElement.id;
+      pair.pulls[names[index]] = next;
+      redraw(used);
+      // at the first or last pull the arrow that was used is off: the other one is not
+      const steps = ["prev", "next"].map((name) => byId(PAIR_STEP_ID(PAIR_LETTERS[index], name)));
+      const usable = steps.find((node) => node && !node.disabled);
+      if (byId(used) && byId(used).disabled && usable) usable.focus();
+    },
+    choose: (choice, focusId) => {
+      state.settings.panels = choice.picks;
+      saveSettings();
+      redraw(focusId || "panels-open");
+    },
+  };
+}
+
+// The comparison beside the list, where the open recording otherwise is.
+function pairParts(t) {
+  const pair = state.shelf.pair;
+  const parts = [backButton(t.shelf, SHELF_ON)];
+  const both = pairOrder(pair).map((name) => pair.data[name]);
+  if (pair.error) {
+    const problem = { danger: true, parts: ["", `${t.failed}.`, ` ${pair.error}`] };
+    const node = renderNotice(t.shelf, problem, { dismiss: closePair });
+    node.classList.add("shelf-flat");
+    parts.push(node);
+  } else if (both.every(Boolean)) {
+    parts.push(...renderPair(t.analysis, both, t, pairControls(t, pair)));
+  } else if (pair.slow) {
+    parts.push(skeleton());
+  }
+  return parts;
+}
+
+// The comparison's table stacks in a narrow window, so it is drawn for the width.
+if (narrowQuery) narrowQuery.addEventListener("change", () => drawSide());
+
 function openRecording(name) {
   const shelf = state.shelf;
   if (name === state.library.live || !recordingNamed(name)) return;
+  shelf.pair = null;
   shelf.focus = name;
   shelf.step = "detail";
   pickRecording(name);
@@ -891,6 +1032,7 @@ function setTab(tab) {
 }
 
 function backToList() {
+  state.shelf.pair = null;
   state.shelf.step = "list";
   drawShelf(false);
   focusRow();
@@ -903,13 +1045,14 @@ function leaveShelf() {
   document.querySelector(".page").classList.remove("page--wide");
   shelfNodes.largeKey = null;
   Object.assign(state.shelf, {
-    notice: null, selecting: false, selected: new Set(), anchor: null, step: "list",
+    notice: null, selecting: false, selected: new Set(), anchor: null, step: "list", pair: null,
   });
 }
 
 const SHELF_ON = {
   rowClick: onRowClick, listKey: onListKey, toggle: toggleSelected,
-  move: askMove, moveSelected, selectAll, restore: restoreRecording, purge: askPurge,
+  move: askMove, moveSelected, selectAll, compare: openPair,
+  restore: restoreRecording, purge: askPurge,
   tab: setTab, selecting: setSelecting, search: setSearch, clearSearch,
   sort: (sort) => {
     state.shelf.sort = SORTS.includes(sort) ? sort : SORTS[0];

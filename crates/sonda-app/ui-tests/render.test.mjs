@@ -6,7 +6,7 @@ import { loadUi } from "./load.mjs";
 const FILES = [
   "strings.js", "settings.js", "render.js", "tip.js", "trace.js", "library.js", "faults.js",
   "print.js", "live.js", "panels.js", "pulls.js", "drops.js", "accel.js", "picture.js",
-  "recording.js", "versions.js",
+  "recording.js", "versions.js", "compare.js",
 ];
 const ui = loadUi(FILES);
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -1553,4 +1553,94 @@ test("a software comparison says its counts, states and differing fields", () =>
   assert.deepEqual(plain(ui("comparedTimes")(data, "hr")), [
     `${day("2026-12-24")} 09:15`, day("2026-12-21"), `${day("2026-12-24")} 18:40`,
   ]);
+});
+
+test("two recordings are compared by their figures, without a verdict", () => {
+  const t = ui("STRINGS").hr.analysis;
+  const run = (from, to, seconds, pull) => ({ from, to, seconds, pull, at: seconds && 10 });
+  const pull = (from, to, fell) => ({
+    from, to, traces: {},
+    drop: fell ? { state: "drop", at: from + 1, falls: [{ id: "boost", percent: fell }] }
+      : { state: "steady" },
+  });
+  const line = (id, setpoint) => ({
+    id, label: id, unit: "", t: [0, 1, 2, 11, 12, 13], actual: [1, 2, 3, 4, 5, 6], setpoint,
+    gaps: [],
+  });
+  const recording = (pulls, timers, kw) => ({
+    pulls, timers, car_known: true, power: { best_kw: kw, trace: null }, vin: null,
+    traces: [line("boost", null)], panels: [{ id: "boost", unit: "kPa", traces: ["boost"] }],
+  });
+  const a = recording(
+    [pull(0, 5, 0), pull(10, 13, 34)],
+    [run(0, 100, 11.52, true), run(80, 120, 7.9, false), run(100, 200, null, null)], 95.4,
+  );
+  const b = recording(
+    [pull(0, 2, 0)],
+    [run(0, 100, 9.8, true), run(80, 120, 6.4, true), run(100, 200, null, null)], 118.2,
+  );
+  // the older recording is A, whichever was chosen first
+  const names = ["drive_20261223_140500.csv", "drive_20261222_183000.csv"];
+  assert.deepEqual(plain(ui("pairNames")(names)), [names[1], names[0]]);
+  // also when the older one is of the simulated car, whose name has a word more
+  const sim = ["drive_20261223_140500.csv", "drive_SIM_20261201_100000.csv"];
+  assert.deepEqual(plain(ui("pairNames")(sim)), [sim[1], sim[0]]);
+  // pulls that could not be checked for a drop say nothing of one
+  const blind = { state: "unchecked", why: "missing" };
+  const unchecked = { ...b, pulls: b.pulls.map((one) => ({ ...one, drop: blind })) };
+  assert.equal(ui("pairFigures")(unchecked).drops, null);
+  const rows = plain(ui("pairRows")(t, [a, b], "hr"));
+  const said = rows.map((row) => [row.a, row.b, row.diff, row.muted]);
+  assert.deepEqual(said, [
+    // the count of pulls is never subtracted
+    ["2", "1", "–", true],
+    ["1", "0", "−1", false],
+    // the car gave nothing to compare with: the deviation was not looked for
+    ["–", "–", "–", true],
+    ["oko 95\u00a0kW", "oko 118\u00a0kW", "+23\u00a0kW", false],
+    ["11,5\u00a0s", "9,8\u00a0s", "−1,7\u00a0s", false],
+    ["7,9\u00a0s", "6,4\u00a0s", "nije usporedivo", true],
+    ["–", "–", "–", true],
+  ]);
+  assert.deepEqual(rows[5].notes, ["gas nije bio do kraja", null]);
+  assert.equal(ui("signedText")(0.04, 1, "hr"), "0,0");
+  // the pull first shown has the deepest drop, or else is the longest
+  assert.equal(ui("firstPairPull")(a.pulls), 1);
+  assert.equal(ui("firstPairPull")([pull(0, 2, 0), pull(5, 9, 0), pull(20, 21, 0)]), 1);
+  assert.equal(ui("firstPairPull")([]), null);
+  const c = t.compare;
+  const cars = (one, two) => [{ ...a, vin: one }, { ...b, vin: two }];
+  const real = [{ sim: false }, { sim: false }];
+  assert.deepEqual(plain(ui("pairWarnings")(c, cars("X", "Y"), real)), [c.differentCars]);
+  // a chassis number that is not known says nothing about the car
+  assert.deepEqual(plain(ui("pairWarnings")(c, cars("X", null), real)), []);
+  const mixed = plain(ui("pairWarnings")(c, cars("X", "X"), [{ sim: true }, { sim: false }]));
+  assert.deepEqual(mixed, [c.oneSimulated]);
+  const made = [{ sim: true }, { sim: true }];
+  assert.deepEqual(plain(ui("pairWarnings")(c, cars("X", "X"), made)), []);
+  // A's line and B's, counted from the start of each pull; B's is the dashed one
+  const [panel] = plain(ui("pairPanels")(t, [a, b], [1, 0]));
+  assert.deepEqual(panel.traces.map((one) => [one.label, one.dashed, one.t[0]]), [
+    ["A", false, 1], ["B", true, 0],
+  ]);
+  assert.deepEqual(plain(ui("pairSpan")([a, b], [1, 0])), [-1, 4]);
+  // a value only one recording has is not drawn
+  const bare = { ...b, traces: [] };
+  assert.deepEqual(plain(ui("pairPanels")(t, [a, bare], [1, 0]))[0].traces, []);
+  // of a panel with several values, the first that both have, and the same one
+  const several = (ids) => ({
+    ...a, traces: ids.map((id) => line(id, null)),
+    panels: [{ id: "positions", unit: "%", traces: ["pedal", "egr", "vanes"] }],
+  });
+  const mixedPanels = [several(["pedal", "egr"]), several(["egr", "vanes"])];
+  const [positions] = plain(ui("pairPanels")(t, mixedPanels, [1, 1]));
+  assert.deepEqual(positions.traces.map((one) => one.id), ["egr", "egr"]);
+  // panels are matched by what they are, not by where they stand
+  const turned = several(["egr"]);
+  turned.panels = [{ id: "boost", unit: "kPa", traces: ["boost"] }, ...turned.panels];
+  const [matched] = plain(ui("pairPanels")(t, [several(["egr"]), turned], [1, 1]));
+  assert.deepEqual(matched.traces.map((one) => one.id), ["egr", "egr"]);
+  // a panel the other recording does not have at all is not drawn
+  const fewer = { ...several(["egr"]), panels: [] };
+  assert.deepEqual(plain(ui("pairPanels")(t, [several(["egr"]), fewer], [1, 1]))[0].traces, []);
 });

@@ -510,7 +510,8 @@ function lineStrokes(colors) {
   return [colors.actual, colors.b, colors.c];
 }
 
-// A dashed line always and only means the commanded value. `scale` makes every
+// A dashed line means the commanded value, and where two recordings are compared,
+// which draws no commanded value, the second of them. `scale` makes every
 // measure larger by that much, for a chart drawn denser than the screen.
 function chartSeries(lines, colors, scale = 1) {
   const quiet = { stroke: "transparent", width: 0, points: { show: false } };
@@ -533,7 +534,8 @@ function chartSeries(lines, colors, scale = 1) {
   const series = [{}];
   const dash = DASH_SHAPE.map((part) => part * scale);
   lines.forEach((line, index) => {
-    series.push({ ...drawn(strokes[index], line), width: LINE_WIDTH * scale });
+    const own = line.dashed ? { dash } : {};
+    series.push({ ...drawn(strokes[index], line), width: LINE_WIDTH * scale, ...own });
     if (!line.setpoint) return;
     const asked = index ? strokes[index] : colors.setpoint;
     const dashed = { ...drawn(asked), width: SETPOINT_WIDTH * scale, dash };
