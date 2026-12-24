@@ -181,7 +181,13 @@ mod tests {
     fn an_adapter_that_cannot_be_opened_fails_the_connection_and_the_cable_is_not_tried() {
         let mut options = sim(false);
         options.sim = false;
-        options.adapter = Some("/dev/sonda-no-such-adapter".into());
+        // a serial device by its name on this system, and not there
+        let missing = if cfg!(windows) {
+            "COM250"
+        } else {
+            "/dev/sonda-no-such-adapter"
+        };
+        options.adapter = Some(missing.into());
         let failed = options.connect(Duration::from_secs(1)).err();
         assert!(matches!(failed, Some(crate::Error::Link(text)) if text.contains("cannot open")));
         // the simulated car needs no adapter
