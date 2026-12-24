@@ -182,6 +182,26 @@ const STRINGS = {
       pullTip: (facts) => `Pull ${facts.join(" \u00b7 ")} \u00b7 Click to open`,
       pullView: "View", pullsTab: (count) => `Pulls \u00b7 ${count}`,
       noPulls: "0 full-throttle pulls",
+      accel: {
+        title: "Acceleration", best: "best in the recording",
+        states: {
+          full: "full throttle", part: "not at full throttle",
+          unknown: "pedal position unknown", none: "not in the recording",
+        },
+        tips: {
+          full: "The pedal was fully down the whole time.",
+          part: "The pedal was not fully down the whole time, so the time is for information only.",
+          unknown: "The car does not report pedal position, so it is not known whether it was at full throttle.",
+        },
+        from: (seconds) => `from\u00a0${seconds}\u00a0s`,
+        foot: "A time only means something at full throttle. Accuracy is a few tenths of a second; road slope and wind are not known.",
+        none: "No measurement in this recording: the car did not go through a full 0\u2013100, 80\u2013120 or 100\u2013200\u00a0km/h range.",
+        show: "Show on the chart",
+        tab: (count) => `Acceleration \u00b7 ${count}`,
+        printed: ["Range", "Time", "Throttle", "Start"],
+        prevPull: "Previous measurement", nextPull: "Next measurement",
+        pullOf: (n, m) => `measurement ${n} of ${m}`,
+      },
       pullWords: (rule) => (rule === "one" ? "full-throttle pull" : "full-throttle pulls"),
       drop: {
         withDrop: "with a drop at full throttle", withDeviation: "with a deviation from setpoint",
@@ -592,6 +612,26 @@ const STRINGS = {
       pullTip: (facts) => `Vuča ${facts.join(" \u00b7 ")} \u00b7 Klikni za otvaranje`,
       pullView: "Prikaz", pullsTab: (count) => `Vuče \u00b7 ${count}`,
       noPulls: "0 vuča punim gasom",
+      accel: {
+        title: "Ubrzanje", best: "najbolje u snimci",
+        states: {
+          full: "puni gas", part: "gas nije bio do kraja",
+          unknown: "papučica nije poznata", none: "nema u snimci",
+        },
+        tips: {
+          full: "Papučica je cijelo vrijeme bila do kraja.",
+          part: "Papučica nije cijelo vrijeme bila do kraja, pa je vrijeme samo informativno.",
+          unknown: "Auto ne daje položaj papučice, pa se ne zna je li gas bio do kraja.",
+        },
+        from: (seconds) => `od\u00a0${seconds}\u00a0s`,
+        foot: "Vrijeme nešto znači samo uz puni gas. Točnost je nekoliko desetinki sekunde; nagib ceste i vjetar nisu poznati.",
+        none: "U ovoj snimci nema nijednog mjerenja: auto nije prošao cijeli raspon 0\u2013100, 80\u2013120 ni 100\u2013200\u00a0km/h.",
+        show: "Prikaži na grafu",
+        tab: (count) => `Ubrzanje \u00b7 ${count}`,
+        printed: ["Raspon", "Vrijeme", "Gas", "Početak"],
+        prevPull: "Prethodno mjerenje", nextPull: "Sljedeće mjerenje",
+        pullOf: (n, m) => `mjerenje ${n} od ${m}`,
+      },
       pullWords: (rule) => (rule === "few" ? "vuče punim gasom" : "vuča punim gasom"),
       drop: {
         withDrop: "s padom pod punim gasom", withDeviation: "s odstupanjem od zadanog",

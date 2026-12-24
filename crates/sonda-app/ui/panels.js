@@ -8,6 +8,7 @@ const PANELS_SMALL = 2;
 // whether one of them `deviates` from its setpoint, whether one `falls` in a drop,
 // and so whether the panel is `marked`: such a panel shows itself. `data.dropped`
 // names the panels of the one pull that is shown; without it every pull counts.
+// With `data.timed`, a timed run is shown, and the panel it is timed by is marked.
 function recordingPanels(t, data) {
   const traces = shownTraces(data);
   const dropped = data.dropped || droppedPanels(data.pulls || []);
@@ -18,10 +19,11 @@ function recordingPanels(t, data) {
       .map((trace) => ({ ...trace, estimate: panel.estimate }));
     const deviates = own.some((trace) => trace.gaps.length > 0);
     const falls = own.length > 0 && dropped.includes(panel.id);
+    const timed = Boolean(data.timed) && own.length > 0 && panel.id === RUN_PANEL;
     return {
       id: panel.id, unit: panel.unit, estimate: panel.estimate, traces: own,
       label: t.panelNames[panel.id], detail: t.panelDetails[panel.id] || null,
-      deviates, falls, marked: deviates || falls,
+      deviates, falls, timed, marked: deviates || falls || timed,
     };
   });
 }
@@ -29,26 +31,32 @@ function recordingPanels(t, data) {
 // The panels shown for one recording: the user's choice, and every panel with a
 // deviation, which the chart must not keep quiet about. When four are on already,
 // such a panel takes the place of the last one without a deviation. `dismissed` are
-// the panels the user turned off for this recording.
+// the panels the user turned off for this recording. The panel a shown run is
+// timed by comes before the others, and takes a place even among four with a
+// deviation.
 function shownPicks(panels, picks, dismissed) {
-  const deviating = panels.filter((panel) => panel.marked).map((panel) => panel.id);
+  const marked = panels.filter((panel) => panel.marked);
+  const timed = marked.filter((panel) => panel.timed).map((panel) => panel.id);
+  const deviating = [...marked].sort((a, b) => b.timed - a.timed).map((panel) => panel.id);
   let shown = picks.filter((id) => !dismissed.includes(id));
   for (const id of deviating.filter((one) => !dismissed.includes(one))) {
     if (shown.includes(id)) continue;
     const calm = shown.filter((one) => !deviating.includes(one));
-    if (shown.length >= PANEL_MAX && !calm.length) break;
-    if (shown.length >= PANEL_MAX) shown = shown.filter((one) => one !== calm[calm.length - 1]);
+    const yields = calm.length ? calm : shown.filter(() => timed.includes(id));
+    if (shown.length >= PANEL_MAX && !yields.length) break;
+    if (shown.length >= PANEL_MAX) shown = shown.filter((one) => one !== yields[yields.length - 1]);
     shown.push(id);
   }
   return PANEL_IDS.filter((id) => shown.includes(id));
 }
 
 // The shown panels that are drawn: those the recording has values for, `limit` at
-// most, a panel with a deviation before one without, in the fixed order.
+// most, in the fixed order: the panel a shown run is timed by before any other, and
+// a panel with a deviation before one without.
 function drawnPanels(panels, shown, limit) {
   const on = panels.filter((panel) => shown.includes(panel.id) && panel.traces.length);
-  const calm = on.filter((panel) => !panel.marked);
-  const first = [...on.filter((panel) => panel.marked), ...calm].slice(0, limit);
+  const rank = (panel) => (panel.timed ? 0 : 1) + (panel.marked ? 0 : 1);
+  const first = [...on].sort((a, b) => rank(a) - rank(b)).slice(0, limit);
   return on.filter((panel) => first.includes(panel));
 }
 

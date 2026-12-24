@@ -109,16 +109,23 @@ pub fn find(speed: &Series, counts: impl Fn(&Timed) -> bool) -> Vec<(Timed, bool
     RANGES.iter().filter_map(best).collect()
 }
 
-/// The runs as the analysis gives them, with `pull` saying whether one counts.
+/// Every usual range as the analysis gives it, in their order: with its run, where
+/// `pull` says whether it counts, or with nothing but its ends when the recording
+/// holds no run through it.
 pub fn json(timed: &[(Timed, bool)]) -> Value {
     let round = |value: f64| (value * 100.0).round() / 100.0;
-    let one = |(run, counted): &(Timed, bool)| {
-        json!({
-            "from": run.from, "to": run.to,
-            "seconds": round(run.seconds), "at": round(run.at), "pull": counted,
-        })
+    let one = |(from, to): &(f64, f64)| {
+        let ran = timed
+            .iter()
+            .find(|(run, _)| (run.from, run.to) == (*from, *to));
+        let seconds = ran.map(|(run, _)| round(run.seconds));
+        let (at, pull) = (
+            ran.map(|(run, _)| round(run.at)),
+            ran.map(|(_, counted)| *counted),
+        );
+        json!({ "from": from, "to": to, "seconds": seconds, "at": at, "pull": pull })
     };
-    timed.iter().map(one).collect()
+    RANGES.iter().map(one).collect()
 }
 
 #[cfg(test)]
@@ -150,7 +157,12 @@ mod tests {
         let run = json!({
             "from": 80.0, "to": 120.0, "seconds": 0.75, "at": 0.38, "pull": false,
         });
-        assert_eq!(said, json!([run]));
+        let none = |from: f64, to: f64| {
+            let gone = Value::Null;
+            json!({ "from": from, "to": to, "seconds": gone, "at": gone, "pull": gone })
+        };
+        // every range is told, in its order, the ones without a run too
+        assert_eq!(said, json!([none(0.0, 100.0), run, none(100.0, 200.0)]));
     }
 
     #[test]

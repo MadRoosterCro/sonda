@@ -153,8 +153,15 @@ library are left out). It is fetched by `npx` when run and is no part of the bui
   each range the analysis reply carries the best run in `timers`, with `pull`
   saying whether the pedal was down for all of it, counted from the first row the
   car was past the start in; a run that was goes before a quicker one that was
-  not. `pull` is null when the recording has no pedal value. The window does not
-  show these yet.
+  not. `pull` is null when the recording has no pedal value. All three ranges are
+  told, in their order; one without a run has null figures. A run carries its own
+  readings from two seconds before it to two after, as a pull does. The window
+  shows them in a card under the estimate of power (`ui/accel.js`): three rows,
+  the time to one decimal, the state by shape and word. A row with a run opens
+  the charts on it, the third choice of the chart's head: the run between two
+  dotted lines over a grey band, the speed panel on, stepped through with the
+  keys of the pulls. Its picture is named `_a0-100`, `_a80-120` or `_a100-200`,
+  and the printed page has the same rows as a table.
 - `wheel`: estimates power at the wheels from a recording, from how fast the car
   gained speed inside one gear, for a mass the user gives. Speed is taken from engine
   speed and the gear's ratio, because road speed comes in whole km/h. Rotating parts

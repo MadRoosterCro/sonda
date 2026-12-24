@@ -83,6 +83,7 @@ function chartColors(node = document.documentElement) {
     actual: read("--trace-actual"), setpoint: read("--trace-setpoint"), line: read("--line"),
     muted: read("--ink-muted"), ink: read("--ink"), danger: read("--danger"),
     tint: read("--danger-tint"), surface: read("--surface"), font: read("--font-sans"),
+    raised: read("--surface-raised"),
     // the second and the third value of a panel that draws several
     b: read("--trace-b"), c: read("--trace-c"),
     strong: read("--line-strong"), mono: read("--font-mono"),
@@ -668,6 +669,7 @@ function chartOptions(t, lines, view, onMoment) {
         drawGaps(plot, line, colors, locale);
       }
       drawDrops(plot, lines, view, colors);
+      drawRun(plot, view, colors);
       if (lines.length > 1) drawNames(plot, t, lines, colors, locale);
       else drawLabels(plot, t, lines[0], colors, locale);
       const time = cursorTime(plot, lines[0].t);
@@ -962,9 +964,10 @@ function chartHead(t, data, chart, locale) {
   }
   const pull = { shown: chart.pull, last: chart.lastPull };
   const tools = el("div", "sd-trace__tools");
-  tools.append(panelPicker(t, recordingPanels(t, data), chart, locale));
+  tools.append(panelPicker(t, recordingPanels(t, timedBy(data, chart)), chart, locale));
   const count = (data.pulls || []).length;
-  head.append(pullNav(t, [count, locale], pull, chart.setPull), tools);
+  const runs = { count: measuredRuns(data).length, shown: chart.run, go: chart.setRun };
+  head.append(pullNav(t, [count, locale], pull, chart.setPull, runs), tools);
   return [head, tools];
 }
 
@@ -976,8 +979,21 @@ function recordingGaps(data) {
 
 // What is drawn: the whole recording, or the one pull that is shown, with the
 // seconds it spans and the stretches of full throttle in them.
-function chartView(data, chart) {
+// The recording, saying whether a timed run of it is shown: the panel the run is
+// timed by is then marked, as in the charts.
+function timedBy(data, chart) {
+  return { ...data, timed: Number.isInteger(chart.run) };
+}
+
+function chartView(data, chart, locale) {
   const pulls = data.pulls || [];
+  const run = Number.isInteger(chart.run) ? measuredRuns(data)[chart.run] : null;
+  if (run) {
+    const timed = runPull(run);
+    const band = { seconds: run.seconds, label: runLabel(run, locale) };
+    const cut = { ...pullData(data, timed, RUN_LEAD_S), timed: true };
+    return { data: cut, span: pullSpan(timed, RUN_LEAD_S), full: [], start: run.at, run: band };
+  }
   const pull = chart.pull === null ? null : pulls[chart.pull];
   if (!pull) return { data, span: sharedSpan(shownTraces(data)), full: pulls, start: 0 };
   const full = [{ from: 0, to: pull.to - pull.from }];
@@ -985,12 +1001,13 @@ function chartView(data, chart) {
 }
 
 function panelFigure(t, data, common, chart) {
-  const seen = chartView(data, chart);
+  const seen = chartView(data, chart, common.locale);
   const all = recordingPanels(t, seen.data);
   const shown = drawnPanels(all, chart.shown, chart.large ? PANEL_MAX : PANELS_SMALL);
   const pulls = data.pulls || [];
-  const drops = drawnDrops(t.drop, pulls, chart.pull, common.locale);
-  const view = { locale: common.locale, span: seen.span, drops };
+  // a run has its own seconds: the drops of the recording are not drawn over it
+  const drops = seen.run ? [] : drawnDrops(t.drop, pulls, chart.pull, common.locale);
+  const view = { locale: common.locale, span: seen.span, drops, run: seen.run };
   if (shown.length) view.room = readRoom(t, shown, common.locale);
   const figure = el("figure", chart.large ? "sd-trace sd-trace--expanded" : "sd-trace");
   const [head, tools] = chartHead(t, data, chart, common.locale);
@@ -1033,7 +1050,8 @@ function panelFigure(t, data, common, chart) {
   // a click on a finding opens its pull, or puts the cursor on it when it is shown
   const goTo = (entry) => {
     const pull = entry.pull < 0 ? null : entry.pull;
-    if (pull !== chart.pull) return chart.setPull(pull);
+    // a run has its own seconds: a finding is shown by leaving it
+    if (pull !== chart.pull || seen.run) return chart.setPull(pull);
     // of a deviation that runs past the shown seconds, the middle of what is shown
     const within = (at) => Math.min(Math.max(at - seen.start, seen.span[0]), seen.span[1]);
     const [from, to] = entry.drop ? [entry.at, entry.at] : [entry.gap.from, entry.gap.to];
@@ -1123,7 +1141,8 @@ function deviationsSaid(t, traces, locale) {
 // themselves are in the list beside the charts.
 function panelOffers(t, data, chart) {
   const off = (panel) => !chart.shown.includes(panel.id) && chart.dismissed.includes(panel.id);
-  return recordingPanels(t, data).filter((panel) => panel.marked && off(panel)).map((panel) => {
+  const all = recordingPanels(t, timedBy(data, chart));
+  return all.filter((panel) => panel.marked && off(panel)).map((panel) => {
     const show = () => chart.choose(
       { picks: chart.picks, dismissed: chart.dismissed.filter((id) => id !== panel.id) },
       "panels-open",
@@ -1147,9 +1166,11 @@ function renderAnalysis(t, data, common, chart) {
   }
   const rules = howCounted(t.drop);
   const power = powerPanel(t, data, common.locale);
-  if (!data.traces.length) return [summary, ...rules, power, panel(el("h3", "", t.noTraces))];
+  const accel = accelCard(t.accel, data, common.locale, chart.setRun);
+  const above = [summary, ...rules, power, accel];
+  if (!data.traces.length) return [...above, panel(el("h3", "", t.noTraces))];
   const charts = panelFigure(t, data, common, chart);
-  return [summary, ...rules, power, charts, ...panelOffers(t, data, chart)].filter(Boolean);
+  return [...above, charts, ...panelOffers(t, data, chart)].filter(Boolean);
 }
 
 // What the estimate says, or why there is none: a title, the share of the expected

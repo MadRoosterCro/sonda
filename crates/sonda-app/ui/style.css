@@ -252,6 +252,8 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-2); m
 .shelf .sd-item { content-visibility: auto; contain-intrinsic-size: auto 52px; }
 .shelf .sd-pane:has(.sd-pane__notice) .sd-pane__body { padding-bottom: var(--space-7); }
 .shelf-side { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+/* the column scrolls: a card that clips its corners must not be squeezed flat instead */
+.shelf-side { grid-auto-rows: max-content; }
 .shelf-head__top { display: flex; align-items: start; gap: var(--space-2); flex-wrap: wrap; }
 .shelf-head__acts { display: flex; flex-wrap: wrap; }
 .shelf-grow { margin-right: auto; min-width: 0; }

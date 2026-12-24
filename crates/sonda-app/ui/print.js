@@ -309,6 +309,15 @@ function printedDrop(a, data, locale) {
   return figure;
 }
 
+// The acceleration card as printed: its title and the table of the three ranges,
+// or the one sentence when no range holds a run.
+function printedAccel(t, data, locale) {
+  const title = el("b", "", `${t.title}${DOT}${t.best}`);
+  if (!measuredRuns(data).length) return [el("p", "", t.none)];
+  const rows = printedRuns(t, data.timers, locale);
+  return [title, printTable(t.printed, rows, []), el("p", "note", t.foot)];
+}
+
 function printAnalysis(t, data) {
   const a = t.analysis;
   const told = summaryOf(a, data, t.locale);
@@ -337,7 +346,9 @@ function printAnalysis(t, data) {
   });
   const when = titleText(t.shelf, start, t.locale);
   const deepest = printedDrop(a, data, t.locale);
-  return printSection(`${t.print.analysis} \u00b7 ${when}`, said, table, deepest, ...figures);
+  const timed = printedAccel(a.accel, data, t.locale);
+  const parts = [said, ...timed, table, deepest, ...figures];
+  return printSection(`${t.print.analysis} \u00b7 ${when}`, ...parts);
 }
 
 // The whole page. `results` is what the screens read. `about` holds what is known of

@@ -37,17 +37,18 @@ function pullOf(gap, pulls) {
 }
 
 // The seconds a pull is shown over, counted from the moment of full throttle.
-function pullSpan(pull) {
-  return [-PULL_LEAD_S, Math.round((pull.to - pull.from + PULL_LEAD_S) * 100) / 100];
+// `lead` is how many seconds are shown before and after it.
+function pullSpan(pull, lead = PULL_LEAD_S) {
+  return [-lead, Math.round((pull.to - pull.from + lead) * 100) / 100];
 }
 
 // One trace cut to a pull, with its seconds counted from the pull's start. The pull
 // has its own readings of the trace, as they were read: those of the whole recording
 // are thinned. The estimate of power has none, and is cut from the thinned ones.
-function pullTrace(whole, pull) {
+function pullTrace(whole, pull, lead = PULL_LEAD_S) {
   const own = pull.traces && pull.traces[whole.id];
   const trace = own ? { ...whole, ...own } : whole;
-  const [from, to] = [pull.from - PULL_LEAD_S, pull.to + PULL_LEAD_S];
+  const [from, to] = [pull.from - lead, pull.to + lead];
   const kept = trace.t.map((at, index) => index).filter((index) => {
     const at = trace.t[index];
     return at >= from && at <= to;
@@ -74,8 +75,8 @@ function dotted(trace) {
 
 // The analysis of one pull: every trace cut to it. A trace with no sample there is
 // left out, so its panel is not drawn empty. A break in a line is a row, not a sample.
-function pullData(data, pull) {
-  const cut = (trace) => pullTrace(trace, pull);
+function pullData(data, pull, lead = PULL_LEAD_S) {
+  const cut = (trace) => pullTrace(trace, pull, lead);
   const held = (trace) => trace.actual.some((value) => !isMissing(value));
   const power = data.power && data.power.trace ? dotted(cut(data.power.trace)) : null;
   return {
@@ -116,20 +117,28 @@ function pullStepper(t, count, shown, go) {
   return stepper;
 }
 
-// The switch between the whole recording and its pulls, with the arrows beside it
-// while a pull is shown. `pull.last` is the pull the switch goes back to.
-function pullNav(t, [count, locale], pull, go) {
+// The switch between the whole recording, its pulls and its timed runs, with the
+// arrows beside it while a pull or a run is shown. `pull.last` is the pull the
+// switch goes back to. `runs` holds how many ranges have a run, the one shown or
+// null, and how to show one; the third choice is there only when there are any.
+function pullNav(t, [count, locale], pull, go, runs) {
   const nav = el("div", "sd-trace__nav");
   const seg = segmentGroup(t.pullView, true);
-  const whole = segment(PULL_IDS.whole, t.whole, pull.shown === null, () => go(null));
+  const timed = runs.shown !== null;
+  const whole = segment(PULL_IDS.whole, t.whole, pull.shown === null && !timed, () => go(null));
   // a segment's word says what it does: its tooltip is the key alone
   pullTip(whole, "", "whole");
   const label = t.pullsTab(formatNumber(count, locale));
   const pulls = segment(PULL_IDS.pulls, label, pull.shown !== null, () => go(pull.last));
   pulls.disabled = count === 0;
   seg.append(whole, pulls);
+  if (runs.count) {
+    const tab = t.accel.tab(formatNumber(runs.count, locale));
+    seg.append(segment(RUN_TAB_ID, tab, timed, () => runs.go(runs.shown || 0)));
+  }
   nav.append(seg);
-  if (pull.shown !== null) nav.append(pullStepper(t, count, pull.shown, go));
+  if (timed) nav.append(pullStepper(t.accel, runs.count, runs.shown, runs.go));
+  else if (pull.shown !== null) nav.append(pullStepper(t, count, pull.shown, go));
   return nav;
 }
 

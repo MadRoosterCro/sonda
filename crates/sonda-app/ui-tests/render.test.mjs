@@ -5,7 +5,8 @@ import { loadUi } from "./load.mjs";
 
 const FILES = [
   "strings.js", "settings.js", "render.js", "tip.js", "trace.js", "library.js", "faults.js",
-  "print.js", "live.js", "panels.js", "pulls.js", "drops.js", "picture.js", "recording.js",
+  "print.js", "live.js", "panels.js", "pulls.js", "drops.js", "accel.js", "picture.js",
+  "recording.js",
 ];
 const ui = loadUi(FILES);
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -1181,6 +1182,78 @@ test("how far a panel's values fell stands in its title, the deepest fall of the
   // the word and the figure never part
   const said = ui("panelFallWords")(ui("STRINGS").hr.analysis.drop, "\u221224\u00a0%");
   assert.equal(said, "pad\u00a0\u221224\u00a0%");
+});
+
+const RUNS = [
+  { from: 0, to: 100, seconds: null, at: null, pull: null },
+  { from: 80, to: 120, seconds: 11.49, at: 286.85, pull: false, traces: {} },
+  { from: 100, to: 200, seconds: 30.04, at: 1184.2, pull: true, traces: {} },
+];
+
+test("the card tells all three ranges, a time to one decimal and the state in words", () => {
+  const t = ui("STRINGS").hr.analysis.accel;
+  const rows = plain(ui("runRows")(t, RUNS, "hr"));
+  assert.deepEqual(rows[0], {
+    state: "none", range: "0\u2013100\u00a0km/h", word: "nema u snimci", tip: null,
+    time: "\u2013", at: null, index: null,
+  });
+  assert.deepEqual(rows[1], {
+    state: "part", range: "80\u2013120\u00a0km/h", word: "gas nije bio do kraja",
+    tip: t.tips.part, time: "11,5\u00a0s", at: "od\u00a0287\u00a0s", index: 0,
+  });
+  // a whole number keeps its decimal, and the rows with a run are counted apart
+  assert.equal(rows[2].time, "30,0\u00a0s");
+  assert.equal(rows[2].at, "od\u00a01.184\u00a0s");
+  assert.deepEqual([rows[2].state, rows[2].index], ["full", 1]);
+  const unknown = ui("runRows")(t, [{ ...RUNS[1], pull: null }], "en")[0];
+  assert.deepEqual([unknown.state, unknown.time], ["unknown", "11.5\u00a0s"]);
+  assert.equal(ui("measuredRuns")({ timers: RUNS }).length, 2);
+  assert.equal(ui("measuredRuns")({}).length, 0);
+  assert.deepEqual(plain(ui("printedRuns")(t, RUNS, "hr"))[0], [
+    "0\u2013100\u00a0km/h", "\u2013", "nema u snimci", "",
+  ]);
+});
+
+test("a run is charted as a pull of its own, two seconds round it, with its panel on", () => {
+  const trace = (id, t, actual) => ({ id, t, actual, setpoint: null, gaps: [] });
+  const data = {
+    timers: RUNS, pulls: [], power: null, panels: [
+      { id: "speed", unit: "km/h", traces: ["speed"], estimate: false },
+      { id: "rpm", unit: "", traces: ["rpm"], estimate: false },
+    ],
+    traces: [trace("speed", [280, 285, 286, 290, 299, 301], [70, 78, 79, 90, 125, 126]),
+      trace("rpm", [280, 290, 300], [1, 2, 3])],
+  };
+  const seen = ui("chartView")(data, { pull: null, run: 0 }, "hr");
+  assert.deepEqual(plain(seen.span), [-2, 13.49]);
+  const label = "80\u2013120\u00a0km/h \u00b7 11,5\u00a0s";
+  assert.deepEqual(plain(seen.run), { seconds: 11.49, label });
+  assert.equal(seen.start, 286.85);
+  // readings from two seconds before the run to two after, counted from its start
+  assert.deepEqual(plain(seen.data.traces[0].t), [-1.85, -0.85, 3.15, 12.15]);
+  const t = ui("STRINGS").hr.analysis;
+  const marked = (given) => ui("recordingPanels")(t, given).filter((panel) => panel.marked);
+  assert.deepEqual(marked(seen.data).map((panel) => panel.id), ["speed"]);
+  assert.deepEqual(marked(data), []);
+  // the timed panel is drawn before any other, and takes a place among four marked
+  const panel = (id, more) => ({ id, traces: [1], marked: true, timed: false, ...more });
+  const five = ["power", "boost", "torque", "rpm"].map((id) => panel(id));
+  five.push(panel("speed", { timed: true }));
+  const picks = ["power", "boost", "torque", "rpm"];
+  const shown = plain(ui("shownPicks")(five, picks, []));
+  assert.deepEqual(shown, ["power", "boost", "torque", "speed"]);
+  const small = ui("drawnPanels")(five, shown, 2).map((one) => one.id);
+  assert.deepEqual(plain(small), ["power", "speed"]);
+  // without a run the fifth marked panel waits, as before
+  five[4].timed = false;
+  assert.deepEqual(plain(ui("shownPicks")(five, picks, [])), picks);
+  assert.equal(ui("timedBy")(data, { run: 0 }).timed, true);
+  assert.equal(ui("timedBy")(data, { run: null }).timed, false);
+  // no run asked for, or one the recording does not hold: the whole recording
+  assert.equal(ui("chartView")(data, { pull: null, run: null }, "hr").run, undefined);
+  assert.equal(ui("chartView")(data, { pull: null, run: 5 }, "hr").run, undefined);
+  const pull = plain(ui("runPull")(RUNS[1]));
+  assert.deepEqual([pull.from, pull.to, pull.drop.state], [286.85, 298.34, "unchecked"]);
 });
 
 const DROP_T = () => ui("STRINGS").hr.analysis.drop;

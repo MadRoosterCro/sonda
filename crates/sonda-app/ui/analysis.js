@@ -190,13 +190,21 @@ function lengthText(span) {
   return seconds < SECONDS_PER_MINUTE ? `${seconds} s` : durationText(seconds);
 }
 
+// Under a picture: the drops of the whole recording, or the drop of the one pull.
+function wholeOrPullLine(t, pulls, at) {
+  const drop = t.analysis.drop;
+  if (at === null) return dropsLine(drop, pulls, t.locale);
+  return dropLine(drop, t.analysis.panelNames, pulls[at], t.locale);
+}
+
 function analysisPicture(t, recording, pinned) {
   const whole = state.results.analysis;
   const at = shownPull(recording.name);
-  const seen = chartView(whole, { pull: at });
+  const run = shownRunOf(recording.name);
+  const seen = chartView(whole, { pull: at, run: shownRun(recording.name) }, t.locale);
   const all = recordingPanels(t.analysis, seen.data);
   const shown = shownPicks(
-    recordingPanels(t.analysis, whole), chosenPanels(), dismissedPanels(),
+    recordingPanels(t.analysis, timedData(recording.name)), chosenPanels(), dismissedPanels(),
   );
   const panels = drawnPanels(all, shown, PANEL_MAX);
   const start = recording.start;
@@ -205,28 +213,30 @@ function analysisPicture(t, recording, pinned) {
     return timeText(moment, t.locale, true);
   };
   // of a pull the full throttle itself is timed, not the seconds shown around it
-  const timed = at === null ? seen.span : [seen.full[0].from, seen.full[0].to];
+  const entire = at === null && !run;
+  const stretch = run ? { from: 0, to: run.seconds } : seen.full[0];
+  const timed = entire ? seen.span : [stretch.from, stretch.to];
   const range = start ? [`${clock(timed[0])}\u2013${clock(timed[1])}`, lengthText(timed)] : [];
   const day = titleText(t.shelf, start, t.locale);
   const pulls = whole.pulls || [];
+  const part = run ? runLabel(run, t.locale) : capital(t.analysis.pullOf(at + 1, pulls.length));
   return {
-    title: at === null ? day : capital(t.analysis.pullOf(at + 1, pulls.length)),
-    sub: (at === null ? range : [day, ...range]).join(DOT),
+    title: entire ? day : part,
+    sub: (entire ? range : [day, ...range]).join(DOT),
     sim: recording.sim ? t.conn.sim : null,
     // only what the recording itself says: the car now connected may be another
     vin: whole.vin ? `${t.conn.vin} ${whole.vin}` : null,
     panels, span: seen.span, pinned, locale: t.locale,
     // the band of full throttle goes with a pull, which is drawn with a second around it
     full: at === null ? null : seen.full,
+    run: seen.run || null,
     // the drop of an open pull, or the drops of the whole recording, are told before
     // the largest deviation
     said: [
-      at === null
-        ? dropsLine(t.analysis.drop, pulls, t.locale)
-        : dropLine(t.analysis.drop, t.analysis.panelNames, pulls[at], t.locale),
+      run ? null : wholeOrPullLine(t, pulls, at),
       deviationLine(t.picture, panels, t.locale, allGaps(shownTraces(seen.data)).length),
     ].filter(Boolean),
-    drops: drawnDrops(t.analysis.drop, pulls, at, t.locale),
+    drops: run ? [] : drawnDrops(t.analysis.drop, pulls, at, t.locale),
     footLeft: [recording.name, sampleText(recording, t.locale)].filter(Boolean).join(DOT),
     footRight: pictureStamp(t),
   };
@@ -234,7 +244,8 @@ function analysisPicture(t, recording, pinned) {
 
 // Changes whenever the panels to draw may have.
 function panelsKey() {
-  return JSON.stringify([chosenPanels(), dismissedPanels(), shownPull(state.recording)]);
+  const shown = [shownPull(state.recording), shownRun(state.recording)];
+  return JSON.stringify([chosenPanels(), dismissedPanels(), shown]);
 }
 
 // What the head of the charts of `recording` needs: the title, the size, the chosen
@@ -244,6 +255,18 @@ function panelsKey() {
 function pullCount(name) {
   const data = state.results.analysis;
   return data && data.name === name && data.pulls ? data.pulls.length : 0;
+}
+
+// The run that is shown, itself, or null.
+function shownRunOf(name) {
+  const index = shownRun(name);
+  return index === null ? null : measuredRuns(state.results.analysis)[index];
+}
+
+// The analysis at hand, saying whether a run of it is shown: the panel a run is
+// timed by then shows itself.
+function timedData(name) {
+  return timedBy(state.results.analysis, { run: shownRun(name) });
 }
 
 function shownPull(name) {
@@ -258,28 +281,56 @@ function lastPull(name) {
   return pull && pull.name === name && pull.index < pullCount(name) ? pull.index : 0;
 }
 
-// Shows one pull of the recording, or all of it for null.
-function showPull(name, index) {
-  if (index === shownPull(name)) return;
-  // the charts are built anew: focus goes back to where the step came from
+// The timed run of this recording that is shown by itself, counted among the
+// ranges that hold one, or null.
+function shownRun(name) {
+  const { run } = state.shelf;
+  const data = state.results.analysis;
+  const count = data && data.name === name ? measuredRuns(data).length : 0;
+  return run && run.name === name && run.index < count ? run.index : null;
+}
+
+// Draws the charts anew after `change` chose what they show, and puts focus back
+// where the step came from. `pressed` is the switch that now stands pressed.
+function reshow(change, pressed) {
   const active = document.activeElement;
   const from = active ? active.id : "";
   const panels = active && active.matches(".trace-panels");
   const inside = active && Boolean(active.closest("figure.sd-trace"));
-  // the whole recording keeps the pull it was left at, for the way back
-  state.shelf.pull = index === null
-    ? { name, index: lastPull(name), whole: true }
-    : { name, index };
+  change();
   mountShelf();
   const usable = (id) => {
     const node = id ? byId(id) : null;
     return node && !node.disabled ? node : null;
   };
-  // at the last pull its button is switched off, and the whole has no arrows
-  const pressed = index === null ? PULL_IDS.whole : PULL_IDS.pulls;
+  // at the last step its button is switched off, and the whole has no arrows
   const button = [from, PULL_IDS.prev, PULL_IDS.next, pressed].map(usable).find(Boolean);
   const focus = panels ? byId("result").querySelector(".trace-panels") : button;
-  if (focus && inside) focus.focus();
+  // a row of the acceleration card is drawn anew too, and is found by its id
+  const row = active && active.matches(".sd-accel__row") ? usable(from) : null;
+  if (row) row.focus();
+  else if (focus && inside) focus.focus();
+}
+
+// Shows one pull of the recording, or all of it for null.
+function showPull(name, index) {
+  if (index === shownPull(name) && shownRun(name) === null) return;
+  reshow(() => {
+    // the whole recording keeps the pull it was left at, for the way back
+    state.shelf.pull = index === null
+      ? { name, index: lastPull(name), whole: true }
+      : { name, index };
+    state.shelf.run = null;
+  }, index === null ? PULL_IDS.whole : PULL_IDS.pulls);
+}
+
+// Shows one timed run of the recording, by its place among the ranges that hold one.
+function showRun(name, index) {
+  if (index === shownRun(name)) return;
+  reshow(() => {
+    state.shelf.pull = { name, index: lastPull(name), whole: true };
+    state.shelf.run = { name, index };
+  }, RUN_TAB_ID);
 }
 
 // The keys that step through the pulls of the open recording. Answers whether the
@@ -293,11 +344,14 @@ function pullKey(event) {
   const spare = PULL_KEYS[step][0] !== key;
   if (spare && !charts && target !== document.body) return false;
   const name = state.recording;
-  const count = pullCount(name);
+  const run = shownRun(name);
+  const count = run === null ? pullCount(name) : measuredRuns(state.results.analysis).length;
   if (!count || !sizeControl()) return false;
-  const shown = shownPull(name);
+  const shown = run === null ? shownPull(name) : run;
   const next = step === "whole" ? null : pullStep(count, shown, step === "next");
-  if (next !== shown) showPull(name, next);
+  // among the runs the keys step as among the pulls, and the whole is one key away
+  if (next !== shown && run !== null && next !== null) showRun(name, next);
+  else if (next !== shown) showPull(name, next);
   // at either end a spare key is still taken, or it would scroll the page
   return next !== shown || Boolean(spare && charts);
 }
@@ -308,6 +362,8 @@ function chartControls(t, recording, large) {
     recording: recording.name, t: t.analysis, pinned: null,
     // the number of the one pull that is shown, for the name of its picture
     pull: shownPull(recording.name) === null ? null : shownPull(recording.name) + 1,
+    // the range of the one run that is shown, likewise
+    run: shownRunOf(recording.name) ? RUN_NAME(shownRunOf(recording.name)) : null,
   };
   // the charts stay as they are, with their cursor: only what is said around them changes
   job.redraw = () => {
@@ -323,9 +379,11 @@ function chartControls(t, recording, large) {
     picks: chosenPanels(),
     dismissed: dismissedPanels(),
     shown: shownPicks(
-      recordingPanels(t.analysis, state.results.analysis), chosenPanels(), dismissedPanels(),
+      recordingPanels(t.analysis, timedData(recording.name)), chosenPanels(), dismissedPanels(),
     ),
     resize: () => setLarge(!large),
+    run: shownRun(recording.name),
+    setRun: (index) => showRun(recording.name, index),
     pull: shownPull(recording.name),
     lastPull: lastPull(recording.name),
     setPull: (index) => showPull(recording.name, index),

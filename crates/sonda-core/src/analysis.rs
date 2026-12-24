@@ -425,7 +425,17 @@ const PULL_LEAD_S: f64 = 1.0;
 /// The traces of the whole recording are thinned, which over a long drive leaves a
 /// pull of a few seconds with a handful of points.
 fn pull_traces(pull: &pulls::Pull, charted: &[(&Trace, Vec<Point>)]) -> Value {
-    let near = |p: &&Point| p.0 >= pull.from - PULL_LEAD_S && p.0 <= pull.to + PULL_LEAD_S;
+    traces_round((pull.from - PULL_LEAD_S, pull.to + PULL_LEAD_S), charted)
+}
+
+/// A timed run is shown with this many seconds before and after it (`RUN_LEAD_S`
+/// in `ui/accel.js`).
+const RUN_LEAD_S: f64 = 2.0;
+
+/// The charted values between two moments as they were read, by the id of their
+/// trace.
+fn traces_round((from, to): (f64, f64), charted: &[(&Trace, Vec<Point>)]) -> Value {
+    let near = |p: &&Point| p.0 >= from && p.0 <= to;
     let mut told = serde_json::Map::new();
     for (trace, points) in charted {
         let within: Vec<Point> = points.iter().filter(near).copied().collect();
@@ -547,7 +557,7 @@ fn pulls_json(table: &Table, charted: &[(&Trace, Vec<Point>)]) -> Value {
 /// The best time through each usual range of road speed. A run with the pedal down
 /// for all of it goes first, and `pull` says whether the one given is such a run:
 /// only then does the time mean something.
-fn timers_json(table: &Table) -> Value {
+fn timers_json(table: &Table, charted: &[(&Trace, Vec<Point>)]) -> Value {
     let pulls = pulls::find(&series(table, PEDAL_COLUMN));
     let pulled = |run: &timers::Timed| {
         // down by the first row past the start: from standstill the clock starts earlier
@@ -556,10 +566,16 @@ fn timers_json(table: &Table) -> Value {
         pulls.iter().any(within)
     };
     let mut timed = timers::json(&timers::find(&series(table, ROAD_SPEED_COLUMN), pulled));
-    // a car that gives no pedal value does not say whether it was down
-    if table.column(PEDAL_COLUMN).is_none() {
-        for run in timed.as_array_mut().into_iter().flatten() {
+    let pedal = table.column(PEDAL_COLUMN).is_some();
+    for run in timed.as_array_mut().into_iter().flatten() {
+        // a car that gives no pedal value does not say whether it was down
+        if !pedal {
             run["pull"] = Value::Null;
+        }
+        // a run has its own readings, as a pull has
+        if let (Some(at), Some(seconds)) = (run["at"].as_f64(), run["seconds"].as_f64()) {
+            let span = (at - RUN_LEAD_S, at + seconds + RUN_LEAD_S);
+            run["traces"] = traces_round(span, charted);
         }
     }
     timed
@@ -585,7 +601,7 @@ pub fn analyse(csv: &str) -> Result<Value> {
         "traces": traces,
         "panels": panels_json(),
         "pulls": pulls_json(&table, &charted),
-        "timers": timers_json(&table),
+        "timers": timers_json(&table, &charted),
         "vin": noted_vin(csv),
     }))
 }
@@ -642,18 +658,42 @@ mod tests {
         analyse(&csv).unwrap()["timers"].clone()
     }
 
+    /// The same without the run's own readings.
+    fn timed_figures(pedal: impl Fn(usize) -> u32) -> Value {
+        let mut run = timed_run(pedal)[1].clone();
+        run.as_object_mut().unwrap().remove("traces");
+        run
+    }
+
     #[test]
     fn a_recording_is_timed_by_its_road_speed_and_says_if_the_pedal_was_down() {
         // 80 is passed between rows 11 and 12, and 120 between rows 16 and 17
         let run = |pull: bool| {
             let (seconds, at) = (1.25, 2.88);
-            json!([{ "from": 80.0, "to": 120.0, "seconds": seconds, "at": at, "pull": pull }])
+            json!({ "from": 80.0, "to": 120.0, "seconds": seconds, "at": at, "pull": pull })
         };
-        assert_eq!(timed_run(|_| 100), run(true));
-        assert_eq!(timed_run(|_| 20), run(false));
+        assert_eq!(timed_figures(|_| 100), run(true));
+        assert_eq!(timed_figures(|_| 20), run(false));
+        // the run has its own readings, from two seconds before it to two after
+        let all = timed_run(|_| 100);
+        let speed = &all[1]["traces"]["speed"];
+        assert_eq!(speed["t"][0], 1.0);
+        assert_eq!(speed["t"].as_array().unwrap().last(), Some(&json!(6.0)));
+        // the ranges it did not go through are told too, with nothing in them
+        assert_eq!(
+            (&all[0]["seconds"], &all[2]["at"]),
+            (&Value::Null, &Value::Null)
+        );
+        assert!(all[0].get("traces").is_none());
         // the pedal came down only after the run had begun, or was let go before its end
-        assert_eq!(timed_run(|row| if row < 13 { 20 } else { 100 }), run(false));
-        assert_eq!(timed_run(|row| if row > 15 { 20 } else { 100 }), run(false));
+        assert_eq!(
+            timed_figures(|row| if row < 13 { 20 } else { 100 }),
+            run(false)
+        );
+        assert_eq!(
+            timed_figures(|row| if row > 15 { 20 } else { 100 }),
+            run(false)
+        );
         // down in the very row the car first moves in still counts from standstill
         let mut launch = String::from("time,t_s,link,speed_kmh,pedal_d_pct\n");
         for (i, speed) in [0, 0, 30, 60, 90, 101, 110, 120, 130, 140, 150, 160]
@@ -666,12 +706,16 @@ mod tests {
         assert_eq!(analyse(&launch).unwrap()["timers"][0]["pull"], json!(true));
         // a car that gives no pedal value leaves it open
         let bare = "time,t_s,link,speed_kmh\nx,0.0,1,70\nx,0.25,1,90\nx,0.5,1,125\n";
-        assert_eq!(analyse(bare).unwrap()["timers"][0]["pull"], Value::Null);
-        // a recording without road speed has no times
+        let open = analyse(bare).unwrap()["timers"][1].clone();
         assert_eq!(
-            analyse(&recording(|_| 200.0, 2)).unwrap()["timers"],
-            json!([])
+            (&open["seconds"], &open["pull"]),
+            (&json!(0.34), &Value::Null)
         );
+        // a recording without road speed has no times
+        let untimed = analyse(&recording(|_| 200.0, 2)).unwrap()["timers"].clone();
+        let runs = untimed.as_array().unwrap();
+        assert_eq!(runs.len(), 3);
+        assert!(runs.iter().all(|run| run["seconds"].is_null()));
     }
 
     #[test]
