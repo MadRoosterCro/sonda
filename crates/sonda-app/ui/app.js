@@ -1450,23 +1450,28 @@ function onKey(event) {
 // The screens whose result is on the printed page.
 const PRINTED_VIEWS = ["faults", "versions"];
 
-// Whether what would be printed was read from the simulated car.
-function printedSim() {
+// Whether what would be printed was read from the simulated car. An open
+// comparison is printed in place of the one recording, and counts when both of
+// its recordings are simulated; one alone is said by its own warning.
+function printedSim(pair) {
   const analysis = state.results.analysis;
   const open = analysis ? recordingNamed(analysis.name) : null;
-  return state.settings.sim || Boolean(open && open.sim);
+  const recorded = pair ? pair.allSim : Boolean(open && open.sim);
+  return state.settings.sim || recorded;
 }
 
 // Lays out what was read for paper and opens the system's print dialog, which also
 // saves a PDF. With nothing read there is nothing to print.
 function printReport() {
   const parts = printParts(state.results);
-  if (!Object.values(parts).some(Boolean)) return setStatus(strings().nothingToPrint, false);
+  const pair = shownPair(strings());
+  const any = Object.values(parts).some(Boolean) || Boolean(pair);
+  if (!any) return setStatus(strings().nothingToPrint, false);
   // an open menu would lie over the page
   setMenu(false);
   for (const old of document.querySelectorAll(`.${PRINT_CLASS}`)) old.remove();
   const before = state.compare.before;
-  const about = { conn: state.conn, version: state.version, sim: printedSim(), before };
+  const about = { conn: state.conn, version: state.version, sim: printedSim(pair), before, pair };
   document.body.append(printSheet(strings(), state.results, about));
   const bridge = window.__TAURI__ && window.__TAURI__.core;
   if (!bridge) return window.print();

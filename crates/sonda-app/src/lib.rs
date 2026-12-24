@@ -279,22 +279,18 @@ fn save_elsewhere(
 }
 
 /// Saves a chart the window drew as a PNG in Sonda's folder, beside the recording it
-/// shows, or named as a live chart when `recording` is none. Nothing is replaced.
+/// shows, or named as a live chart when `of` names no recording. Nothing is
+/// replaced.
 #[tauri::command(async)]
 fn save_picture(
     app: AppHandle,
     request: Request,
-    recording: Option<String>,
-    pull: Option<u32>,
-    run: Option<String>,
+    of: picture::Shown,
     bytes: Vec<u8>,
 ) -> Result<Value, String> {
     let folder = out_dir(&app)?;
-    let of = (
-        recording.as_deref(),
-        picture::Part::of(pull, run.as_deref())?,
-    );
-    picture::save(&request.lang, &folder, of, request.sim, &bytes)
+    let part = of.part()?;
+    picture::save(&request.lang, &folder, part, request.sim, &bytes)
 }
 
 /// The same into a folder the user picks in the system's dialog, which is then
@@ -304,9 +300,7 @@ fn save_picture_elsewhere(
     app: AppHandle,
     window: tauri::WebviewWindow,
     request: Request,
-    recording: Option<String>,
-    pull: Option<u32>,
-    run: Option<String>,
+    of: picture::Shown,
     bytes: Vec<u8>,
 ) -> Result<Value, String> {
     use tauri_plugin_dialog::DialogExt;
@@ -315,11 +309,8 @@ fn save_picture_elsewhere(
         return Ok(Value::Null);
     };
     let folder = picked.into_path().map_err(|e| e.to_string())?;
-    let of = (
-        recording.as_deref(),
-        picture::Part::of(pull, run.as_deref())?,
-    );
-    let mut reply = picture::save(&request.lang, &folder, of, request.sim, &bytes)?;
+    let part = of.part()?;
+    let mut reply = picture::save(&request.lang, &folder, part, request.sim, &bytes)?;
     reply["elsewhere"] = Value::Bool(true);
     // the folder is the user's own choice; showing it is a courtesy that may fail
     let _ = shown(&folder, false);

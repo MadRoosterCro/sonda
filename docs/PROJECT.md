@@ -237,8 +237,12 @@ App:
   several values the first. No commanded value, drop or deviation is drawn there.
   The window analyses the two files again for it and stores nothing. It warns
   when the chassis numbers differ; with their ends hidden, two cars of one model
-  cannot be told apart and no warning comes. The comparison has no picture and
-  no print yet.
+  cannot be told apart and no warning comes. Its charts are saved as a picture
+  like any other, named after both recordings and their pulls
+  (`chart_cmp_<A>_pNN_<B>_pNN.png`, `chart_SIM_cmp_...` when either is
+  simulated), with the two recordings named in the head as the legend and no
+  VIN. While a comparison is open the printed page holds it in place of the one
+  recording: the two rows, the warnings, the table, the note and the charts.
 - `sonda-app/ui`: `strings.js` (interface text), `settings.js` (what a setting may
   be), `render.js` (JSON to DOM), `app.js` (navigation, calls). The Analysis view has
   three of its own: `library.js` (the rules of the recordings list, no page needed),

@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use serde::Deserialize;
 use serde_json::{json, Value};
 use sonda_core::files::output_path;
 use sonda_core::i18n::{detect_lang, set_lang, tr};
@@ -19,6 +20,11 @@ const PREFIX: &str = "chart_";
 const LIVE_KIND: &str = "chart_live";
 const EXTENSION: &str = "png";
 const RECORDING_SUFFIX: &str = ".csv";
+/// How the name of a simulated recording goes on after its prefix (`output_path`
+/// in the core writes it).
+const SIM_MARK: &str = "SIM_";
+/// What the picture of a comparison of two recordings is named after `chart_`.
+const PAIR_KIND: &str = "cmp_";
 
 /// The file name of a picture: of the chart of `recording`, or of the live chart
 /// when there is none. `sim` says whether the live values were simulated; a
@@ -31,21 +37,52 @@ const PULL_MOST: u32 = 999;
 const RUN_NAMES: [&str; 3] = ["0-100", "80-120", "100-200"];
 
 /// What of a recording a picture shows: all of it, the one pull of this number,
-/// or the one timed run through this range.
+/// the one timed run through this range, or one pull compared with another
+/// recording's.
 #[derive(Clone, Copy)]
 pub enum Part<'a> {
     Whole,
     Pull(u32),
     Run(&'a str),
+    /// One pull of the recording beside one pull of this other recording.
+    Pair(u32, &'a str, u32),
+}
+
+/// What the window says a picture shows: the recording, none for the live chart,
+/// its one pull or run when it is not all of it, and for a comparison the other
+/// recording with its pull.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Shown {
+    recording: Option<String>,
+    pull: Option<u32>,
+    run: Option<String>,
+    other: Option<String>,
+    other_pull: Option<u32>,
+}
+
+impl Shown {
+    /// The recording and the part of it, as `save` takes them.
+    pub fn part(&self) -> Result<(Option<&str>, Part<'_>), String> {
+        let other = self.other.as_deref().zip(self.other_pull);
+        let part = Part::of(self.pull, self.run.as_deref(), other)?;
+        Ok((self.recording.as_deref(), part))
+    }
 }
 
 impl<'a> Part<'a> {
-    /// From what the window sends: a pull's number, a run's range, or neither.
-    pub fn of(pull: Option<u32>, run: Option<&'a str>) -> Result<Self, String> {
-        match (pull, run) {
-            (None, None) => Ok(Part::Whole),
-            (Some(pull), None) => Ok(Part::Pull(pull)),
-            (None, Some(run)) => Ok(Part::Run(run)),
+    /// From what the window sends: a pull's number, a run's range, or neither,
+    /// and for a comparison the other recording with its pull's number.
+    pub fn of(
+        pull: Option<u32>,
+        run: Option<&'a str>,
+        other: Option<(&'a str, u32)>,
+    ) -> Result<Self, String> {
+        match (pull, run, other) {
+            (None, None, None) => Ok(Part::Whole),
+            (Some(pull), None, None) => Ok(Part::Pull(pull)),
+            (None, Some(run), None) => Ok(Part::Run(run)),
+            (Some(pull), None, Some((name, its))) => Ok(Part::Pair(pull, name, its)),
             _ => Err(tr("not one part of a recording", "nije jedan dio snimke").into()),
         }
     }
@@ -76,7 +113,31 @@ fn name_of(
             Ok(format!("{PREFIX}{stamp}_a{run}.{EXTENSION}"))
         }
         Part::Run(_) => Err(tr("not a timed range", "nije mjereni raspon").into()),
+        Part::Pair(pull, other, its) => pair_name(stamp, pull, other, its),
     }
+}
+
+// The name of a comparison's picture: both recordings by their moments and pulls,
+// marked as simulated when either is.
+fn pair_name(stamp: &str, pull: u32, other: &str, its: u32) -> Result<String, String> {
+    if !recordings::is_name(other) {
+        return Err(tr("not a recording", "nije snimka").into());
+    }
+    if ![pull, its]
+        .iter()
+        .all(|pull| (1..=PULL_MOST).contains(pull))
+    {
+        return Err(tr("not a pull", "nije vuča").into());
+    }
+    let second = other
+        .trim_start_matches(recordings::PREFIX)
+        .trim_end_matches(RECORDING_SUFFIX);
+    let sim = [stamp, second].iter().any(|one| one.starts_with(SIM_MARK));
+    let mark = if sim { SIM_MARK } else { "" };
+    let [first, second] = [stamp, second].map(|one| one.trim_start_matches(SIM_MARK));
+    Ok(format!(
+        "{PREFIX}{mark}{PAIR_KIND}{first}_p{pull:02}_{second}_p{its:02}.{EXTENSION}"
+    ))
 }
 
 /// Writes the picture into `folder` under a name no file there has, so nothing is
@@ -124,6 +185,41 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_of_a_comparison_is_named_after_both_recordings_and_pulls() {
+        let folder = Path::new("x");
+        let (a, b) = ("drive_20261221_173057.csv", "drive_20261223_140508.csv");
+        let of = |first, part| name_of(folder, Some(first), part, false);
+        assert_eq!(
+            of(a, Part::Pair(5, b, 14)).unwrap(),
+            "chart_cmp_20261221_173057_p05_20261223_140508_p14.png"
+        );
+        // simulated when either recording is, said once and before the kind
+        let sim = "drive_SIM_20261222_205240.csv";
+        let named = "chart_SIM_cmp_20261221_173057_p05_20261222_205240_p01.png";
+        assert_eq!(of(a, Part::Pair(5, sim, 1)).unwrap(), named);
+        assert!(of(sim, Part::Pair(1, a, 5))
+            .unwrap()
+            .starts_with("chart_SIM_cmp_20261222_205240_p01_2026"));
+        // the other recording and both pulls come from the window too
+        assert!(of(a, Part::Pair(5, "../x.csv", 1)).is_err());
+        assert!(of(a, Part::Pair(0, b, 1)).is_err() && of(a, Part::Pair(1, b, 1000)).is_err());
+        // as the window sends it
+        let sent = json!({ "recording": a, "pull": 5, "other": b, "otherPull": 14 });
+        let shown: Shown = serde_json::from_value(sent).unwrap();
+        assert!(matches!(shown.part(), Ok((Some(_), Part::Pair(5, _, 14)))));
+        let live: Shown = serde_json::from_value(json!({})).unwrap();
+        assert!(matches!(live.part(), Ok((None, Part::Whole))));
+        let pair = Some((b, 14));
+        assert!(matches!(
+            Part::of(Some(5), None, pair),
+            Ok(Part::Pair(5, _, 14))
+        ));
+        // a comparison is of one pull of each, never of a whole recording or a run
+        assert!(Part::of(None, None, pair).is_err());
+        assert!(Part::of(None, Some("0-100"), pair).is_err());
+    }
+
+    #[test]
     fn a_picture_of_a_timed_run_is_named_after_its_range() {
         let folder = Path::new("x");
         let of = |part| name_of(folder, Some("drive_20261222_182426.csv"), part, false);
@@ -133,13 +229,13 @@ mod tests {
             "chart_20261222_182426_a80-120.png"
         );
         assert!(of(Part::Run("80-121")).is_err() && of(Part::Run("../x")).is_err());
-        assert!(Part::of(Some(1), Some("0-100")).is_err());
+        assert!(Part::of(Some(1), Some("0-100"), None).is_err());
         assert!(matches!(
-            Part::of(None, Some("0-100")),
+            Part::of(None, Some("0-100"), None),
             Ok(Part::Run("0-100"))
         ));
-        assert!(matches!(Part::of(Some(3), None), Ok(Part::Pull(3))));
-        assert!(matches!(Part::of(None, None), Ok(Part::Whole)));
+        assert!(matches!(Part::of(Some(3), None, None), Ok(Part::Pull(3))));
+        assert!(matches!(Part::of(None, None, None), Ok(Part::Whole)));
     }
 
     #[test]

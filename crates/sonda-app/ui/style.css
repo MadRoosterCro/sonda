@@ -243,6 +243,12 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-2); m
 }
 /* a stacked table of two recordings keeps its three values side by side */
 .sd-cmp--stack.pair-table tr { grid-template-columns: 1fr 1fr 1fr; }
+/* the two rows that name the compared recordings on paper: line, letter, words */
+.pair-legend { margin: var(--space-2) 0; }
+.pair-legend__row { display: flex; align-items: center; gap: var(--space-2); }
+.sd-print section.print-flow { break-inside: auto; }
+/* the letter A is white on ink: without its ground it would not be seen on paper */
+.sd-print .sd-ab { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 @media (max-width: 400px) {
   /* the selection bar stays one line: the size goes first */
   .bulk-size { display: none; }

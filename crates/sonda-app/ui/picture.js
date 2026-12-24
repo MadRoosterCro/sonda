@@ -30,6 +30,9 @@ const PICTURE_HATCH = { step: 7, width: 1.6 };
 // The mark before "Simulated car", a rhombus, as wide as this share of the text size.
 const RHOMBUS_SHARE = 0.6;
 const PNG = "image/png";
+// The legend in the head of a comparison's picture, as ScreenUsporedba sets it out:
+// a piece of each line this long and thick, then the letter as `.sd-ab` draws it.
+const PICTURE_LEGEND = { swatch: 30, line: 2, room: 8, badge: 18, letter: 11, corner: 4 };
 
 // The colours of the light theme, whichever theme the page has.
 function lightColors() {
@@ -63,10 +66,11 @@ function hatchPattern(color, ratio) {
 
 // How tall the picture is and where each part starts, from what it holds.
 // `lines` is how many sentences stand under the charts.
-function pictureLayout(panels, lines, withBand) {
+// `legend` is the room the rows of a legend take in the head beyond its one line.
+function pictureLayout(panels, lines, withBand, legend = 0) {
   const m = PICTURE;
   const head = m.pad;
-  const band = head + m.titleLine + m.subLine + m.headRoom + m.headRule + m.gap;
+  const band = head + m.titleLine + m.subLine + legend + m.headRoom + m.headRule + m.gap;
   const bandRoom = m.nameLine + m.nameRoom + m.bandHeight + m.panelGap;
   const headEnd = band - m.gap + (withBand ? bandRoom : 0);
   // every panel but the last has no time axis under it
@@ -162,16 +166,68 @@ function drawMeta(ctx, about, right, bottom, colors) {
   });
 }
 
+// The room a legend takes beyond the one line under the title: its rows, and the
+// small line under them in place of that one.
+function legendRoom(about) {
+  const rows = (about.legend || []).length;
+  return rows ? rows * PICTURE.subLine + PICTURE.footLine - PICTURE.subLine : 0;
+}
+
+// The letter of a recording as `.sd-ab` draws it: A filled, B an outlined pill in
+// the colour of its line.
+function drawLetter(ctx, index, x, middle, colors) {
+  const g = PICTURE_LEGEND;
+  const color = index ? colors.b : colors.ink;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, middle - g.badge / 2, g.badge, g.badge, index ? g.badge / 2 : g.corner);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  if (index) ctx.stroke();
+  else ctx.fill();
+  ctx.restore();
+  const font = `600 ${g.letter}px ${colors.font}`;
+  const centre = x + g.badge / 2;
+  pictureText(ctx, PAIR_LETTERS[index], centre, middle, font, index ? color : "#fff", "center");
+}
+
+// The rows that name the two recordings and are the legend: a piece of the line,
+// the letter, the day and the pull. Under them the small line of `about.sub`.
+function drawLegend(ctx, about, x, top, colors) {
+  const [m, g] = [PICTURE, PICTURE_LEGEND];
+  about.legend.forEach((text, index) => {
+    const middle = top + index * m.subLine + m.subLine / 2;
+    ctx.save();
+    ctx.strokeStyle = index ? colors.b : colors.actual;
+    ctx.lineWidth = g.line;
+    ctx.setLineDash(index ? DASH_SHAPE : []);
+    ctx.beginPath();
+    ctx.moveTo(x, middle);
+    ctx.lineTo(x + g.swatch, middle);
+    ctx.stroke();
+    ctx.restore();
+    const letter = x + g.swatch + g.room;
+    drawLetter(ctx, index, letter, middle, colors);
+    const font = `400 ${m.subSize}px ${colors.font}`;
+    pictureText(ctx, text, letter + g.badge + g.room, middle, font, colors.ink);
+  });
+  const under = top + about.legend.length * m.subLine + m.footLine / 2;
+  pictureText(ctx, about.sub, x, under, `400 ${m.footSize}px ${colors.font}`, colors.muted);
+}
+
 function drawHead(ctx, about, top, colors) {
   const m = PICTURE;
   const right = m.width - m.pad;
-  const textBottom = top + m.titleLine + m.subLine;
-  drawLogo(ctx, m.pad, textBottom - LOGO.size[1], colors);
+  const lineBottom = top + m.titleLine + m.subLine;
+  const textBottom = lineBottom + legendRoom(about);
+  drawLogo(ctx, m.pad, lineBottom - LOGO.size[1], colors);
   const x = m.pad + LOGO.size[0] + LOGO.room;
   const title = `600 ${m.titleSize}px ${colors.font}`;
   pictureText(ctx, about.title, x, top + m.titleLine / 2, title, colors.ink);
   const sub = `400 ${m.subSize}px ${colors.font}`;
-  pictureText(ctx, about.sub, x, top + m.titleLine + m.subLine / 2, sub, colors.muted);
+  if (about.legend) drawLegend(ctx, about, x, top + m.titleLine, colors);
+  else pictureText(ctx, about.sub, x, top + m.titleLine + m.subLine / 2, sub, colors.muted);
   drawMeta(ctx, about, right, textBottom, colors);
   ctx.fillStyle = colors.ink;
   ctx.fillRect(m.pad, textBottom + m.headRoom, right - m.pad, m.headRule);
@@ -218,7 +274,7 @@ function panelCanvas(t, panel, view) {
 // yet is not loaded by itself, and a canvas does not wait for it.
 async function pictureFonts(about, colors) {
   const told = about.said.flatMap((line) => Object.values(line)).filter(Boolean);
-  const texts = [...Object.values(about), ...told];
+  const texts = [...Object.values(about), ...told, ...(about.legend || [])];
   const said = texts.filter((value) => typeof value === "string").join(" ");
   const names = about.panels.flatMap((panel) => [panel.label, panel.unit]).join(" ");
   const faces = [`400 1em ${colors.font}`, `600 1em ${colors.font}`];
@@ -234,7 +290,9 @@ async function drawPicture(t, about) {
   const colors = lightColors();
   await pictureFonts(about, colors);
   const banded = Boolean(about.full && about.full.length);
-  const layout = pictureLayout(about.panels.length, about.said.length, banded);
+  const layout = pictureLayout(
+    about.panels.length, about.said.length, banded, legendRoom(about),
+  );
   const canvas = document.createElement("canvas");
   canvas.width = m.width * m.density;
   canvas.height = layout.height * m.density;
@@ -370,7 +428,9 @@ async function savePicture(job, command) {
     kept.blob = await drawPicture(job.t, about);
     const bytes = Array.from(new Uint8Array(await kept.blob.arrayBuffer()));
     const of = { recording: job.recording, pull: job.pull, run: job.run || null };
-    const sent = { request: request(), ...of, bytes };
+    // a comparison names its second recording and that one's pull
+    Object.assign(of, { other: job.other || null, otherPull: job.otherPull || null });
+    const sent = { request: request(), of, bytes };
     const answer = await invoke(command, sent);
     // no answer: the dialog for another folder was closed without a choice
     if (answer === null) return;

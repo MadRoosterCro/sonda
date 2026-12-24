@@ -1713,3 +1713,37 @@ test("the adapter's steps say where connecting stopped, and the bar what it goes
   assert.equal(ui("viaState")(a, "Spojeno", { via: "cable" }), "Spojeno · kabel");
   assert.equal(ui("viaState")(a, "Nije provjereno", { via: null }), "Nije provjereno");
 });
+
+test("a comparison's picture and page name both recordings, and the head makes room", () => {
+  const t = ui("STRINGS").hr;
+  const names = ["drive_20261221_173057.csv", "drive_20261222_182426.csv"];
+  const both = [{ pulls: new Array(14).fill({}) }, { pulls: new Array(8).fill({}) }];
+  const legend = plain(ui("pairLegend")(t.analysis, t.shelf, { names, both, pulls: [4, 6] }, "hr"));
+  assert.deepEqual(legend.map((row) => row.replace(/\u00a0/g, " ")), [
+    "Ponedjeljak, 21. 12. 2026. u 17:30 \u00b7 vuča 5 od 14",
+    "Utorak, 22. 12. 2026. u 18:24 \u00b7 vuča 7 od 8",
+  ]);
+  // a recording without pulls is named by its day alone
+  const bare = { names, both: [both[0], { pulls: [] }], pulls: [4, null] };
+  const named = plain(ui("pairLegend")(t.analysis, t.shelf, bare, "hr"));
+  assert.equal(named[1].replace(/\u00a0/g, " "), "Utorak, 22. 12. 2026. u 18:24");
+  // each row has its car's number when the cars differ; one car is said once
+  const vins = (a, b) => plain(ui("pairVins")(t, [{ vin: a }, { vin: b }]));
+  assert.deepEqual(vins("TESTCAR0000000001", "TESTCAR0000000002"), {
+    rows: ["VIN TESTCAR0000000001", "VIN TESTCAR0000000002"], under: null,
+  });
+  assert.deepEqual(vins("TESTCAR0000000001", "TESTCAR0000000001"), {
+    rows: [null, null], under: "VIN TESTCAR0000000001",
+  });
+  assert.deepEqual(vins(null, "TESTCAR0000000002").rows, [null, "VIN TESTCAR0000000002"]);
+  assert.deepEqual(vins(undefined, undefined), { rows: [null, null], under: null });
+  // two rows and the small line take the place of the one line under the title
+  const m = ui("PICTURE");
+  const room = ui("legendRoom");
+  assert.equal(room({ legend: ["a", "b"] }), m.subLine + m.footLine);
+  assert.equal(room({}), 0);
+  const layout = ui("pictureLayout");
+  const [plain1, with2] = [layout(2, 0, false), layout(2, 0, false, room({ legend: ["a", "b"] }))];
+  assert.equal(with2.tops[0] - plain1.tops[0], m.subLine + m.footLine);
+  assert.equal(with2.height - plain1.height, m.subLine + m.footLine);
+});

@@ -157,6 +157,37 @@ function pairSpan(pair, pulls) {
   return [Math.min(...spans.map((span) => span[0])), Math.max(...spans.map((span) => span[1]))];
 }
 
+// What names each recording in a picture and on paper: its day and its pull,
+// "Utorak, 22. 12. 2026. u 18:30 · vuča 5 od 14". One without pulls has its day.
+function pairLegend(t, shelf, shown, locale) {
+  return shown.names.map((name, index) => {
+    const count = (shown.both[index].pulls || []).length;
+    const day = titleText(shelf, startOf(name), locale);
+    return count ? `${day}${DOT}${t.pullOf(shown.pulls[index] + 1, count)}` : day;
+  });
+}
+
+// The panels of the comparison that are drawn: those chosen, as on screen.
+function pairDrawn(t, shown) {
+  const all = pairPanels(t, shown.both, shown.pulls);
+  return drawnPanels(all, shownPicks(all, shown.picks, []), PANEL_MAX);
+}
+
+// Every text and measure of the comparison's picture. `shown` holds the two
+// recordings in order: their names, data, pulls and whether one is simulated.
+// No VIN, as on the picture of one recording.
+function pairPicture(t, shown, pinned) {
+  const a = t.analysis;
+  return {
+    title: a.compare.title, sub: a.compare.aligned,
+    legend: pairLegend(a, t.shelf, shown, t.locale),
+    sim: shown.sim ? t.conn.sim : null, vin: null,
+    panels: pairDrawn(a, shown), span: pairSpan(shown.both, shown.pulls),
+    pinned, locale: t.locale, full: null, run: null, said: [], drops: [],
+    footLeft: shown.names.join(DOT), footRight: pictureStamp(t),
+  };
+}
+
 // ---- drawing ----
 
 function pairLetter(index) {
@@ -236,11 +267,13 @@ function pairFigure(t, pair, common, chart) {
     figure.append(head, emptyPanels(t));
     return figure;
   }
+  tools.append(pictureButton(common.picture, false, chart.savePicture, false));
   const view = { locale: common.locale, span: pairSpan(pair, chart.pulls), drops: [] };
   view.room = readRoom(t, shown, common.locale);
   const body = el("div", "trace-wide");
   body.append(stackedPanels(t, shown, view, () => {}).panels);
   figure.append(head, body);
+  framePicture(figure, common, chart.picture, chart.pictureActions);
   return figure;
 }
 
@@ -272,4 +305,104 @@ function renderPair(t, pair, common, chart) {
   if (without >= 0) parts.push(empty(t.noPulls, c.noPulls(PAIR_LETTERS[without]), null, true));
   else parts.push(pairFigure(t, pair, common, chart));
   return parts;
+}
+
+// ---- on paper ----
+
+// A piece of a recording's line, as it is drawn in the chart.
+function pairSwatch(index) {
+  const g = PICTURE_LEGEND;
+  const node = svg("svg", { viewBox: `0 0 ${g.swatch} ${g.badge}`, "aria-hidden": "true" });
+  Object.assign(node.style, { width: `${g.swatch}px`, height: `${g.badge}px` });
+  const line = { x1: 0, x2: g.swatch, y1: g.badge / 2, y2: g.badge / 2, "stroke-width": g.line };
+  line.stroke = index ? "var(--trace-b)" : "var(--trace-actual)";
+  if (index) line["stroke-dasharray"] = DASH_SHAPE.join(" ");
+  node.append(svg("line", line));
+  return node;
+}
+
+// The two rows that name the recordings and are the legend of the chart. `vins`
+// has a chassis number for each row, or none.
+function printedLegend(texts, vins) {
+  const rows = el("div", "pair-legend");
+  texts.forEach((text, index) => {
+    const row = el("div", "pair-legend__row");
+    const vin = vins[index] ? `${DOT}${vins[index]}` : "";
+    row.append(pairSwatch(index), pairLetter(index), `${text}${vin}`);
+    rows.append(row);
+  });
+  return rows;
+}
+
+// The chassis numbers beside the rows: each recording's own when the cars differ,
+// and otherwise the one of both under the rows.
+function pairVins(t, both) {
+  const vins = both.map((data) => data.vin || null);
+  const said = (vin) => (vin ? `${t.conn.vin} ${vin}` : null);
+  if (vins[0] === vins[1]) return { rows: [null, null], under: said(vins[0]) };
+  return { rows: vins.map(said), under: null };
+}
+
+// One value of both recordings drawn for paper: A solid, B dashed, each with its
+// letter at the end of its line.
+function printedPairChart(t, panel, span, locale) {
+  const values = panel.traces.flatMap((trace) => trace.actual);
+  const scale = printScale({ actual: values, setpoint: null, t: span });
+  const chart = printGrid(panel.traces.map((trace) => trace.label).join(" "), scale, locale);
+  const ends = panel.traces.map((trace) => {
+    const last = lastValue(trace.actual);
+    return last === null ? null : scale.y(last);
+  });
+  const places = labelPlaces(ends[0], ends[1], LABEL_GAP);
+  const x = PRINT_CHART.width - PRINT_CHART.right + 8;
+  panel.traces.forEach((trace, index) => {
+    const ys = trace.actual.map((value) => (value === null ? null : scale.y(value)));
+    // B is the same line, dashed and in its own colour
+    const line = { class: index ? "actual sB" : "actual", d: pathData(trace.t.map(scale.x), ys) };
+    chart.append(svg("path", line));
+    if (places[index] === null) return;
+    const name = index ? "lbl s2" : "lbl";
+    chart.append(svg("text", { class: name, x, y: places[index] + 4 }, PAIR_LETTERS[index]));
+  });
+  return chart;
+}
+
+// The comparison as one part of the printed page: the two recordings, what to
+// know before reading the numbers, the table, the note, and the charts under
+// their legend.
+function printPair(t, shown) {
+  const a = t.analysis;
+  const c = a.compare;
+  const texts = pairLegend(a, t.shelf, shown, t.locale);
+  const vins = pairVins(t, shown.both);
+  const warnings = pairWarnings(c, shown.both, shown.recordings).map((text) => el("p", "", text));
+  const titles = texts.map((text, index) => `${PAIR_LETTERS[index]}${DOT}${shown.titles[index]}`);
+  const cell = (text, note) => (note ? `${text} (${note})` : text);
+  const rows = pairRows(a, shown.both, t.locale, t.adapter).map((row) => (
+    [row.label, cell(row.a, row.notes[0]), cell(row.b, row.notes[1]), row.diff]
+  ));
+  // as on screen, a recording without pulls leaves nothing to chart, and says so
+  const without = shown.both.findIndex((data) => !(data.pulls || []).length);
+  const panels = without < 0 ? pairDrawn(a, shown) : [];
+  const span = panels.length ? pairSpan(shown.both, shown.pulls) : null;
+  const figures = panels.map((panel) => {
+    const figure = el("figure", "sd-trace");
+    const head = el("div", "sd-trace__head");
+    head.append(el("span", "sd-trace__title", panelTitle(a, panel)));
+    figure.append(head, printedPairChart(a, panel, span, t.locale));
+    return figure;
+  });
+  const section = printSection(
+    c.title,
+    printedLegend(texts, vins.rows), vins.under ? el("p", "note", vins.under) : null,
+    ...warnings,
+    printTable(["", ...titles, c.difference], rows, []), el("p", "note", c.note),
+    without < 0 ? null : el("p", "", c.noPulls(PAIR_LETTERS[without])),
+    figures.length ? printedLegend(texts, [null, null]) : null,
+    figures.length ? el("p", "note", c.aligned) : null,
+    ...figures,
+  );
+  // longer than what is left of a page: it breaks between its charts, not before it
+  section.classList.add("print-flow");
+  return section;
 }

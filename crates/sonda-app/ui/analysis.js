@@ -626,6 +626,49 @@ function closePair() {
   drawSide();
 }
 
+// The comparison that is open, as its picture and the printed page need it: the
+// two recordings in order with their data, pulls and names. Null while there is
+// none, or one of the two is not read yet.
+function shownPair(t) {
+  const pair = state.shelf.pair;
+  if (!pair) return null;
+  const names = pairOrder(pair);
+  const both = names.map((name) => pair.data[name]);
+  if (!both.every(Boolean)) return null;
+  const recordings = names.map(recordingNamed);
+  return {
+    names, both, recordings, picks: chosenPanels(),
+    pulls: names.map((name) => pair.pulls[name]),
+    titles: names.map((name) => shortTitleText(t.shelf, startOf(name), t.locale)),
+    sim: recordings.some((recording) => recording && recording.sim),
+    allSim: recordings.every((recording) => recording && recording.sim),
+  };
+}
+
+// Changes whenever the comparison's picture would be another one.
+function pairKey(shown) {
+  return ["pair", ...shown.names, ...shown.pulls, JSON.stringify(shown.picks)].join("|");
+}
+
+// What saves the comparison's charts as a picture, named after both recordings
+// and their pulls.
+function pairJob(t, shown) {
+  const job = {
+    key: pairKey(shown), view: "analysis", t: t.analysis, pinned: null,
+    recording: shown.names[0], pull: shown.pulls[0] + 1,
+    other: shown.names[1], otherPull: shown.pulls[1] + 1,
+  };
+  job.redraw = () => {
+    // another pull or order by now is another picture: this one is not said of it
+    const now = shownPair(t);
+    if (!now || pairKey(now) !== job.key) return;
+    const figure = byId("result").querySelector("figure.sd-trace");
+    if (figure) framePicture(figure, t, pictureOf(job.key), pictureActions(t.picture, job));
+  };
+  job.about = () => pairPicture(t, shown, job.pinned);
+  return job;
+}
+
 // How the comparison is shown and what its controls do. Focus goes back to the
 // control that was used, which is drawn anew.
 function pairControls(t, pair) {
@@ -634,6 +677,7 @@ function pairControls(t, pair) {
   const pulls = names.map((name) => pair.pulls[name]);
   const charted = both.every((data) => (data.pulls || []).length);
   const all = charted ? pairPanels(t.analysis, both, pulls) : [];
+  const job = charted ? pairJob(t, shownPair(t)) : null;
   const redraw = (focusId) => {
     state.shelf.version += 1;
     drawSide();
@@ -646,6 +690,9 @@ function pairControls(t, pair) {
     narrow: Boolean(narrowQuery && narrowQuery.matches),
     pulls, picks: chosenPanels(), dismissed: [],
     shown: shownPicks(all, chosenPanels(), []),
+    picture: job ? pictureOf(job.key) : null,
+    pictureActions: job ? pictureActions(t.picture, job) : null,
+    savePicture: () => savePicture(job, "save_picture"),
     swap: () => {
       pair.swapped = !pair.swapped;
       redraw(PAIR_IDS.swap);

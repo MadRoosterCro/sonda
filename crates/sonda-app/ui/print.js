@@ -265,12 +265,13 @@ function printChartLines(t, trace, scale) {
 
 // One trace drawn for paper: a deviation is a hatched band, never a colour, and a
 // drop a line down the chart at the second `drop`.
-function printChart(t, trace, locale, drop) {
+// An empty chart for paper: its lines across with their figures, and the seconds
+// at both ends. `label` names it for a screen reader.
+function printGrid(label, scale, locale) {
   const box = PRINT_CHART;
-  const scale = printScale(trace);
   const chart = svg("svg", { viewBox: `0 0 ${box.width} ${box.height}`, role: "img" });
-  chart.setAttribute("aria-label", t.chartLabel(trace.label, trace.gaps.length));
-  const [right, floor] = [box.width - box.right, box.height - box.bottom];
+  chart.setAttribute("aria-label", label);
+  const right = box.width - box.right;
   const figure = (x, y, anchor, text) => {
     return svg("text", { class: "axis", x, y, "text-anchor": anchor }, text);
   };
@@ -282,6 +283,19 @@ function printChart(t, trace, locale, drop) {
       figure(box.left - 6, y + 4, "end", formatNumber(value, locale)),
     );
   }
+  const seconds = (value) => `${formatNumber(Math.round(value), locale)} s`;
+  chart.append(
+    figure(box.left, box.height - 4, "start", seconds(scale.from)),
+    figure(right, box.height - 4, "end", seconds(scale.to)),
+  );
+  return chart;
+}
+
+function printChart(t, trace, locale, drop) {
+  const box = PRINT_CHART;
+  const scale = printScale(trace);
+  const chart = printGrid(t.chartLabel(trace.label, trace.gaps.length), scale, locale);
+  const floor = box.height - box.bottom;
   for (const gap of trace.gaps) {
     const [from, to] = [scale.x(gap.from), scale.x(gap.to)];
     const band = { class: "gap", x: from, y: box.top, width: to - from, height: floor - box.top };
@@ -291,12 +305,7 @@ function printChart(t, trace, locale, drop) {
     const x = scale.x(drop);
     chart.append(svg("line", { class: "drop", x1: x, x2: x, y1: box.top, y2: floor }));
   }
-  const seconds = (value) => `${formatNumber(Math.round(value), locale)} s`;
-  chart.append(
-    ...printChartLines(t, trace, scale),
-    figure(box.left, box.height - 4, "start", seconds(scale.from)),
-    figure(right, box.height - 4, "end", seconds(scale.to)),
-  );
+  chart.append(...printChartLines(t, trace, scale));
   return chart;
 }
 
@@ -375,7 +384,9 @@ function printSheet(t, results, about) {
     printVehicle(t, about.conn, parts.faults ? results.faults : null),
     parts.faults ? printFaults(t, results.faults) : null,
     parts.versions ? printVersions(t, results.versions, about.before) : null,
-    parts.analysis ? printAnalysis(t, results.analysis) : null,
+    // an open comparison is what Analysis shows, so it is what is printed of it
+    about.pair ? printPair(t, about.pair) : null,
+    parts.analysis && !about.pair ? printAnalysis(t, results.analysis) : null,
     foot,
   ].filter(Boolean));
   return sheet;
