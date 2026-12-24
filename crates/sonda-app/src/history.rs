@@ -20,8 +20,9 @@ const MAX_REPORTS: usize = 200;
 
 /// What an earlier report held: the modules that were read, and their faults by
 /// module address and code. `known` are those modules and the ones that report
-/// itself said were missing, so a second partial read is still compared with the
-/// whole car.
+/// did not reach when its connection dropped, so the read after a dropped one is
+/// still compared with the whole car. A module that merely gave no answer is not
+/// among them: it is missed in the next read only.
 #[derive(Default)]
 pub struct Seen {
     modules: HashSet<u64>,
@@ -36,6 +37,9 @@ fn seen_in(report: &Value) -> Seen {
         let Some(address) = module["address"].as_u64() else {
             continue;
         };
+        if module["unreached"] == true {
+            seen.known.insert(address);
+        }
         if !module["note"].is_null() {
             continue;
         }
@@ -47,10 +51,6 @@ fn seen_in(report: &Value) -> Seen {
             }
         }
     }
-    let missing = report["incomplete"]["silent"].as_array();
-    let missing = missing.into_iter().flatten();
-    seen.known
-        .extend(missing.filter_map(|module| module["address"].as_u64()));
     seen
 }
 
@@ -244,6 +244,30 @@ mod tests {
     }
 
     #[test]
+    fn a_silent_module_is_missed_in_one_read_and_an_unreached_one_in_the_next_too() {
+        let whole = seen_in(&report(json!([
+            fault_module(16, None),
+            fault_module(18, None)
+        ])));
+        let mut partial = report(json!([fault_module(16, None)]));
+        mark_incomplete(&mut partial, Some(&whole));
+        let gone = json!([{ "address": 18, "name": module_name(18) }]);
+        assert_eq!(partial["incomplete"]["silent"], gone);
+        // read again with the same module missing: it was missed once, and is not again
+        let mut second = report(json!([fault_module(16, None)]));
+        mark_incomplete(&mut second, Some(&seen_in(&partial)));
+        assert!(second.get("incomplete").is_none());
+        // but a module the read before did not reach is still expected in the next
+        let mut cut_off = fault_module(18, Some("dropped"));
+        cut_off["unreached"] = json!(true);
+        let after_drop = seen_in(&report(json!([fault_module(16, None), cut_off])));
+        let mut third = report(json!([fault_module(16, None)]));
+        mark_incomplete(&mut third, Some(&after_drop));
+        assert_eq!(third["incomplete"]["before"], 2);
+        assert_eq!(third["incomplete"]["silent"], gone);
+    }
+
+    #[test]
     fn a_read_is_incomplete_when_a_module_of_the_last_read_is_missing_or_unreached() {
         let before = seen_in(&report(json!([
             fault_module(16, None),
@@ -276,18 +300,6 @@ mod tests {
                     { "address": 41, "name": module_name(41) },
                 ],
             })
-        );
-        // read again with the same module missing: the read before was partial too,
-        // and what it lacked is still counted
-        let again = seen_in(&partial);
-        let mut second = report(json!([fault_module(16, None), fault_module(41, None)]));
-        mark_incomplete(&mut second, Some(&again));
-        assert_eq!(second["incomplete"]["before"], 3);
-        assert_eq!(
-            second["incomplete"]["silent"],
-            json!([
-                { "address": 18, "name": module_name(18) },
-            ])
         );
         // a first read knows of no module that is missing
         let mut first = report(partial["modules"].clone());

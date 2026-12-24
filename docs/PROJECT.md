@@ -139,7 +139,9 @@ library are left out). It is fetched by `npx` when run and is no part of the bui
   Power is given only where every approval of the variant has one energy source
   and one figure. Mass is the mass in running order, which counts the driver: the
   middle of the lowest and the highest approved, left empty when they are more
-  than 60 kg apart. That the variant is the type code was checked on a handful of
+  than 60 kg apart. Five 7-series variants registered at 3,365 to 3,825 kg
+  under plain names (GP61, GP81, HP41, HP81, LK21) are left out on purpose: they
+  look like armoured cars, and a later import must leave them out again. That the variant is the type code was checked on a handful of
   types, among them one read from a car.
 - `timers`: how long the car took through a few usual ranges of road speed in a
   recording: 0 to 100, 80 to 120 and 100 to 200 km/h. The moment a speed was passed
@@ -511,8 +513,9 @@ App:
   compares the read with the newest saved one of the same car and writes
   `incomplete` into the report when the connection dropped or a module that gave
   its faults last time did not now: `dropped`, how many `answered` now and `before`,
-  and the `silent` modules. A partial read stays compared with the whole car: the
-  modules it lists as missing count as known the next time.
+  and the `silent` modules. A module that gave no answer is missed in that one
+  read only. The modules a dropped read did not reach are still expected in the
+  read after it.
   The JSON file holds it, the text report says it in its
   first lines and the table in its last row. The screen shows it as the design
   system's ScreenGreskeNepotpuno sets out: a notice above the filter with "Read
