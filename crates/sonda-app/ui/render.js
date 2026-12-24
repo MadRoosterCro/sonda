@@ -252,7 +252,13 @@ const CONN_STATUS = {
 };
 
 // The bar at the top: the one place that says whether the car is connected.
-function renderConnection(t, conn, sim) {
+// `via` is the way chosen on the Connection screen, which the hint follows; the
+// connection itself says what it went through.
+function renderConnection(t, conn, sim, via) {
+  const a = t.adapter;
+  const byAdapter = conn.via === "adapter";
+  // through an adapter the chassis number comes from the engine alone
+  const noVin = byAdapter && !conn.vin ? a.vinSilent : t.conn.vinTip;
   const field = (name, value, tip) => {
     const node = el("div", "sd-conn__field");
     const key = el("span", "sd-conn__k");
@@ -262,7 +268,7 @@ function renderConnection(t, conn, sim) {
   };
   // the chassis number is copied by a click, as it is shown: hidden when hidden
   const vinField = () => {
-    if (!conn.vin) return field(t.conn.vin, conn.vin, t.conn.vinTip);
+    if (!conn.vin) return field(t.conn.vin, conn.vin, noVin);
     const node = el("div", "sd-conn__field");
     const words = { copy: `${t.conn.vinTip}. ${t.faults.copy}.`, copied: t.faults.copied };
     const value = copyCode(words, conn.vin);
@@ -273,12 +279,14 @@ function renderConnection(t, conn, sim) {
   const nodes = [status(CONN_STATUS[conn.state], t.conn[conn.state])];
   if (sim) nodes.push(status("caution", t.conn.sim));
   nodes.push(
+    field(a.via, viaText(a, conn)),
     field(t.conn.protocol, conn.link, t.conn.linkTips[conn.link]),
-    field(t.conn.address, conn.address, t.conn.addressTip),
+    field(byAdapter ? a.device : t.conn.address, conn.address, byAdapter ? "" : t.conn.addressTip),
     vinField(),
     el("span", "sd-conn__spacer"),
   );
-  if (conn.state !== "ok") nodes.push(el("span", "caption hint", t.conn.hint));
+  const hint = via === "adapter" && !sim ? a.hint : t.conn.hint;
+  if (conn.state !== "ok") nodes.push(el("span", "caption hint", hint));
   return nodes;
 }
 

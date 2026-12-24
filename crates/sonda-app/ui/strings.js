@@ -2,6 +2,35 @@
 
 const STRINGS = {
   en: {
+    adapter: {
+      viaLabel: "Connection", cable: "ENET cable", adapter: "OBD adapter",
+      usb: "USB", bluetooth: "Bluetooth", via: "Via", device: "Device",
+      cableShort: "cable", adapterShort: "adapter",
+      hint: "Turn the ignition on and plug in the OBD adapter.",
+      devices: "Devices found", refresh: "Refresh",
+      typePath: "Enter a path", pathLabel: "Device path",
+      noDevices: "No device found. Plug in the USB adapter or pair the Bluetooth adapter in your computer's settings, then refresh.",
+      slower: "Everything is slower through an adapter: finding modules and recording take several times longer than through the cable. For recording a drive, use the cable if you have one.",
+      longer: "This takes longer through an adapter.",
+      vinSilent: "The VIN is read from the engine, and the engine did not answer.",
+      connect: "Connect", again: "Try again", other: "Choose another device",
+      steps: { device: "Device opened", adapter: "Adapter is an ELM327", car: "The car answers" },
+      errors: {
+        device: {
+          title: "The device cannot be opened",
+          text: (device) => `${device} is busy or no longer connected. Close any other program using the adapter, or plug it in again.`,
+        },
+        adapter: {
+          title: "The device is not an ELM327 adapter",
+          text: () => "It opened but does not answer like an ELM327. Check that you picked the right device.",
+        },
+        car: {
+          title: "The car does not answer",
+          text: () => "The adapter works but the car is silent. Turn the ignition on and check the adapter is pushed fully into the OBD socket.",
+        },
+      },
+      recording: "Connected through an OBD adapter, which reads more slowly than the cable.",
+    },
     ipHint: "Leave empty to find the car automatically.",
     ipBad: "Not an IPv4 address. Example: 169.254.10.20",
     ipAuto: "automatic",
@@ -459,6 +488,35 @@ const STRINGS = {
     },
   },
   hr: {
+    adapter: {
+      viaLabel: "Način", cable: "ENET kabel", adapter: "OBD adapter",
+      usb: "USB", bluetooth: "Bluetooth", via: "Preko", device: "Uređaj",
+      cableShort: "kabel", adapterShort: "adapter",
+      hint: "Upali kontakt i utakni OBD adapter.",
+      devices: "Pronađeni uređaji", refresh: "Osvježi",
+      typePath: "Upiši putanju", pathLabel: "Putanja uređaja",
+      noDevices: "Nije pronađen nijedan uređaj. Utakni USB adapter ili upari Bluetooth adapter u postavkama računala, pa osvježi.",
+      slower: "Preko adaptera je sve sporije: traženje modula i snimanje traju višestruko dulje nego kabelom. Za snimanje vožnje koristi kabel ako ga imaš.",
+      longer: "Preko adaptera ovo traje dulje.",
+      vinSilent: "VIN se čita iz motora, a motor nije odgovorio.",
+      connect: "Spoji", again: "Pokušaj ponovno", other: "Odaberi drugi uređaj",
+      steps: { device: "Uređaj je otvoren", adapter: "Adapter je ELM327", car: "Auto odgovara" },
+      errors: {
+        device: {
+          title: "Uređaj se ne može otvoriti",
+          text: (device) => `${device} je zauzet ili više nije spojen. Zatvori drugi program koji koristi adapter ili ga ponovno uključi.`,
+        },
+        adapter: {
+          title: "Uređaj nije ELM327 adapter",
+          text: () => "Otvorio se, ali ne odgovara kao ELM327. Provjeri jesi li odabrao pravi uređaj.",
+        },
+        car: {
+          title: "Auto ne odgovara",
+          text: () => "Adapter radi, ali auto šuti. Upali kontakt i provjeri je li adapter do kraja utaknut u OBD utičnicu.",
+        },
+      },
+      recording: "Spojeno je preko OBD adaptera, koji čita sporije od kabela.",
+    },
     ipHint: "Ostavi prazno da Sonda sama pronađe auto.",
     ipBad: "To nije IPv4 adresa. Primjer: 169.254.10.20",
     ipAuto: "automatski",

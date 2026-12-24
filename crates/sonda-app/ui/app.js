@@ -32,6 +32,10 @@ const state = {
   // The Software screen: the read as it is ("now") or against an earlier one
   // ("diff"), and which of the earlier reads, newest first.
   compare: { view: "now", before: 0 },
+  // The serial devices an OBD adapter could be behind, and whether the row for a
+  // typed path is the chosen one.
+  devices: [],
+  typing: false,
   busy: false,
   busyAction: null,
   busyView: null,
@@ -79,7 +83,13 @@ function newRecording() {
 }
 
 function newConnection() {
-  return { state: "idle", link: null, address: null, vin: null };
+  return { state: "idle", link: null, address: null, vin: null, via: null, kind: null };
+}
+
+// Whether the car is to be reached through an OBD adapter. The simulated car is
+// reached through nothing.
+function byAdapter() {
+  return state.settings.via === "adapter" && !state.settings.sim;
 }
 
 function loadSettings() {
@@ -109,8 +119,9 @@ function invoke(command, args) {
 }
 
 function request() {
-  const { sim, hideVin, lang, ip } = state.settings;
-  return { sim, hideVin, lang, ip: ip || null };
+  const { sim, hideVin, lang, ip, adapterDevice } = state.settings;
+  // with the adapter chosen its device is always named, even when it is none
+  return { sim, hideVin, lang, ip: ip || null, adapter: byAdapter() ? adapterDevice : null };
 }
 
 function connected() {
@@ -130,7 +141,9 @@ const ACTIONS = {
     command: "check",
     args: () => ({}),
     kind: () => (checkGood() ? "secondary" : "primary"),
-    hidden: () => !state.busy && state.results.check !== undefined && !checkGood(),
+    // the adapter's list has the one button of its own
+    hidden: () => !state.busy && !checkGood()
+      && (state.results.check !== undefined || byAdapter()),
     keys: `${MOD}R`,
   }],
   faults: [{
@@ -194,14 +207,17 @@ function showResult(nodes) {
 }
 
 function drawConnection() {
-  const parts = renderConnection(strings(), state.conn, state.settings.sim);
+  const { sim, via } = state.settings;
+  const parts = renderConnection(strings(), state.conn, sim, via);
   const chip = recordChip(strings().record, state.rec, Date.now());
   if (chip) {
     chip.id = REC_CHIP_ID;
     parts.splice(1, 0, chip);
   }
   // the narrow top bar repeats the state of the connection, the first part
-  byId("topbar-conn").replaceChildren(parts[0].cloneNode(true));
+  const t = strings();
+  const said = viaState(t.adapter, t.conn[state.conn.state], state.conn);
+  byId("topbar-conn").replaceChildren(status(CONN_STATUS[state.conn.state], said));
   byId("conn").replaceChildren(...parts);
   drawNarrowBar();
 }
@@ -257,10 +273,13 @@ function setConnection(conn) {
 
 // What the top bar says after a connection check.
 function connectionFrom(data) {
-  if (data.failed) return { ...newConnection(), state: "failed" };
+  if (data.failed || data.adapterFailed) return { ...newConnection(), state: "failed" };
   const state_ = data.vinMismatch ? "mismatch" : data.engineAnswers ? "ok" : "noEngine";
   const vin = data.vinEngine || data.vinGateway;
-  return { state: state_, link: data.link, address: data.address, vin };
+  const via = state.settings.sim ? null : state.settings.via;
+  const listed = state.devices.find((device) => device.path === data.address);
+  const kind = via === "adapter" && listed ? listed.kind : null;
+  return { state: state_, link: data.link, address: data.address, vin, via, kind };
 }
 
 function setBusy(action, view) {
@@ -360,7 +379,17 @@ function showConnection() {
     adapters: state.adapters, sim: state.settings.sim, busy: checking,
     check: checking ? undefined : state.results.check,
   };
-  showResult(renderConnectionView(t.check, view, actions));
+  if (state.settings.sim) return showResult(renderConnectionView(t.check, view, actions));
+  const chosen = el("div", "sd-toolbar");
+  chosen.append(viaSwitch(t.adapter, state.settings.via, chooseVia, state.busy));
+  if (!byAdapter()) return showResult([chosen, ...renderConnectionView(t.check, view, actions)]);
+  const [model, on] = adapterControls(checking);
+  const reached = model.reached;
+  // once the car is reached the outcome stands first, as with the cable
+  const outcome = reached && !model.check.failed ? renderCheck(t.check, model.check, actions) : [];
+  const failed = reached && model.check.failed
+    ? [confirmBlock(false, t.check.readFailedTitle, model.check.failed, actions.retry)] : [];
+  return showResult([chosen, ...outcome, ...failed, ...adapterView(t, model, on)]);
 }
 
 function faultsEmpty() {
@@ -388,7 +417,12 @@ function showView(view) {
   if (view === "analysis") return mountShelf();
   // Live values say what they are under any state of the screen
   const lead = view === "pids" ? [liveIntro(liveText(t))] : [];
-  if (state.loading && state.busyView === view) return showResult([...lead, skeleton()]);
+  if (state.loading && state.busyView === view) {
+    // looking for modules through an adapter takes long: the wait says so
+    const long = byAdapter() && ["faults", "versions"].includes(view);
+    const note = long ? [el("p", "sd-note", t.adapter.longer)] : [];
+    return showResult([...lead, skeleton(), ...note]);
+  }
   const kind = emptyKind(view);
   if (kind === "off") {
     const off = empty(t.off.title, t.off[view], openView(t.off.open, "check"), false);
@@ -507,6 +541,99 @@ async function loadAdapters() {
   if (!same && state.view === "check") showConnection();
 }
 
+// Asks the core which serial devices an OBD adapter could be behind, and draws the
+// list anew. Nothing is opened by looking.
+async function loadDevices() {
+  const generation = state.generation;
+  let list = [];
+  try {
+    list = await invoke("serial_devices", { request: request() });
+  } catch {
+    list = [];
+  }
+  if (generation !== state.generation) return;
+  const known = (d) => d && typeof d.path === "string" && typeof d.name === "string";
+  state.devices = Array.isArray(list) ? list.filter(known) : [];
+  if (state.view !== "check" || !byAdapter()) return;
+  const focused = document.activeElement ? document.activeElement.id : "";
+  showConnection();
+  if (focused && byId(focused)) byId(focused).focus();
+}
+
+// The way to the car was changed: what was known of the connection is of the
+// other way, so it is dropped.
+function chooseVia(via) {
+  Object.assign(state.settings, { via: viaOf(via) });
+  saveSettings();
+  delete state.results.check;
+  setConnection(newConnection());
+  drawActions();
+  showConnection();
+  byId(ADAPTER_IDS[state.settings.via]).focus();
+  if (byAdapter()) loadDevices();
+}
+
+// What the adapter's list shows and what its rows and buttons do.
+function adapterControls(checking) {
+  const path = state.settings.adapterDevice;
+  const chosen = chosenDevice(state.devices, path, state.typing);
+  // another device is another connection: what was known of the last one is
+  // dropped. Answers whether it was.
+  const name = (device, typing) => {
+    const other = devicePathOf(device) !== path && state.results.check !== undefined;
+    state.typing = typing;
+    state.settings.adapterDevice = devicePathOf(device);
+    saveSettings();
+    if (!other) return false;
+    delete state.results.check;
+    setConnection(newConnection());
+    drawActions();
+    return true;
+  };
+  // nothing was remembered: the first device found is the one that is tried
+  if (chosen !== TYPED_DEVICE && chosen !== path) name(chosen, false);
+  const redraw = (focusId) => {
+    showConnection();
+    if (byId(focusId)) byId(focusId).focus();
+  };
+  const model = {
+    devices: state.devices, chosen, path,
+    device: state.settings.adapterDevice, locale: strings().locale, busy: state.busy,
+    check: checking ? undefined : state.results.check,
+  };
+  model.reached = Boolean(model.check && !model.check.adapterFailed);
+  const on = {
+    refresh: loadDevices,
+    pick: (device) => {
+      const used = document.activeElement;
+      const at = [...document.querySelectorAll(".sd-devices .sd-radio")].indexOf(used);
+      state.typing = false;
+      if (!name(device, false) && !byId(ADAPTER_IDS.path)) return;
+      showConnection();
+      const again = document.querySelectorAll(".sd-devices .sd-radio")[at];
+      if (again) again.focus();
+    },
+    typing: () => {
+      state.typing = true;
+      redraw(ADAPTER_IDS.path);
+    },
+    type: (text) => {
+      // the field is typed into as it stands, and drawn anew only with the rest
+      if (name(text, true)) return redraw(ADAPTER_IDS.path);
+      const connect = byId(ADAPTER_IDS.connect);
+      if (connect) connect.disabled = state.busy || !state.settings.adapterDevice;
+      return undefined;
+    },
+    connect: () => run("check", ACTIONS.check[0]),
+    other: () => {
+      delete state.results.check;
+      setConnection(newConnection());
+      redraw(ADAPTER_IDS.refresh);
+    },
+  };
+  return [model, on];
+}
+
 // While the Connection view waits for the cable, look for the adapter again by itself.
 function watchAdapters() {
   const waiting = state.view === "check" && !state.settings.sim && !state.adapters.length;
@@ -520,7 +647,7 @@ function finishRun(view, action, generation, data, error) {
   const isCheck = action.command === "check";
   if (isCheck) {
     setConnection(error ? { ...newConnection(), state: "failed" } : connectionFrom(data));
-    if (!error) takeCar(data.car);
+    if (!error && !data.adapterFailed) takeCar(data.car);
   }
   // a new software read is compared with the read before it
   if (!error && view === "versions") state.compare = { ...state.compare, before: 0 };
@@ -528,8 +655,9 @@ function finishRun(view, action, generation, data, error) {
   else if (isCheck) state.results[view] = null;
   else delete state.results[view];
   if (state.view !== view) return;
-  // after a check the confirmation says how it went
-  if (isCheck) return setStatus("", false);
+  // after a check the confirmation says how it went. The adapter's screen has no
+  // word for a check that could not be made at all, so the line below says it
+  if (isCheck && !(error && byAdapter())) return setStatus("", false);
   const problem = error && error !== STOPPED ? error : null;
   const text = problem ? `${t.failed}: ${problem}` : error ? t.stopped : t.done;
   setStatus(text, Boolean(problem));
@@ -740,6 +868,8 @@ function selectView(view) {
   showView(view);
   if (view === "analysis") loadRecordings();
   if (view === "check") loadAdapters();
+  // the list of devices is looked up anew each time the screen is opened
+  if (view === "check" && byAdapter()) loadDevices();
 }
 
 // ---- live values as a chart ----
@@ -959,6 +1089,7 @@ function drawRecording() {
     locale: t.locale, hz: rec.hz || state.settings.hz, now: Date.now(),
     showInFolder: t.showInFolder, show: showRecorded, analyse: analyseAction(t),
     last: lastAction(t),
+    viaAdapter: state.conn.via === "adapter" ? t.adapter.recording : null,
     listOpen: rec.listOpen,
     onList: (open) => {
       rec.listOpen = open;
@@ -1410,6 +1541,7 @@ draw();
 showView(state.view);
 loadRecordings();
 loadAdapters();
+if (byAdapter()) loadDevices();
 setInterval(watchAdapters, 3000);
 setInterval(tickRecording, AGE_TICK_MS);
 listenForRecording();

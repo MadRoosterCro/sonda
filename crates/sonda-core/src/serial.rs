@@ -43,6 +43,40 @@ fn device(path: &str) -> bool {
     !name.is_empty() && !name.starts_with('.') && name.chars().all(plain)
 }
 
+/// A serial device the system lists: where it is, what it calls itself, and
+/// whether it is on USB, on Bluetooth or something else.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Listed {
+    pub path: String,
+    pub name: String,
+    pub kind: &'static str,
+}
+
+// One listed port as the window shows it, or nothing for a name that cannot be
+// opened here. A device with no name of its own goes by the end of its path.
+fn listed(port: serialport::SerialPortInfo) -> Option<Listed> {
+    let path = port.port_name;
+    let waiting = cfg!(target_os = "macos") && path.contains(&format!("/{WAITING_NAME}"));
+    if !device(&path) || waiting {
+        return None;
+    }
+    let last = path.rsplit('/').next().unwrap_or(&path).to_string();
+    let (kind, own) = match port.port_type {
+        serialport::SerialPortType::UsbPort(usb) => ("usb", usb.product.or(usb.manufacturer)),
+        serialport::SerialPortType::BluetoothPort => ("bluetooth", None),
+        _ => ("other", None),
+    };
+    let name = own.filter(|name| !name.trim().is_empty()).unwrap_or(last);
+    Some(Listed { path, name, kind })
+}
+
+/// The serial devices an adapter could be behind, as the system lists them now.
+/// Nothing is opened. A system that cannot list them gives none.
+pub fn devices() -> Vec<Listed> {
+    let ports = serialport::available_ports().unwrap_or_default();
+    ports.into_iter().filter_map(listed).collect()
+}
+
 /// Opens the device at `path`. The speed matters only to a USB adapter.
 pub fn open(path: &str, speed: u32) -> Result<Box<dyn Port>> {
     if !device(path) {
@@ -110,6 +144,50 @@ impl<W: Wire> Port for Serial<W> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn listed_devices_are_named_and_only_those_that_can_be_opened() {
+        use serialport::{SerialPortInfo, SerialPortType, UsbPortInfo};
+        let at = |name: &str| format!("{DEVICES}{name}");
+        let port = |name: &str, port_type| SerialPortInfo {
+            port_name: at(name),
+            port_type,
+        };
+        let usb = |product: Option<&str>| {
+            SerialPortType::UsbPort(UsbPortInfo {
+                vid: 0,
+                pid: 0,
+                serial_number: None,
+                manufacturer: Some("Maker".into()),
+                product: product.map(str::to_string),
+            })
+        };
+        let (first, second) = if cfg!(windows) {
+            ("3", "4")
+        } else {
+            ("cu.one", "cu.two")
+        };
+        let told = listed(port(first, usb(Some("OBD cable")))).unwrap();
+        assert_eq!((told.name.as_str(), told.kind), ("OBD cable", "usb"));
+        assert_eq!(told.path, at(first));
+        // without a product the maker names it; without either, the end of the path
+        assert_eq!(listed(port(first, usb(None))).unwrap().name, "Maker");
+        let plain = listed(port(second, SerialPortType::BluetoothPort)).unwrap();
+        assert_eq!((plain.name.as_str(), plain.kind), (second, "bluetooth"));
+        assert_eq!(
+            listed(port(second, SerialPortType::Unknown)).unwrap().kind,
+            "other"
+        );
+        // a name that is not a serial device here is left out
+        let odd = SerialPortInfo {
+            port_name: "nowhere/x y".into(),
+            port_type: SerialPortType::Unknown,
+        };
+        assert_eq!(listed(odd), None);
+        if cfg!(target_os = "macos") {
+            assert_eq!(listed(port("tty.one", SerialPortType::Unknown)), None);
+        }
+    }
 
     #[cfg(unix)]
     #[test]

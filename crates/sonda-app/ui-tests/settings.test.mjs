@@ -31,7 +31,7 @@ test("stored settings keep only known keys of the right kind", () => {
   assert.deepEqual(plain(cleanSettings(stored)), {
     sim: false, hideVin: true, lang: "hr", ip: "10.0.0.1", theme: "dark", hz: 5, dense: false,
     ...NO_CAR, faultFilter: "all", liveView: "table", liveWindow: 120,
-    panels: FIRST_PANELS,
+    panels: FIRST_PANELS, via: "cable", adapterDevice: "",
   });
   assert.equal(cleanSettings({ faultFilter: "active" }).faultFilter, "active");
   assert.equal(cleanSettings({ faultFilter: "odd" }).faultFilter, "all");
@@ -41,6 +41,7 @@ test("stored settings that make no sense fall back to the defaults", () => {
   const base = { sim: false, hideVin: false, lang: "en", ip: "", theme: "system", hz: 5 };
   base.dense = false;
   base.panels = FIRST_PANELS;
+  Object.assign(base, { via: "cable", adapterDevice: "" });
   const defaults = { ...base, ...NO_CAR, faultFilter: "all", liveView: "table", liveWindow: 120 };
   assert.deepEqual(plain(cleanSettings(null)), defaults);
   assert.deepEqual(plain(cleanSettings("text")), defaults);
@@ -200,4 +201,15 @@ test("a stored choice of panels keeps known ones, once, in the fixed order, four
   const all = ["speed", "air", "positions", "rpm", "rail"];
   assert.deepEqual(plain(ui("panelsOf")(all)), ["rpm", "rail", "positions", "air"]);
   assert.deepEqual(plain(ui("cleanSettings")({ panels: ["air"] }).panels), ["air"]);
+});
+
+test("the way to the car is the cable unless the adapter was chosen", () => {
+  const clean = (raw) => cleanSettings(raw);
+  assert.equal(clean({}).via, "cable");
+  assert.equal(clean({ via: "adapter" }).via, "adapter");
+  assert.equal(clean({ via: "wifi" }).via, "cable");
+  assert.equal(clean({ adapterDevice: " /dev/cu.OBDII " }).adapterDevice, "/dev/cu.OBDII");
+  // what is not a path of a sane length is not kept
+  assert.equal(clean({ adapterDevice: 7 }).adapterDevice, "");
+  assert.equal(clean({ adapterDevice: "x".repeat(261) }).adapterDevice, "");
 });

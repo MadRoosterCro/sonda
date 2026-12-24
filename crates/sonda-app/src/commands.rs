@@ -17,7 +17,7 @@ use sonda_core::pids::{by_pid, round2, Pid};
 use sonda_core::progress::{Progress, SCAN_LAST};
 use sonda_core::record::{find_engine, missing, probe, Signal};
 
-use sonda_core::session::{Options, Session};
+use sonda_core::session::{through_adapter, Options, Session};
 use sonda_core::uds::{hex, mask_vin, module_name};
 use sonda_core::versions::{verdict_of, Verdict};
 use sonda_core::wheel::{self, Car};
@@ -37,6 +37,8 @@ pub struct Request {
     pub hide_vin: bool,
     pub lang: String,
     pub ip: Option<String>,
+    /// The serial device of an OBD adapter to go through, in place of the cable.
+    pub adapter: Option<String>,
 }
 
 type Reply = Result<Value, String>;
@@ -64,8 +66,14 @@ fn options(request: &Request) -> Result<Options, String> {
         ip,
         protocol: ProtocolChoice::Auto,
         hide_vin,
-        // the window has no setting for an adapter yet
-        adapter: None,
+        // the simulated car needs no adapter. An adapter with no device named is
+        // still an adapter: the cable is never tried in its place
+        adapter: request
+            .adapter
+            .as_deref()
+            .map(str::trim)
+            .filter(|_| !sim)
+            .map(str::to_string),
     })
 }
 
@@ -77,7 +85,19 @@ fn connect(request: &Request) -> Result<(Options, Session), String> {
 }
 
 pub fn check(request: &Request) -> Reply {
-    let (options, mut session) = connect(request)?;
+    set_lang(detect_lang(Some(&request.lang)));
+    let options = options(request)?;
+    let mut session = match &options.adapter {
+        // through an adapter the window is told which step failed
+        Some(device) => match through_adapter(device) {
+            Ok(session) => session,
+            Err((step, error)) => {
+                let failed = json!({ "step": step.name(), "text": error.to_string() });
+                return Ok(json!({ "adapterFailed": failed }));
+            }
+        },
+        None => options.connect(CONNECT_TIMEOUT).map_err(text)?,
+    };
     let id = match session.identify() {
         Ok(id) => id,
         // the car was reached, so say where, and that reading from it failed
@@ -105,6 +125,21 @@ pub fn adapters(sim: bool) -> Value {
     let list: Vec<Value> = found
         .iter()
         .map(|adapter| json!({ "name": adapter.name, "ip": adapter.ip.to_string() }))
+        .collect();
+    json!(list)
+}
+
+/// The serial devices an OBD adapter could be behind. Nothing is opened, and the
+/// simulated car needs none.
+pub fn serial_devices(sim: bool) -> Value {
+    let found = if sim {
+        Vec::new()
+    } else {
+        sonda_core::serial::devices()
+    };
+    let list: Vec<Value> = found
+        .iter()
+        .map(|device| json!({ "path": device.path, "name": device.name, "kind": device.kind }))
         .collect();
     json!(list)
 }
@@ -769,7 +804,35 @@ mod tests {
             hide_vin,
             lang: lang.into(),
             ip: None,
+            adapter: None,
         }
+    }
+
+    #[test]
+    fn a_check_through_an_adapter_says_which_step_failed() {
+        let missing = if cfg!(windows) {
+            "COM250"
+        } else {
+            "/dev/sonda-no-such-adapter"
+        };
+        let mut request = sim(false, "en");
+        request.adapter = Some(format!(" {missing} "));
+        // the simulated car needs no adapter: it is not even looked for
+        assert!(options(&request).unwrap().adapter.is_none());
+        assert!(check(&request).unwrap()["adapterFailed"].is_null());
+        assert_eq!(serial_devices(true), json!([]));
+        request.sim = false;
+        assert_eq!(options(&request).unwrap().adapter.as_deref(), Some(missing));
+        let failed = check(&request).unwrap();
+        assert_eq!(failed["adapterFailed"]["step"], "device");
+        assert!(failed["adapterFailed"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("cannot open"));
+        // no device named is a failure of the first step, never a try of the cable
+        request.adapter = Some("  ".into());
+        assert_eq!(options(&request).unwrap().adapter.as_deref(), Some(""));
+        assert_eq!(check(&request).unwrap()["adapterFailed"]["step"], "device");
     }
 
     // Takes the words out of a read, as if they were in a language no one knows.

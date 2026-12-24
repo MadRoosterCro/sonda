@@ -185,6 +185,10 @@ function recPane(t, rec, about) {
   const slow = slowerThanAsked(rec.taken, hz) ? `${DOT}${t.cantFaster}` : "";
   const under = [refLine(t.requested, formatNumber(hz, locale), slow)];
   if (tooSlowForPower(rate)) under.push(...slowForPower(t, locale));
+  // through an adapter the slow read has a plain reason
+  if (tooSlowForPower(rate) && about.viaAdapter) {
+    under.push(el("span", "sd-readout__ref", about.viaAdapter));
+  }
   const rateName = recLabel(t.readRate, t.readRateTip);
   const figures = el("div", "sd-rec");
   figures.append(

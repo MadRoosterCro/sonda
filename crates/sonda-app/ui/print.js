@@ -145,10 +145,15 @@ function printHead(t, results, about) {
 function printVehicle(t, conn, faults) {
   const report = faults ? faults.report : null;
   const online = report ? report.modules.filter((module) => !module.note).length : null;
+  // the car the printed faults were read from, before the car that is connected now
+  const vin = report ? report.vin : conn.vin;
+  const link = report ? report.link : conn.link;
+  // the way is known of the connection that stands, not of an earlier read
+  const via = link === conn.link ? viaText(t.adapter, conn) : null;
   const fields = [
-    // the car the printed faults were read from, before the car that is connected now
-    [t.print.vin, report ? report.vin : conn.vin],
-    [t.print.protocol, report ? report.link : conn.link],
+    [t.print.vin, vin],
+    [t.adapter.via, via],
+    [t.print.protocol, link],
     [t.print.modules, online === null ? null : formatNumber(online, t.locale)],
   ];
   const list = el("dl");
@@ -158,7 +163,6 @@ function printVehicle(t, conn, faults) {
     list.append(item);
   }
   if (!list.children.length) return null;
-  const vin = fields[0][1];
   const hidden = Boolean(vin) && vin.includes(VIN_HIDDEN);
   return printSection(t.print.vehicle, list, hidden ? el("p", "", t.print.vinHidden) : null);
 }

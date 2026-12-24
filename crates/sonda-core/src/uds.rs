@@ -127,7 +127,12 @@ pub fn scan_modules_while(
 /// Does the engine module answer at all? G-series cars need the engine running
 /// (or diagnostic mode) before the engine, gearbox and stability modules respond.
 pub fn engine_answers(car: &mut Car) -> Result<bool> {
-    match car.request(ENGINE, &[0x3E, 0x00], Duration::from_millis(600)) {
+    module_answers(car, ENGINE)
+}
+
+/// Whether the module at `target` answers TesterPresent, positively or with a refusal.
+pub fn module_answers(car: &mut Car, target: u8) -> Result<bool> {
+    match car.request(target, &[0x3E, 0x00], Duration::from_millis(600)) {
         Ok(_) | Err(Error::Negative { .. }) => Ok(true),
         Err(Error::NoResponse(_)) => Ok(false),
         Err(e) => Err(e),

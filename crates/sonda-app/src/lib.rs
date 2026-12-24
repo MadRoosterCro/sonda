@@ -185,6 +185,11 @@ fn adapters(request: Request) -> Value {
 }
 
 #[tauri::command(async)]
+fn serial_devices(request: Request) -> Value {
+    commands::serial_devices(request.sim)
+}
+
+#[tauri::command(async)]
 fn read_faults(
     app: AppHandle,
     state: State<Reading>,
@@ -662,6 +667,7 @@ pub fn run() {
             show_saved,
             print_page,
             adapters,
+            serial_devices,
             list_recordings,
             remove_recordings,
             restore_recording,

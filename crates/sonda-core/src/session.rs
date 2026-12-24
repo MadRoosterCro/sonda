@@ -5,12 +5,36 @@ use std::time::Duration;
 
 use crate::discovery::{find_and_open, ProtocolChoice};
 use crate::elm::{ElmLink, Port};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::i18n::tr;
 use crate::serial::SPEEDS;
 use crate::sim::{SimLink, SIM_VIN};
-use crate::transport::{Car, ENGINE};
-use crate::uds::{engine_answers, mask_vin, read_vin};
+use crate::transport::{Car, ENGINE, GEARBOX};
+use crate::uds::{engine_answers, mask_vin, module_answers, read_vin};
+
+/// The gateway, which answers on cars whose engine module sleeps until it runs.
+const GATEWAY: u8 = 0x10;
+/// The modules asked whether the car is there at all, behind an adapter.
+const FIRST_ASKED: [u8; 3] = [ENGINE, GATEWAY, GEARBOX];
+
+/// The step of connecting through an adapter that failed: the device could not be
+/// opened, it is not an adapter, or the car behind it does not answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdapterStep {
+    Device,
+    Adapter,
+    Car,
+}
+
+impl AdapterStep {
+    pub fn name(self) -> &'static str {
+        match self {
+            AdapterStep::Device => "device",
+            AdapterStep::Adapter => "adapter",
+            AdapterStep::Car => "car",
+        }
+    }
+}
 
 pub struct Options {
     pub sim: bool,
@@ -50,11 +74,7 @@ impl Options {
             });
         }
         if let Some(device) = &self.adapter {
-            let mut car = first_answering(|speed| crate::serial::open(device, speed))?;
-            // an adapter announces no chassis number, so the engine is asked for it
-            let vin = read_vin(&mut car, ENGINE)?;
-            let address = device.clone();
-            return Ok(Session { car, vin, address });
+            return through_adapter(device).map_err(|(_, error)| error);
         }
         let (car, vehicle) = find_and_open(timeout, self.ip, self.protocol)?;
         Ok(Session {
@@ -74,6 +94,46 @@ impl Options {
             }
         })
     }
+}
+
+/// Connects through the adapter behind the serial device `device`, and says which
+/// step failed when it does not.
+pub fn through_adapter(device: &str) -> std::result::Result<Session, (AdapterStep, Error)> {
+    let mut car = adapter_car(|speed| crate::serial::open(device, speed))?;
+    // an adapter announces no chassis number, so the engine is asked for it
+    let vin = read_vin(&mut car, ENGINE).map_err(|error| (AdapterStep::Car, error))?;
+    let address = device.to_string();
+    Ok(Session { car, vin, address })
+}
+
+// The car through the adapter that `open` gives, once one of the modules asked
+// first has answered: an adapter greets with the ignition off too.
+fn adapter_car(
+    mut open: impl FnMut(u32) -> Result<Box<dyn Port>>,
+) -> std::result::Result<Car, (AdapterStep, Error)> {
+    let mut opened = false;
+    let reached = first_answering(|speed| {
+        // each speed opens the device anew: one that is gone by then did not open
+        opened = false;
+        let port = open(speed)?;
+        opened = true;
+        Ok(port)
+    });
+    let step = if opened {
+        AdapterStep::Adapter
+    } else {
+        AdapterStep::Device
+    };
+    let mut car = reached.map_err(|error| (step, error))?;
+    for target in FIRST_ASKED {
+        match module_answers(&mut car, target) {
+            Ok(true) => return Ok(car),
+            Ok(false) => {}
+            Err(error) => return Err((AdapterStep::Car, error)),
+        }
+    }
+    let silent = Error::NoResponse("no module answers through the adapter".into());
+    Err((AdapterStep::Car, silent))
 }
 
 /// The car through the adapter that `open` gives at one of the usual speeds: they
@@ -175,6 +235,38 @@ mod tests {
             (gone.err(), opened),
             (Some(crate::Error::Link("gone".into())), 1)
         );
+    }
+
+    #[test]
+    fn a_failed_adapter_connection_says_which_step_failed() {
+        use crate::elm::testing::{FakeAdapter, Flaw};
+        let through = |flaw: Flaw| {
+            adapter_car(move |_| Ok(Box::new(FakeAdapter::new(flaw)) as Box<dyn Port>))
+        };
+        let step = |flaw: Flaw| through(flaw).err().map(|failed| failed.0);
+        assert!(through(Flaw::None).is_ok());
+        assert_eq!(step(Flaw::NotElm), Some(AdapterStep::Adapter));
+        // the adapter is fine and nobody on the bus answers, as with the ignition off
+        assert_eq!(step(Flaw::NoAnswerOnBus), Some(AdapterStep::Car));
+        assert_eq!(step(Flaw::BusFails), Some(AdapterStep::Car));
+        let closed = adapter_car(|_| Err(Error::Link("cannot open".into())));
+        assert_eq!(
+            closed.err().map(|failed| failed.0),
+            Some(AdapterStep::Device)
+        );
+        // a device that was there at the first speed and is gone at the next
+        let mut tries = 0;
+        let gone = adapter_car(|_| {
+            tries += 1;
+            if tries > 1 {
+                return Err(Error::Link("cannot open".into()));
+            }
+            Ok(Box::new(FakeAdapter::new(Flaw::NotElm)) as Box<dyn Port>)
+        });
+        assert_eq!(gone.err().map(|failed| failed.0), Some(AdapterStep::Device));
+        let names =
+            [AdapterStep::Device, AdapterStep::Adapter, AdapterStep::Car].map(AdapterStep::name);
+        assert_eq!(names, ["device", "adapter", "car"]);
     }
 
     #[test]

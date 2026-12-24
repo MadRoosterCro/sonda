@@ -82,7 +82,9 @@ library are left out). It is fetched by `npx` when run and is no part of the bui
 - `serial`: the serial device an adapter is behind, opened with the `serialport`
   library: raw bytes, eight data bits, no parity, one stop bit. Only a plain name
   under `/dev/` is opened, on Windows only `COM` and a number, and on macOS not
-  the `tty.` name of a device, which would wait forever.
+  the `tty.` name of a device, which would wait forever. It also lists the serial
+  devices the system knows, by path, name and whether each is on USB or
+  Bluetooth, without opening any; the list stays in the window.
 - `uds`, `pids`: reading identifiers and OBD values, and decoding them.
 - `faults`, `versions`, `record`: the three readers. They return data, they do not print.
   A fault's stored record is kept raw. Its `km` field holds the distance on the clock
@@ -480,7 +482,17 @@ App:
   draws; that colour follows the system, not a theme chosen in Settings.
 - The Connection view lists what is checked before a read: an adapter with a
   169.254.x.x address, the car found, the engine module answering. Its outcome is a
-  confirmation with the VIN and protocol as proof.
+  confirmation with the VIN and protocol as proof. A switch at its top chooses
+  between the ENET cable and an OBD adapter (`ui/adapter.js`, the design
+  system's ScreenVezaAdapter), and the choice and the adapter's device are kept
+  with the settings. With the adapter chosen the view lists the serial devices
+  found, with a row for a typed path, and connecting is told in three steps:
+  the device opened, it greeted as an ELM327, the car answered; the step that
+  failed carries the message. The car counts as answering when the engine, the
+  gateway or the gearbox answers TesterPresent. With the adapter chosen the
+  cable is never tried in its place, not even when no device is named. The
+  connection bar says what the car is reached through, and the print does too.
+  The saved files do not record it.
 - Views that read the car show one of three states: not connected, reading, or a
   result. They offer no read until a connection check has reached the car. A loader
   appears only after 200 ms and then stays at least 400 ms.
@@ -667,7 +679,8 @@ when the owner asked for the Tauri app the same day.
 - DoIP is not confirmed on a real car.
 - The OBD adapter link was written from the adapter's datasheet and public
   descriptions of BMW's addressing and tested against a made-up adapter only. It
-  was not tried on a real adapter or a car. Whether a G-series car answers for
+  was not tried on a real adapter or a car, and neither was the window's way to
+  it. Whether a G-series car answers for
   every module on the OBD connector's CAN pins is not known, and neither is
   whether its modules take the short frames the adapter is set to send. Cheap
   clones are reported to lack commands. Every request through it takes about as

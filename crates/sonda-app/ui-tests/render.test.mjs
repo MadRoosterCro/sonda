@@ -6,7 +6,7 @@ import { loadUi } from "./load.mjs";
 const FILES = [
   "strings.js", "settings.js", "render.js", "tip.js", "trace.js", "library.js", "faults.js",
   "print.js", "live.js", "panels.js", "pulls.js", "drops.js", "accel.js", "picture.js",
-  "recording.js", "versions.js", "compare.js",
+  "recording.js", "versions.js", "compare.js", "adapter.js",
 ];
 const ui = loadUi(FILES);
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -1643,4 +1643,45 @@ test("two recordings are compared by their figures, without a verdict", () => {
   // a panel the other recording does not have at all is not drawn
   const fewer = { ...several(["egr"]), panels: [] };
   assert.deepEqual(plain(ui("pairPanels")(t, [several(["egr"]), fewer], [1, 1]))[0].traces, []);
+});
+
+test("the adapter's steps say where connecting stopped, and the bar what it goes through", () => {
+  const a = ui("STRINGS").hr.adapter;
+  const states = (check, busy) => (
+    plain(ui("adapterSteps")(a, check, busy, "/dev/cu.OBDII")).map((step) => step.state)
+  );
+  assert.deepEqual(states(undefined, false), ["", "", ""]);
+  assert.deepEqual(states(undefined, true), ["now", "", ""]);
+  assert.deepEqual(states({ link: "ELM327" }, false), ["done", "done", "done"]);
+  const failed = (step) => ({ adapterFailed: { step, text: "x" } });
+  assert.deepEqual(states(failed("device"), false), ["fail", "", ""]);
+  assert.deepEqual(states(failed("adapter"), false), ["done", "fail", ""]);
+  assert.deepEqual(states(failed("car"), false), ["done", "done", "fail"]);
+  const [first] = plain(ui("adapterSteps")(a, failed("device"), false, "/dev/cu.OBDII"));
+  assert.equal(first.title, "Uređaj se ne može otvoriti");
+  assert.ok(first.detail.startsWith("/dev/cu.OBDII je zauzet"));
+  // the reason the core gave for the device is kept; the other steps need none
+  assert.ok(first.detail.endsWith("(x)"));
+  const second = plain(ui("adapterSteps")(a, failed("adapter"), false, "/dev/cu.OBDII"))[1];
+  assert.ok(!second.detail.includes("(x)"));
+  // a check that could not be made at all leaves the steps as they were
+  assert.deepEqual(states(null, false), ["", "", ""]);
+  // the remembered device when it is listed, the typed path when it is not
+  const devices = [{ path: "/dev/cu.a" }, { path: "/dev/cu.b" }];
+  const chosen = ui("chosenDevice");
+  assert.equal(chosen(devices, "/dev/cu.b", false), "/dev/cu.b");
+  assert.equal(chosen(devices, "/dev/cu.gone", false), "typed");
+  assert.equal(chosen(devices, "", false), "/dev/cu.a");
+  assert.equal(chosen([], "", false), "typed");
+  assert.equal(chosen(devices, "/dev/cu.b", true), "typed");
+  const via = (conn) => ui("viaText")(a, conn);
+  assert.equal(via({ via: "cable" }), "ENET kabel");
+  assert.equal(via({ via: "adapter", kind: "usb" }), "OBD adapter · USB");
+  assert.equal(via({ via: "adapter", kind: "bluetooth" }), "OBD adapter · Bluetooth");
+  // a kind the system does not tell is not made up
+  assert.equal(via({ via: "adapter", kind: "other" }), "OBD adapter");
+  assert.equal(via({ via: null }), null);
+  assert.equal(ui("viaState")(a, "Spojeno", { via: "adapter" }), "Spojeno · adapter");
+  assert.equal(ui("viaState")(a, "Spojeno", { via: "cable" }), "Spojeno · kabel");
+  assert.equal(ui("viaState")(a, "Nije provjereno", { via: null }), "Nije provjereno");
 });

@@ -116,6 +116,21 @@ function validIp(text) {
   return parts.length === 4 && parts.every(octet);
 }
 
+// What the car is reached through: the ENET cable, or an OBD adapter behind a
+// serial device.
+const VIAS = ["cable", "adapter"];
+// A path is a few dozen characters; a longer one is not a device's.
+const DEVICE_PATH_MAX = 260;
+
+function viaOf(raw) {
+  return VIAS.includes(raw) ? raw : VIAS[0];
+}
+
+function devicePathOf(raw) {
+  const path = typeof raw === "string" ? raw.trim() : "";
+  return path.length <= DEVICE_PATH_MAX ? path : "";
+}
+
 // Stored settings are untrusted input: only known keys with the right type survive.
 function cleanSettings(raw) {
   const settings = { sim: false, hideVin: false, lang: "en", ip: "", theme: "system" };
@@ -128,7 +143,11 @@ function cleanSettings(raw) {
   settings.liveView = liveViewOf(null);
   settings.liveWindow = liveWindowOf(null);
   settings.panels = panelsOf(null);
+  settings.via = viaOf(null);
+  settings.adapterDevice = "";
   if (!raw || typeof raw !== "object") return settings;
+  settings.via = viaOf(raw.via);
+  settings.adapterDevice = devicePathOf(raw.adapterDevice);
   if (typeof raw.sim === "boolean") settings.sim = raw.sim;
   if (typeof raw.hideVin === "boolean") settings.hideVin = raw.hideVin;
   if (typeof raw.lang === "string" && Object.hasOwn(STRINGS, raw.lang)) settings.lang = raw.lang;
