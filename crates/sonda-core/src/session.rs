@@ -7,7 +7,7 @@ use crate::discovery::{find_and_open, ProtocolChoice};
 use crate::elm::{ElmLink, Port};
 use crate::error::{Error, Result};
 use crate::i18n::tr;
-use crate::serial::SPEEDS;
+use crate::serial::{Refused, SPEEDS};
 use crate::sim::{SimLink, SIM_VIN};
 use crate::transport::{Car, ENGINE, GEARBOX};
 use crate::uds::{engine_answers, mask_vin, module_answers, read_vin};
@@ -74,7 +74,7 @@ impl Options {
             });
         }
         if let Some(device) = &self.adapter {
-            return through_adapter(device).map_err(|(_, error)| error);
+            return through_adapter(device).map_err(|failed| failed.error);
         }
         let (car, vehicle) = find_and_open(timeout, self.ip, self.protocol)?;
         Ok(Session {
@@ -96,14 +96,38 @@ impl Options {
     }
 }
 
+/// A connection through an adapter that failed: at which step, with what error,
+/// and what the system said when it would not open the device.
+#[derive(Debug)]
+pub struct AdapterFailure {
+    pub step: AdapterStep,
+    pub error: Error,
+    pub refused: Option<Refused>,
+}
+
 /// Connects through the adapter behind the serial device `device`, and says which
 /// step failed when it does not.
-pub fn through_adapter(device: &str) -> std::result::Result<Session, (AdapterStep, Error)> {
-    let mut car = adapter_car(|speed| crate::serial::open(device, speed))?;
-    // an adapter announces no chassis number, so the engine is asked for it
-    let vin = read_vin(&mut car, ENGINE).map_err(|error| (AdapterStep::Car, error))?;
-    let address = device.to_string();
-    Ok(Session { car, vin, address })
+pub fn through_adapter(device: &str) -> std::result::Result<Session, AdapterFailure> {
+    let mut refused = None;
+    let reached = adapter_car(|speed| crate::serial::open_noting(device, speed, &mut refused));
+    let asked = reached.and_then(|mut car| {
+        // an adapter announces no chassis number, so the engine is asked for it
+        let vin = read_vin(&mut car, ENGINE).map_err(|error| (AdapterStep::Car, error))?;
+        Ok((car, vin))
+    });
+    match asked {
+        Ok((car, vin)) => Ok(Session {
+            car,
+            vin,
+            address: device.to_string(),
+        }),
+        Err((step, error)) => Err(AdapterFailure {
+            // only a device that did not open was refused by the system
+            refused: refused.filter(|_| step == AdapterStep::Device),
+            step,
+            error,
+        }),
+    }
 }
 
 // The car through the adapter that `open` gives, once one of the modules asked
@@ -282,6 +306,17 @@ mod tests {
         options.adapter = Some(missing.into());
         let failed = options.connect(Duration::from_secs(1)).err();
         assert!(matches!(failed, Some(crate::Error::Link(text)) if text.contains("cannot open")));
+        // the system's own reason comes with a device it would not open
+        let refused = through_adapter(missing).err().unwrap();
+        assert_eq!(refused.step, AdapterStep::Device);
+        let said = refused.refused.unwrap();
+        assert!(!said.system.is_empty());
+        if cfg!(unix) {
+            assert_eq!(said.reason, "missing");
+        }
+        // a name that is not tried at all was refused by nobody
+        let odd = through_adapter("nowhere/x y").err().unwrap();
+        assert_eq!((odd.step, odd.refused), (AdapterStep::Device, None));
         // the simulated car needs no adapter
         options.sim = true;
         assert!(options.connect(Duration::from_secs(1)).is_ok());

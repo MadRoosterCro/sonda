@@ -81,7 +81,8 @@ function runPairRow(t, runs, locale) {
 
 // The rows of the table. The count of pulls has no difference: two drives are not
 // of one length.
-function pairRows(t, pair, locale) {
+// `ways` are the words for what a recording was made through.
+function pairRows(t, pair, locale, ways) {
   const [a, b] = pair.map(pairFigures);
   const whole = (label, sides, unit = "") => pairRow(label, sides, unit, 0, locale);
   const pulls = { ...whole(t.compare.pulls, [a.pulls, b.pulls]), diff: NO_FIGURE, muted: true };
@@ -90,12 +91,21 @@ function pairRows(t, pair, locale) {
   Object.assign(power, { a: about(power.a), b: about(power.b) });
   const ranges = a.runs.map((run, index) => [run, b.runs[index]]).filter((runs) => runs[1]);
   return [
+    ...pairVia(ways, pair),
     pulls,
     whole(capital(t.drop.withDrop), [a.drops, b.drops]),
     whole(capital(t.drop.withDeviation), [a.deviating, b.deviating]),
     power,
     ...ranges.map((runs) => runPairRow(t, runs, locale)),
   ];
+}
+
+// The first row when the two recordings were made in different ways, which says
+// why one of them has fewer rows a second. No row when either does not say.
+function pairVia(t, pair) {
+  const [a, b] = pair.map((data) => viaText(t, { via: data.via }));
+  if (!a || !b || a === b) return [];
+  return [{ label: t.via, a, b, diff: NO_FIGURE, muted: true, notes: [null, null] }];
 }
 
 // The pull a recording first shows in the comparison: the one with the deepest
@@ -248,7 +258,8 @@ function renderPair(t, pair, common, chart) {
     return node;
   });
   const pane = el("section", "sd-pane");
-  pane.append(pairTable(c, pairRows(t, pair, common.locale), chart.titles, chart.narrow));
+  const rows = pairRows(t, pair, common.locale, common.adapter);
+  pane.append(pairTable(c, rows, chart.titles, chart.narrow));
   const parts = [title, ...warnings];
   // a stacked table has no head, so the two recordings are named above it
   if (chart.narrow) {

@@ -24,8 +24,9 @@ const FAILED_CYCLES_BEFORE_GIVING_UP: u32 = 5;
 const NOTE_MARK: char = '#';
 /// The note that holds the car's VIN, as it was to be shown when recording began.
 const VIN_NOTE: &str = "# vin=";
-/// The note of a recording made through an OBD adapter.
-const VIA_ADAPTER_NOTE: &str = "# via=adapter";
+/// The note that holds what a recording was made through, one of `VIAS`.
+const VIA_NOTE: &str = "# via=";
+const VIAS: [&str; 2] = ["cable", "adapter"];
 /// A VIN has 17 characters; a longer note is not one Sonda wrote.
 const VIN_LENGTH: usize = 17;
 
@@ -46,10 +47,31 @@ pub fn note_vin(out: &mut impl Write, vin: &str) -> Result<()> {
     writeln!(out, "{VIN_NOTE}{vin}").map_err(io)
 }
 
-/// Notes that a recording was made through an OBD adapter, which is why it is slow.
-/// One made through the cable has no such note, like those from before it.
-pub fn note_adapter(out: &mut impl Write) -> Result<()> {
-    writeln!(out, "{VIA_ADAPTER_NOTE}").map_err(io)
+// What a recording made over the link named `link` was made through. The
+// simulated car is reached through nothing.
+fn via_of(link: &str) -> Option<&'static str> {
+    match link {
+        crate::elm::LINK_NAME => Some(VIAS[1]),
+        crate::hsfz::LINK_NAME | crate::doip::LINK_NAME => Some(VIAS[0]),
+        _ => None,
+    }
+}
+
+/// Notes what a recording was made through, the cable or an OBD adapter, which
+/// reads more slowly. `link` is the name of the connection.
+pub fn note_via(out: &mut impl Write, link: &str) -> Result<()> {
+    match via_of(link) {
+        Some(via) => writeln!(out, "{VIA_NOTE}{via}").map_err(io),
+        None => Ok(()),
+    }
+}
+
+/// What a recording says it was made through: `cable`, `adapter`, or nothing for
+/// one from before the note and for one of the simulated car.
+pub fn noted_via(text: &str) -> Option<&'static str> {
+    let notes = &text[..text.len() - table_of(text).len()];
+    let said = notes.lines().find_map(|line| line.strip_prefix(VIA_NOTE))?;
+    VIAS.into_iter().find(|via| *via == said)
 }
 
 /// The table of a recording, without the notes before its header.
@@ -345,6 +367,32 @@ mod tests {
     use crate::sim::SimLink;
 
     #[test]
+    fn what_a_recording_was_made_through_is_noted_and_read_back() {
+        // the adapter's note is one more line before the header
+        let mut slow = Vec::new();
+        note_vin(&mut slow, "TESTCAR0000000001").unwrap();
+        note_via(&mut slow, crate::elm::LINK_NAME).unwrap();
+        slow.extend_from_slice(b"time,t_s\n");
+        let slow = String::from_utf8(slow).unwrap();
+        assert_eq!(slow.lines().nth(1), Some("# via=adapter"));
+        assert_eq!(table_of(&slow), "time,t_s\n");
+        assert_eq!(noted_vin(&slow), Some("TESTCAR0000000001"));
+        assert_eq!(noted_via(&slow), Some("adapter"));
+        // both cables are the cable, and the simulated car leaves no note
+        let noted = |link: &str| {
+            let mut out = Vec::new();
+            note_via(&mut out, link).unwrap();
+            String::from_utf8(out).unwrap() + "time,t_s\n"
+        };
+        assert_eq!(noted_via(&noted(crate::hsfz::LINK_NAME)), Some("cable"));
+        assert_eq!(noted_via(&noted(crate::doip::LINK_NAME)), Some("cable"));
+        assert_eq!(noted(crate::sim::LINK_NAME), "time,t_s\n");
+        // a recording from before the note, and a note Sonda did not write
+        assert_eq!(noted_via("# vin=TESTCAR0000000001\ntime,t_s\n"), None);
+        assert_eq!(noted_via("# via=wifi\ntime,t_s\n"), None);
+    }
+
+    #[test]
     fn a_vin_is_noted_before_the_header_and_read_back() {
         let mut out = Vec::new();
         note_vin(&mut out, "TESTCAR0000000001").unwrap();
@@ -352,15 +400,6 @@ mod tests {
         let text = String::from_utf8(out).unwrap();
         assert_eq!(table_of(&text), "time,t_s\nx,0\n");
         assert_eq!(noted_vin(&text), Some("TESTCAR0000000001"));
-        // the adapter's note is one more line before the header
-        let mut slow = Vec::new();
-        note_vin(&mut slow, "TESTCAR0000000001").unwrap();
-        note_adapter(&mut slow).unwrap();
-        slow.extend_from_slice(b"time,t_s\n");
-        let slow = String::from_utf8(slow).unwrap();
-        assert_eq!(slow.lines().nth(1), Some("# via=adapter"));
-        assert_eq!(table_of(&slow), "time,t_s\n");
-        assert_eq!(noted_vin(&slow), Some("TESTCAR0000000001"));
         let hidden =
             "# vin=TESTCAR000\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\ntime,t_s\n";
         assert!(noted_vin(hidden).unwrap().starts_with("TESTCAR000"));

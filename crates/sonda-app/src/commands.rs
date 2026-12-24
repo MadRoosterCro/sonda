@@ -17,7 +17,7 @@ use sonda_core::pids::{by_pid, round2, Pid};
 use sonda_core::progress::{Progress, SCAN_LAST};
 use sonda_core::record::{find_engine, missing, probe, Signal};
 
-use sonda_core::session::{through_adapter, Options, Session};
+use sonda_core::session::{through_adapter, AdapterFailure, Options, Session};
 use sonda_core::uds::{hex, mask_vin, module_name};
 use sonda_core::versions::{verdict_of, Verdict};
 use sonda_core::wheel::{self, Car};
@@ -84,6 +84,19 @@ fn connect(request: &Request) -> Result<(Options, Session), String> {
     Ok((options, session))
 }
 
+// A failed connection through an adapter as the window gets it: the step, what
+// was said (the system's own words when it would not open the device), and for
+// such a device the reason.
+fn adapter_failure(failed: &AdapterFailure) -> Value {
+    let refused = failed.refused.as_ref();
+    let text = refused.map_or_else(|| failed.error.to_string(), |said| said.system.clone());
+    json!({
+        "step": failed.step.name(),
+        "text": text,
+        "reason": refused.map(|said| said.reason),
+    })
+}
+
 pub fn check(request: &Request) -> Reply {
     set_lang(detect_lang(Some(&request.lang)));
     let options = options(request)?;
@@ -91,10 +104,7 @@ pub fn check(request: &Request) -> Reply {
         // through an adapter the window is told which step failed
         Some(device) => match through_adapter(device) {
             Ok(session) => session,
-            Err((step, error)) => {
-                let failed = json!({ "step": step.name(), "text": error.to_string() });
-                return Ok(json!({ "adapterFailed": failed }));
-            }
+            Err(failed) => return Ok(json!({ "adapterFailed": adapter_failure(&failed) })),
         },
         None => options.connect(CONNECT_TIMEOUT).map_err(text)?,
     };
@@ -835,14 +845,21 @@ mod tests {
         assert_eq!(options(&request).unwrap().adapter.as_deref(), Some(missing));
         let failed = check(&request).unwrap();
         assert_eq!(failed["adapterFailed"]["step"], "device");
-        assert!(failed["adapterFailed"]["text"]
-            .as_str()
-            .unwrap()
-            .contains("cannot open"));
+        // the words are the system's own, and the reason is told where it can be
+        let said = failed["adapterFailed"]["text"].as_str().unwrap();
+        assert!(!said.is_empty() && !said.contains("cannot open"), "{said}");
+        let reason = if cfg!(unix) { "missing" } else { "other" };
+        assert_eq!(failed["adapterFailed"]["reason"], reason);
         // no device named is a failure of the first step, never a try of the cable
         request.adapter = Some("  ".into());
         assert_eq!(options(&request).unwrap().adapter.as_deref(), Some(""));
-        assert_eq!(check(&request).unwrap()["adapterFailed"]["step"], "device");
+        let unnamed = check(&request).unwrap();
+        assert_eq!(unnamed["adapterFailed"]["step"], "device");
+        assert_eq!(unnamed["adapterFailed"]["reason"], Value::Null);
+        assert!(unnamed["adapterFailed"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("not a serial device"));
     }
 
     // Takes the words out of a read, as if they were in a language no one knows.

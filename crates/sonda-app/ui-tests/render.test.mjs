@@ -1595,7 +1595,19 @@ test("two recordings are compared by their figures, without a verdict", () => {
   const blind = { state: "unchecked", why: "missing" };
   const unchecked = { ...b, pulls: b.pulls.map((one) => ({ ...one, drop: blind })) };
   assert.equal(ui("pairFigures")(unchecked).drops, null);
-  const rows = plain(ui("pairRows")(t, [a, b], "hr"));
+  const ways = ui("STRINGS").hr.adapter;
+  const rows = plain(ui("pairRows")(t, [a, b], "hr", ways));
+  // made in different ways, the first row says so; alike or unsaid, there is none
+  const byWay = (first, second) => (
+    plain(ui("pairRows")(t, [{ ...a, via: first }, { ...b, via: second }], "hr", ways))
+  );
+  assert.deepEqual(byWay("cable", "adapter")[0], {
+    label: "Preko", a: "ENET kabel", b: "OBD adapter", diff: "\u2013", muted: true,
+    notes: [null, null],
+  });
+  assert.equal(byWay("cable", "adapter").length, rows.length + 1);
+  assert.equal(byWay("cable", "cable").length, rows.length);
+  assert.equal(byWay("adapter", undefined).length, rows.length);
   const said = rows.map((row) => [row.a, row.b, row.diff, row.muted]);
   assert.deepEqual(said, [
     // the count of pulls is never subtracted
@@ -1666,10 +1678,20 @@ test("the adapter's steps say where connecting stopped, and the bar what it goes
   const [first] = plain(ui("adapterSteps")(a, failed("device"), false, "/dev/cu.OBDII"));
   assert.equal(first.title, "Uređaj se ne može otvoriti");
   assert.ok(first.detail.startsWith("/dev/cu.OBDII je zauzet"));
-  // the reason the core gave for the device is kept; the other steps need none
-  assert.ok(first.detail.endsWith("(x)"));
+  // what the system said stands apart from the advice, at whichever step failed
+  assert.equal(first.said, "x");
   const second = plain(ui("adapterSteps")(a, failed("adapter"), false, "/dev/cu.OBDII"))[1];
-  assert.ok(!second.detail.includes("(x)"));
+  assert.deepEqual([second.said, second.detail.includes("x)")], ["x", false]);
+  // the advice for a device follows the reason, and is the general one without it
+  const advice = (reason) => {
+    const check = { adapterFailed: { step: "device", text: "x", reason } };
+    return plain(ui("adapterSteps")(a, check, false, "/dev/cu.OBDII"))[0].detail;
+  };
+  assert.ok(advice("missing").startsWith("Uređaj /dev/cu.OBDII ne postoji. Provjeri putanju"));
+  assert.ok(advice("busy").startsWith("/dev/cu.OBDII je zauzet. Zatvori drugi program"));
+  assert.equal(advice("denied"), "Sonda nema dopuštenje otvoriti /dev/cu.OBDII.");
+  assert.equal(advice("other"), first.detail);
+  assert.equal(advice(null), first.detail);
   // a check that could not be made at all leaves the steps as they were
   assert.deepEqual(states(null, false), ["", "", ""]);
   // the remembered device when it is listed, the typed path when it is not

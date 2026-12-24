@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use crate::error::{Error, Result};
 use crate::i18n::tr;
-use crate::record::{find_engine_while, note_adapter, note_vin, probe, Latest, Recorder};
+use crate::record::{find_engine_while, note_via, note_vin, probe, Latest, Recorder};
 use crate::session::{Options, Session};
 use crate::transport::Car;
 use crate::uds::read_vin;
@@ -153,9 +153,7 @@ impl Run<'_> {
             if let Some(vin) = self.options.vin(vin.as_deref()) {
                 note_vin(&mut out, &vin)?;
             }
-            if session.car.link_name() == crate::elm::LINK_NAME {
-                note_adapter(&mut out)?;
-            }
+            note_via(&mut out, session.car.link_name())?;
         }
         let recorder = Recorder::new(out, signals)?.dense(self.plan.dense);
         (self.on_event)(Event::Recording {

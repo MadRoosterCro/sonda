@@ -9,6 +9,7 @@ const TYPED_DEVICE = "typed";
 const ADAPTER_IDS = {
   cable: "via-cable", adapter: "via-adapter", refresh: "devices-refresh",
   connect: "adapter-connect", path: "device-path", other: "adapter-other",
+  hint: "adapter-hint",
 };
 
 // What the car is reached through, as the connection bar says it: the cable, or
@@ -43,13 +44,14 @@ function adapterSteps(t, check, busy, device) {
   return ADAPTER_STEPS.map((step, index) => {
     if (failed && index === at) {
       const error = t.errors[step];
-      // a device fails to open for more than one reason: the core's own is added
-      const why = step === ADAPTER_STEPS[0] && failed.text ? ` (${failed.text})` : "";
-      return { state: "fail", title: error.title, detail: `${error.text(device)}${why}` };
+      // a device fails to open for more than one reason, and the advice follows it
+      const text = error[failed.reason] || error.text;
+      return { state: "fail", title: error.title, detail: text(device), said: failed.text || "" };
     }
     const done = failed ? index < at : Boolean(check);
     const now = !check && busy && index === 0;
-    return { state: done ? "done" : now ? "now" : "", title: t.steps[step], detail: "" };
+    const state = done ? "done" : now ? "now" : "";
+    return { state, title: t.steps[step], detail: "", said: "" };
   });
 }
 
@@ -121,14 +123,33 @@ function deviceList(t, model, on) {
   return list;
 }
 
+// What the system or the core said, in its own words and its own row.
+function systemSaid(t, text) {
+  const row = el("div", "sd-steps__d", `${t.systemSays} `);
+  row.append(el("code", "sd-code sd-code--muted", text));
+  return row;
+}
+
 // The steps of the last try as the design system's Steps, the failed one with its
-// message beside it.
-function adapterStepList(t, steps) {
+// message beside it and under that what the system said.
+function adapterStepList(t, a, steps) {
   const list = el("ol", "sd-steps");
   steps.forEach((step, index) => {
-    list.append(stepRow(t, index + 1, step.state, step.title, step.detail));
+    const row = stepRow(t, index + 1, step.state, step.title, step.detail);
+    if (step.said) row.querySelector(".sd-steps__d").after(systemSaid(a, step.said));
+    list.append(row);
   });
   return list;
+}
+
+// Said under the one main button when a check could not be made at all.
+function notStarted(t, problem) {
+  const node = el("div", "sd-notice sd-notice--danger sd-notice--block");
+  node.setAttribute("role", "alert");
+  const text = el("div");
+  text.append(el("b", "", t.notStarted), systemSaid(t, problem));
+  node.append(shelfIcon("warning"), text);
+  return node;
 }
 
 // The Connection screen while the adapter is chosen: the list and its one main
@@ -145,10 +166,16 @@ function adapterView(t, model, on) {
     const row = el("div", "sd-toolbar");
     row.append(connect);
     parts.push(row);
+    // always there, so that typing a path shows and hides it without a redraw
+    const hint = el("div", "sd-field__hint", a.noDevice);
+    Object.assign(hint, { id: ADAPTER_IDS.hint, hidden: Boolean(model.device) });
+    parts.push(hint);
+    // no step began, so none is shown
+    if (model.problem && !model.busy) parts.push(notStarted(a, model.problem));
   }
   if (!model.check && !model.busy) return parts;
   const steps = adapterSteps(a, model.check, model.busy, model.device);
-  parts.push(adapterStepList(t.check.steps, steps));
+  parts.push(adapterStepList(t.check.steps, a, steps));
   if (failed) {
     const again = el("div", "sd-toolbar");
     const other = smallButton("ghost", a.other, on.other, null, ADAPTER_IDS.other);

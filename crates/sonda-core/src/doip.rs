@@ -14,6 +14,9 @@ use crate::transport::Link;
 
 pub const DOIP_PORT: u16 = 13400;
 
+/// What a connection of this kind is called, in the window and in the files.
+pub const LINK_NAME: &str = "DoIP";
+
 const ROUTING_REQUEST: u16 = 0x0005;
 const ROUTING_RESPONSE: u16 = 0x0006;
 const ALIVE_REQUEST: u16 = 0x0007;
@@ -97,7 +100,7 @@ impl DoipLink {
 
 impl Link for DoipLink {
     fn name(&self) -> &'static str {
-        "DoIP"
+        LINK_NAME
     }
 
     fn send(&mut self, target: u8, data: &[u8]) -> Result<()> {

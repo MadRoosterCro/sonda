@@ -14,11 +14,16 @@ const STRINGS = {
       longer: "This takes longer through an adapter.",
       vinSilent: "The VIN is read from the engine, and the engine did not answer.",
       connect: "Connect", again: "Try again", other: "Choose another device",
+      systemSays: "System says:", noDevice: "Choose a device or enter a path.",
+      notStarted: "The check could not start",
       steps: { device: "Device opened", adapter: "Adapter is an ELM327", car: "The car answers" },
       errors: {
         device: {
           title: "The device cannot be opened",
           text: (device) => `${device} is busy or no longer connected. Close any other program using the adapter, or plug it in again.`,
+          missing: (device) => `The device ${device} does not exist. Check the path or refresh the list.`,
+          busy: (device) => `${device} is busy. Close any other program using the adapter.`,
+          denied: (device) => `Sonda does not have permission to open ${device}.`,
         },
         adapter: {
           title: "The device is not an ELM327 adapter",
@@ -172,7 +177,7 @@ const STRINGS = {
       open: "Open Recording",
       noResults: (query) => `No recordings for "${query}"`,
       noResultsHint: "Check the date or clear the search.", clearSearch: "Clear search",
-      chips: { duration: "DURATION", rows: "ROWS", sample: "SAMPLE", size: "SIZE" },
+      chips: { duration: "DURATION", rows: "ROWS", sample: "SAMPLE", size: "SIZE", via: "VIA" },
     },
     analysis: {
       title: "Analyse a recording",
@@ -501,11 +506,16 @@ const STRINGS = {
       longer: "Preko adaptera ovo traje dulje.",
       vinSilent: "VIN se čita iz motora, a motor nije odgovorio.",
       connect: "Spoji", again: "Pokušaj ponovno", other: "Odaberi drugi uređaj",
+      systemSays: "Sustav javlja:", noDevice: "Odaberi uređaj ili upiši putanju.",
+      notStarted: "Provjera se nije mogla pokrenuti",
       steps: { device: "Uređaj je otvoren", adapter: "Adapter je ELM327", car: "Auto odgovara" },
       errors: {
         device: {
           title: "Uređaj se ne može otvoriti",
           text: (device) => `${device} je zauzet ili više nije spojen. Zatvori drugi program koji koristi adapter ili ga ponovno uključi.`,
+          missing: (device) => `Uređaj ${device} ne postoji. Provjeri putanju ili osvježi popis.`,
+          busy: (device) => `${device} je zauzet. Zatvori drugi program koji koristi adapter.`,
+          denied: (device) => `Sonda nema dopuštenje otvoriti ${device}.`,
         },
         adapter: {
           title: "Uređaj nije ELM327 adapter",
@@ -660,7 +670,9 @@ const STRINGS = {
       open: "Otvori Snimanje",
       noResults: (query) => `Nema snimki za \u201e${query}\u201c`,
       noResultsHint: "Provjeri datum ili očisti pretragu.", clearSearch: "Očisti pretragu",
-      chips: { duration: "TRAJANJE", rows: "REDAKA", sample: "UZORAK", size: "VELIČINA" },
+      chips: {
+        duration: "TRAJANJE", rows: "REDAKA", sample: "UZORAK", size: "VELIČINA", via: "PREKO",
+      },
     },
     analysis: {
       title: "Analiziraj snimku",

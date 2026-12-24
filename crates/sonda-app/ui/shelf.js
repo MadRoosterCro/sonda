@@ -408,7 +408,8 @@ function chip(label, value) {
 }
 
 // The heading of the open recording: when it was made, its file and its figures.
-function recordingHead(t, recording, locale, on) {
+// `via` is what the recording says it was made through, in words, when it says.
+function recordingHead(t, recording, locale, on, via) {
   const head = el("div", "shelf-head");
   const top = el("div", "shelf-head__top");
   const name = el("div", "shelf-grow");
@@ -428,6 +429,7 @@ function recordingHead(t, recording, locale, on) {
   chips.append(
     chip(t.chips.duration, durationText(recording.durationS)), chip(t.chips.rows, rows),
     ...(sample ? [chip(t.chips.sample, sample)] : []),
+    ...(via ? [chip(t.chips.via, via)] : []),
     chip(t.chips.size, sizeText(recording.size, locale)),
   );
   head.append(top, chips);

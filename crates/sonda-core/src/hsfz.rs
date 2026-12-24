@@ -14,6 +14,9 @@ use crate::safety::check_request;
 use crate::transport::{Link, TESTER};
 
 pub const HSFZ_PORT: u16 = 6801;
+/// What a connection of this kind is called, in the window and in the files.
+pub const LINK_NAME: &str = "HSFZ";
+
 const CTRL_DIAGNOSTIC: u16 = 0x0001;
 const MAX_FRAME: u32 = 0x10_0000;
 
@@ -31,7 +34,7 @@ impl HsfzLink {
 
 impl Link for HsfzLink {
     fn name(&self) -> &'static str {
-        "HSFZ"
+        LINK_NAME
     }
 
     fn send(&mut self, target: u8, data: &[u8]) -> Result<()> {

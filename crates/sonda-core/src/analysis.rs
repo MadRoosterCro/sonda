@@ -7,7 +7,7 @@ use crate::error::{Error, Result};
 use crate::i18n::tr;
 use crate::pids::round2;
 use crate::pulls;
-use crate::record::{noted_vin, table_of};
+use crate::record::{noted_via, noted_vin, table_of};
 use crate::timers;
 
 /// Actual is flagged when it is this far from commanded, relative to commanded.
@@ -603,6 +603,7 @@ pub fn analyse(csv: &str) -> Result<Value> {
         "pulls": pulls_json(&table, &charted),
         "timers": timers_json(&table, &charted),
         "vin": noted_vin(csv),
+        "via": noted_via(csv),
     }))
 }
 

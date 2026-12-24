@@ -36,6 +36,8 @@ const state = {
   // typed path is the chosen one.
   devices: [],
   typing: false,
+  // Why the last check could not be made at all, when it could not.
+  checkProblem: null,
   busy: false,
   busyAction: null,
   busyView: null,
@@ -602,6 +604,7 @@ function adapterControls(checking) {
     check: checking ? undefined : state.results.check,
   };
   model.reached = Boolean(model.check && !model.check.adapterFailed);
+  model.problem = model.check === null ? state.checkProblem : null;
   const on = {
     refresh: loadDevices,
     pick: (device) => {
@@ -620,8 +623,9 @@ function adapterControls(checking) {
     type: (text) => {
       // the field is typed into as it stands, and drawn anew only with the rest
       if (name(text, true)) return redraw(ADAPTER_IDS.path);
-      const connect = byId(ADAPTER_IDS.connect);
+      const [connect, hint] = [byId(ADAPTER_IDS.connect), byId(ADAPTER_IDS.hint)];
       if (connect) connect.disabled = state.busy || !state.settings.adapterDevice;
+      if (hint) hint.hidden = Boolean(state.settings.adapterDevice);
       return undefined;
     },
     connect: () => run("check", ACTIONS.check[0]),
@@ -651,13 +655,14 @@ function finishRun(view, action, generation, data, error) {
   }
   // a new software read is compared with the read before it
   if (!error && view === "versions") state.compare = { ...state.compare, before: 0 };
+  // why a check could not be made at all is kept with it, whatever screen is open
+  if (isCheck) state.checkProblem = error;
   if (!error) state.results[view] = data;
   else if (isCheck) state.results[view] = null;
   else delete state.results[view];
   if (state.view !== view) return;
-  // after a check the confirmation says how it went. The adapter's screen has no
-  // word for a check that could not be made at all, so the line below says it
-  if (isCheck && !(error && byAdapter())) return setStatus("", false);
+  // after a check the confirmation says how it went
+  if (isCheck) return setStatus("", false);
   const problem = error && error !== STOPPED ? error : null;
   const text = problem ? `${t.failed}: ${problem}` : error ? t.stopped : t.done;
   setStatus(text, Boolean(problem));

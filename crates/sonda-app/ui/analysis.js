@@ -110,7 +110,10 @@ function sideParts(t, recording) {
   const data = state.results.analysis;
   const parts = [backButton(t.shelf, SHELF_ON)];
   if (!recording) return parts;
-  parts.push(recordingHead(t.shelf, recording, t.locale, SHELF_ON));
+  // known once the recording is read, and only of one that says it
+  const read = data && data.name === recording.name;
+  const via = read ? viaText(t.adapter, { via: data.via }) : null;
+  parts.push(recordingHead(t.shelf, recording, t.locale, SHELF_ON, via));
   if (shelf.error && shelf.error.name === recording.name) {
     const problem = { danger: true, parts: ["", `${t.failed}.`, ` ${shelf.error.text}`] };
     const node = renderNotice(t.shelf, problem, { dismiss: dropAnalysisError });

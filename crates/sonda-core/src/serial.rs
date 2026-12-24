@@ -77,8 +77,35 @@ pub fn devices() -> Vec<Listed> {
     ports.into_iter().filter_map(listed).collect()
 }
 
+/// Why the system did not open a device, and what it said. `reason` is `missing`,
+/// `busy`, `denied` or `other`.
+#[derive(Debug, PartialEq)]
+pub struct Refused {
+    pub reason: &'static str,
+    pub system: String,
+}
+
+// The reason behind the library's kind of error. On Unix it gives a device that
+// another program holds as no device; on Windows that kind is also a device that
+// is not there, so nothing is told from it.
+fn reason_of(kind: &serialport::ErrorKind) -> &'static str {
+    use serialport::ErrorKind::{Io, NoDevice};
+    match kind {
+        Io(ErrorKind::NotFound) => "missing",
+        Io(ErrorKind::PermissionDenied) => "denied",
+        NoDevice if cfg!(unix) => "busy",
+        _ => "other",
+    }
+}
+
 /// Opens the device at `path`. The speed matters only to a USB adapter.
 pub fn open(path: &str, speed: u32) -> Result<Box<dyn Port>> {
+    open_noting(path, speed, &mut None)
+}
+
+/// Opens the device as `open` does, and when the system refuses it, leaves in
+/// `refused` why. A path that is not tried at all leaves nothing.
+pub fn open_noting(path: &str, speed: u32, refused: &mut Option<Refused>) -> Result<Box<dyn Port>> {
     if !device(path) {
         return Err(link(format!(
             "{path} is not a serial device ({DEVICES}...)"
@@ -88,7 +115,13 @@ pub fn open(path: &str, speed: u32) -> Result<Box<dyn Port>> {
         let other = path.replacen(WAITING_NAME, "cu.", 1);
         return Err(link(format!("use the other name of this device: {other}")));
     }
-    open_port(path, speed)
+    open_port(path, speed).map_err(|error| {
+        let system = error.to_string();
+        let text = link(format!("cannot open {path}: {system}"));
+        let reason = reason_of(&error.kind);
+        *refused = Some(Refused { reason, system });
+        text
+    })
 }
 
 /// What is read and written, with the one wait the library has for both.
@@ -107,9 +140,8 @@ struct Serial<W: Wire>(W);
 
 /// Raw bytes both ways at `speed`, eight data bits, no parity, one stop bit: what
 /// the library sets unless told otherwise, and what the adapters use.
-fn open_port(path: &str, speed: u32) -> Result<Box<dyn Port>> {
-    let opened = serialport::new(path, speed).timeout(FIRST_WAIT).open();
-    let port = opened.map_err(|e| link(format!("cannot open {path}: {e}")))?;
+fn open_port(path: &str, speed: u32) -> std::result::Result<Box<dyn Port>, serialport::Error> {
+    let port = serialport::new(path, speed).timeout(FIRST_WAIT).open()?;
     Ok(Box::new(Serial(port)))
 }
 
@@ -192,6 +224,19 @@ mod tests {
         assert_eq!(listed(odd), None);
         if cfg!(target_os = "macos") {
             assert_eq!(listed(port("tty.one", SerialPortType::Unknown)), None);
+        }
+    }
+
+    #[test]
+    fn why_a_device_did_not_open_is_told_from_what_the_system_said() {
+        use serialport::ErrorKind::{InvalidInput, Io, NoDevice, Unknown};
+        assert_eq!(reason_of(&Io(ErrorKind::NotFound)), "missing");
+        assert_eq!(reason_of(&Io(ErrorKind::PermissionDenied)), "denied");
+        // held by another program on Unix; on Windows it may as well not be there
+        let held = if cfg!(unix) { "busy" } else { "other" };
+        assert_eq!(reason_of(&NoDevice), held);
+        for kind in [InvalidInput, Unknown, Io(ErrorKind::TimedOut)] {
+            assert_eq!(reason_of(&kind), "other");
         }
     }
 

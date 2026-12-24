@@ -8,6 +8,9 @@ use crate::safety::check_request;
 use crate::transport::{Link, ENGINE, FUNCTIONAL, GEARBOX};
 
 pub const SIM_VIN: &str = "SIMULATEDCAR00001";
+/// What the connection to the simulated car is called.
+pub const LINK_NAME: &str = "simulation";
+
 const MODULES: [u8; 6] = [0x10, ENGINE, GEARBOX, 0x29, 0x40, 0x60];
 
 pub struct SimLink {
@@ -200,7 +203,7 @@ fn respond(target: u8, data: &[u8], t: f64) -> Option<(u8, Vec<u8>)> {
 
 impl Link for SimLink {
     fn name(&self) -> &'static str {
-        "simulation"
+        LINK_NAME
     }
 
     fn send(&mut self, target: u8, data: &[u8]) -> Result<()> {

@@ -491,7 +491,12 @@ App:
   with the settings. With the adapter chosen the view lists the serial devices
   found, with a row for a typed path, and connecting is told in three steps:
   the device opened, it greeted as an ELM327, the car answered; the step that
-  failed carries the message. The car counts as answering when the engine, the
+  failed carries the message, and under it, in a row of its own, what the system
+  or the core said. For a device the system would not open the advice follows the
+  reason, which the core tells from the serial library's kind of error: missing,
+  denied, held by another program (told on Unix only), or none of these. A check
+  that could not be made at all says so under the Connect button. The car counts
+  as answering when the engine, the
   gateway or the gearbox answers TesterPresent. With the adapter chosen the
   cable is never tried in its place, not even when no device is named. The
   connection bar says what the car is reached through, and the print does too.
@@ -531,8 +536,9 @@ App:
   else when "Hide VIN" was on as the recording began; a VIN that could not be read
   leaves the line out. Lines that start with `#` before the header are skipped by
   everything that reads the table, so recordings from before the note still open. A
-  recording made through an OBD adapter has one more such line, `# via=adapter`,
-  which says why it is slow; one made through the cable has none. A
+  recording of a real car has one more such line, `# via=cable` or `# via=adapter`,
+  for what it was made through; Analysis shows it as a chip, and the comparison
+  of two recordings as its first row when the two differ. A
   Sonda from before the note does not open a recording that has it. Turning "Hide
   VIN" on later hides the VIN where Sonda shows it and does not rewrite the file. A cell that a
   spreadsheet would run as a formula
