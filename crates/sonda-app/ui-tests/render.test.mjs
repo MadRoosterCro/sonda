@@ -1150,6 +1150,12 @@ test("a read that is not the whole car names the modules that gave no answer", (
   ]);
   // a first read has no earlier count
   assert.equal(rows({ ...note, before: null }, false)[0], "Moduli koji su odgovorili: 1.234");
+  // a read before that went the other way says so
+  assert.equal(
+    rows({ ...note, beforeVia: "cable" }, false)[0],
+    "Moduli koji su odgovorili: 1.234 \u00b7 prošli put: 12 (kabelom)",
+  );
+  assert.ok(rows({ ...note, beforeVia: "adapter" }, false)[0].endsWith("12 (adapterom)"));
   // beside the engine's own warning the engine is not named again
   assert.equal(rows(note, true)[1], "Bez odgovora (1): EGS (mjenjač)");
   assert.deepEqual(rows({ ...note, silent: silent.slice(0, 1) }, true), []);

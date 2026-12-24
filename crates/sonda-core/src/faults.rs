@@ -512,6 +512,12 @@ fn incomplete_lines(note: &Value) -> Vec<String> {
     if let Some(before) = note["before"].as_u64() {
         counts += &format!(" \u{b7} {}: {before}", tr("last time", "prošli put"));
     }
+    // a read made the other way explains a different count
+    match note["beforeVia"].as_str() {
+        Some("cable") => counts += &format!(" ({})", tr("by cable", "kabelom")),
+        Some("adapter") => counts += &format!(" ({})", tr("by adapter", "adapterom")),
+        _ => {}
+    }
     let silent = list(note, "silent");
     let names: Vec<&str> = silent.iter().map(|module| text(module, "name")).collect();
     let none = tr("No answer", "Bez odgovora");
@@ -839,6 +845,12 @@ mod tests {
             said.contains("The read is incomplete\nModules that answered: 9 \u{b7} last time: 12")
         );
         assert!(said.contains("No answer (2): EGS, DSC\nFaults from those modules were not read"));
+        // a read before that went the other way says so beside its count
+        let mut other = partial.clone();
+        other["incomplete"]["beforeVia"] = json!("cable");
+        assert!(report(&other).contains("last time: 12 (by cable)\n"));
+        other["incomplete"]["beforeVia"] = json!("adapter");
+        assert!(report(&other).contains("last time: 12 (by adapter)\n"));
         // a first read has no earlier count, and a dropped connection its own title
         let mut first = partial.clone();
         first["incomplete"]["before"] = Value::Null;

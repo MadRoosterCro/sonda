@@ -157,6 +157,10 @@ fn pretty(value: &Value) -> String {
 }
 
 // The name a file of this kind gets now, without a folder.
+/// The file of what differs between a software read and the one before it. It does
+/// not start like the reads themselves, so it is never taken for one.
+const CHANGES_FILE: &str = "software_changes";
+
 fn file_named(kind: &str, sim: bool, extension: &str) -> String {
     recordings::file_name(&output_path(Path::new(""), kind, sim, extension))
 }
@@ -376,20 +380,26 @@ pub fn read_versions(
     })
     .map_err(text)?;
     let before = history::earlier_versions(out, &report);
-    let files = [
+    let compared = history::comparisons(&report, &before);
+    let style = export::Style::of_language();
+    let mut files = vec![
         (file_named("versions", options.sim, "json"), pretty(&report)),
         (
             file_named("versions", options.sim, "csv"),
-            export::versions(export::Style::of_language(), &report),
+            export::versions(style, &report),
         ),
     ];
+    // what differs from the read before is kept beside the read, when there is one
+    if let Some(newest) = compared.first() {
+        let name = file_named(CHANGES_FILE, options.sim, "csv");
+        files.push((name, export::changes(style, &report, newest)));
+    }
     let saved = save_all(Ok(out), &files);
     // the file keeps the plain report; only the window is told what changed
     history::mark_changed(&mut report, &before);
     let modules = report["modules"].as_array().cloned().unwrap_or_default();
     let verdict = verdict_json(&verdict_of(&modules));
     let silent = report["engine_silent"] == true;
-    let compared = history::comparisons(&report, &before);
     let reply = json!({
         "report": report, "verdict": verdict, "engineSilent": silent, "compared": compared,
     });
@@ -873,6 +883,14 @@ mod tests {
             read_versions(&request, true, &out.0, &mut |_| true).unwrap(),
         ];
         assert_eq!(reads[3]["compared"][0]["counts"]["changed"], Value::Null);
+        // what differs is saved beside the second read, and the first has nothing to say
+        let changes = |read: &Value| {
+            let saved = read["saved"].as_array().unwrap().iter();
+            saved
+                .filter(|path| path.as_str().unwrap().contains(CHANGES_FILE))
+                .count()
+        };
+        assert_eq!((changes(&reads[1]), changes(&reads[3])), (0, 1));
         assert!(reads[3]["compared"][0]["counts"]["same"].as_u64() > Some(0));
         for read in reads {
             let blank = unworded(read.clone());

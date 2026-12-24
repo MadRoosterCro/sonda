@@ -22,6 +22,9 @@ use crate::transport::{Link, ENGINE, FUNCTIONAL};
 
 /// The tester's address on the diagnostic CAN bus, as the adapter's datasheet and
 /// BMW's addressing have it. It is not the address used over the ENET cable.
+/// What a connection through the adapter is called, in the window and in the files.
+pub const LINK_NAME: &str = "ELM327";
+
 const CAN_TESTER: u8 = 0xF1;
 /// A module answers under this identifier plus its address.
 const REPLY_BASE: u16 = 0x600;
@@ -357,7 +360,7 @@ impl ElmLink {
 
 impl Link for ElmLink {
     fn name(&self) -> &'static str {
-        "ELM327"
+        LINK_NAME
     }
 
     fn send(&mut self, target: u8, data: &[u8]) -> Result<()> {

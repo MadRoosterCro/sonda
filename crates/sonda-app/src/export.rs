@@ -5,6 +5,8 @@
 use serde_json::Value;
 use sonda_core::i18n::{lang, Lang};
 
+use crate::history::LIST_GAP;
+
 /// How a table is written: what parts the cells and what marks a number's decimals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Style {
@@ -95,6 +97,21 @@ const VERSION_COLUMNS: [&str; 11] = [
     "calibration_ids",
     "check_numbers",
     "note",
+];
+/// The compared field that holds a module's check numbers, as `history` names it.
+const CVN_FIELD: &str = "cvn";
+const CHANGE_COLUMNS: [&str; 11] = [
+    "time",
+    "vin",
+    "earlier_time",
+    "module_address",
+    "module",
+    "state",
+    "field",
+    "unit",
+    "unit_change",
+    "before",
+    "now",
 ];
 const VALUE_COLUMNS: [&str; 8] = [
     "time", "pid", "label", "method", "column", "value", "verified", "raw",
@@ -260,6 +277,47 @@ pub fn versions(style: Style, report: &Value) -> String {
         }
     }
     out + &incomplete_row(style, report, &head, VERSION_COLUMNS.len())
+}
+
+/// What differs between a software read and the one before it, as `compared` holds
+/// it: one row per field that differs, and one row for a module with none, so every
+/// module the two reads share is there with its state.
+pub fn changes(style: Style, report: &Value, compared: &Value) -> String {
+    let mut out = heading(style, &CHANGE_COLUMNS);
+    let head = [
+        shown(&report["time"]),
+        shown(&report["vin"]),
+        shown(&compared["time"]),
+    ];
+    for module in modules(compared) {
+        let start = [
+            address(module),
+            shown(&module["name"]),
+            shown(&module["state"]),
+        ];
+        let fields = list(module, "fields");
+        if fields.is_empty() {
+            let empty = [const { String::new() }; 5];
+            out += &line(style, &[&head[..], &start, &empty].concat());
+        }
+        for field in fields {
+            let named = ["kind", "label", "unit"].map(|key| shown(&field[key]));
+            let sides = ["before", "now"].map(|key| changed_side(field, key));
+            out += &line(style, &[&head[..], &start, &named, &sides].concat());
+        }
+    }
+    out + &incomplete_row(style, report, &head, CHANGE_COLUMNS.len())
+}
+
+// One side of a compared field as a cell. Check numbers are hex codes and stay
+// text, each of them, as in the table of the read itself.
+fn changed_side(field: &Value, side: &str) -> String {
+    let text = shown(&field[side]);
+    if field["kind"] != CVN_FIELD || text.is_empty() {
+        return text;
+    }
+    let codes = text.split(LIST_GAP).map(|code| format!("{HEX_MARK}{code}"));
+    codes.collect::<Vec<String>>().join(PART_GAP)
 }
 
 /// The live values of one read, one row per value, then the values the car did not
@@ -493,5 +551,39 @@ mod tests {
         assert!(rows
             .iter()
             .all(|row| row.split(',').count() == VALUE_COLUMNS.len()));
+    }
+
+    #[test]
+    fn what_differs_between_two_software_reads_is_a_row_per_field() {
+        let field = json!({
+            "kind": "unit", "label": "SWFL A1", "unit": null, "before": "1.0", "now": "1.1",
+        });
+        let added = json!({
+            "kind": "unit", "label": "SWFL A2", "unit": "new", "before": null, "now": "0.4",
+        });
+        let compared = json!({ "time": "2026-12-21T10:00:00", "modules": [
+            { "address": 18, "name": "EGS", "state": "changed", "fields": [field, added] },
+            { "address": 24, "name": "DSC", "state": "same", "fields": [] },
+        ]});
+        let mut report = json!({ "time": "2026-12-24T09:00:00", "vin": "TESTCAR0000000001" });
+        let csv = changes(Style::Point, &report, &compared);
+        // check numbers stay text, each of them, and a cut read says so in a last row
+        let sums = json!({ "kind": "cvn", "before": "00123456, 0012E456", "now": null });
+        let checked = json!({ "modules": [{ "address": 18, "fields": [sums] }] });
+        report["engine_silent"] = json!(true);
+        let cut = changes(Style::Point, &report, &checked);
+        assert!(rows(&cut)[1].ends_with(",cvn,,,0x00123456; 0x0012E456,"));
+        assert!(rows(&cut)[2].contains(INCOMPLETE));
+        assert_eq!(rows(&cut).len(), 3);
+        let head = "2026-12-24T09:00:00,TESTCAR0000000001,2026-12-21T10:00:00";
+        assert_eq!(
+            rows(&csv),
+            [
+                CHANGE_COLUMNS.join(","),
+                format!("{head},0x12,EGS,changed,unit,SWFL A1,,1.0,1.1"),
+                format!("{head},0x12,EGS,changed,unit,SWFL A2,new,,0.4"),
+                format!("{head},0x18,DSC,same,,,,,"),
+            ]
+        );
     }
 }

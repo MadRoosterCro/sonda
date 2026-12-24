@@ -7,6 +7,7 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 
+use sonda_core::elm::LINK_NAME;
 use sonda_core::transport::{ENGINE, GEARBOX};
 use sonda_core::uds::{module_name, vin_shown};
 
@@ -29,11 +30,21 @@ pub struct Seen {
     modules: HashSet<u64>,
     known: HashSet<u64>,
     faults: HashSet<(u64, String)>,
+    /// Whether it was read through an OBD adapter; unknown without its link.
+    adapter: Option<bool>,
+}
+
+// Whether a report was read through an OBD adapter, when it says how.
+fn by_adapter(report: &Value) -> Option<bool> {
+    report["link"].as_str().map(|link| link == LINK_NAME)
 }
 
 // A module with a note did not give its faults, so nothing is known about it.
 fn seen_in(report: &Value) -> Seen {
-    let mut seen = Seen::default();
+    let mut seen = Seen {
+        adapter: by_adapter(report),
+        ..Seen::default()
+    };
     for module in report["modules"].as_array().into_iter().flatten() {
         let Some(address) = module["address"].as_u64() else {
             continue;
@@ -163,11 +174,14 @@ pub fn mark_changed(report: &mut Value, earlier: &[Value]) {
 
 /// How many earlier reads the window is given to compare the newest one with.
 const COMPARED_MOST: usize = 10;
+/// What parts the values of a compared field that holds several, such as two check
+/// numbers.
+pub const LIST_GAP: &str = ", ";
 
 // A list of text values as one text, or nothing when the module gave none.
 fn joined(list: &Value) -> Option<String> {
     let items: Vec<&str> = list.as_array()?.iter().filter_map(Value::as_str).collect();
-    (!items.is_empty()).then(|| items.join(", "))
+    (!items.is_empty()).then(|| items.join(LIST_GAP))
 }
 
 // One field that is not what it was. `unit` says whether a software unit is new
@@ -316,7 +330,8 @@ fn address_of(module: &Value) -> Option<(u64, bool)> {
 /// dropped, or a module that gave its faults in the read before, `seen`, did not now.
 /// It holds `dropped`, how many modules `answered` now and `before` (null without an
 /// earlier read), and the `silent` ones by address with their names: those of
-/// before that are missing now, and those the read did not reach.
+/// before that are missing now, and those the read did not reach. `beforeVia` is
+/// there, `cable` or `adapter`, when the read before went the other way than this one.
 pub fn mark_incomplete(report: &mut Value, seen: Option<&Seen>) {
     let modules: Vec<(u64, bool)> = modules_of(report).filter_map(address_of).collect();
     let answered = |address: &u64| modules.contains(&(*address, true));
@@ -337,12 +352,21 @@ pub fn mark_incomplete(report: &mut Value, seen: Option<&Seen>) {
         let name = u8::try_from(*address).map(module_name).unwrap_or_default();
         json!({ "address": address, "name": name })
     };
+    // said only when the read before went the other way
+    let now = by_adapter(report);
+    let other = seen
+        .and_then(|seen| seen.adapter)
+        .filter(|was| Some(*was) != now);
+    let via = other.map(|adapter| if adapter { "adapter" } else { "cable" });
     report["incomplete"] = json!({
         "dropped": dropped,
         "answered": modules.iter().filter(|module| module.1).count(),
         "before": before.map(HashSet::len),
         "silent": silent.iter().map(named).collect::<Vec<Value>>(),
     });
+    if let Some(via) = via {
+        report["incomplete"]["beforeVia"] = json!(via);
+    }
 }
 
 /// Sets `new` on the faults of every module that `seen` had read: true when the
@@ -412,6 +436,23 @@ mod tests {
         mark_incomplete(&mut third, Some(&after_drop));
         assert_eq!(third["incomplete"]["before"], 2);
         assert_eq!(third["incomplete"]["silent"], gone);
+        // the way of the read before is said only when it was the other one
+        let linked = |link: &str| {
+            let mut read = report(json!([fault_module(16, None), fault_module(18, None)]));
+            read["link"] = json!(link);
+            read
+        };
+        let via = |before: &Value, link: &str| {
+            let mut now = report(json!([fault_module(16, None)]));
+            now["link"] = json!(link);
+            mark_incomplete(&mut now, Some(&seen_in(before)));
+            now["incomplete"]["beforeVia"].clone()
+        };
+        assert_eq!(via(&linked("HSFZ"), LINK_NAME), "cable");
+        assert_eq!(via(&linked(LINK_NAME), "HSFZ"), "adapter");
+        assert_eq!(via(&linked(LINK_NAME), LINK_NAME), Value::Null);
+        assert_eq!(via(&linked("HSFZ"), "DoIP"), Value::Null);
+        assert_eq!(partial["incomplete"]["beforeVia"], Value::Null);
     }
 
     #[test]

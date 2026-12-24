@@ -24,6 +24,8 @@ const FAILED_CYCLES_BEFORE_GIVING_UP: u32 = 5;
 const NOTE_MARK: char = '#';
 /// The note that holds the car's VIN, as it was to be shown when recording began.
 const VIN_NOTE: &str = "# vin=";
+/// The note of a recording made through an OBD adapter.
+const VIA_ADAPTER_NOTE: &str = "# via=adapter";
 /// A VIN has 17 characters; a longer note is not one Sonda wrote.
 const VIN_LENGTH: usize = 17;
 
@@ -42,6 +44,12 @@ pub fn note_vin(out: &mut impl Write, vin: &str) -> Result<()> {
         return Ok(());
     }
     writeln!(out, "{VIN_NOTE}{vin}").map_err(io)
+}
+
+/// Notes that a recording was made through an OBD adapter, which is why it is slow.
+/// One made through the cable has no such note, like those from before it.
+pub fn note_adapter(out: &mut impl Write) -> Result<()> {
+    writeln!(out, "{VIA_ADAPTER_NOTE}").map_err(io)
 }
 
 /// The table of a recording, without the notes before its header.
@@ -344,6 +352,15 @@ mod tests {
         let text = String::from_utf8(out).unwrap();
         assert_eq!(table_of(&text), "time,t_s\nx,0\n");
         assert_eq!(noted_vin(&text), Some("TESTCAR0000000001"));
+        // the adapter's note is one more line before the header
+        let mut slow = Vec::new();
+        note_vin(&mut slow, "TESTCAR0000000001").unwrap();
+        note_adapter(&mut slow).unwrap();
+        slow.extend_from_slice(b"time,t_s\n");
+        let slow = String::from_utf8(slow).unwrap();
+        assert_eq!(slow.lines().nth(1), Some("# via=adapter"));
+        assert_eq!(table_of(&slow), "time,t_s\n");
+        assert_eq!(noted_vin(&slow), Some("TESTCAR0000000001"));
         let hidden =
             "# vin=TESTCAR000\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\ntime,t_s\n";
         assert!(noted_vin(hidden).unwrap().starts_with("TESTCAR000"));

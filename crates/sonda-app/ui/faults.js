@@ -71,8 +71,10 @@ function partialRows(t, note, locale, engineSaid) {
   const silent = note.silent.filter((one) => !engineSaid || one.address !== ENGINE_MODULE);
   if (!silent.length) return [];
   const answered = figure(note.answered);
-  const counts = note.before === null ? t.answered(answered)
-    : t.answeredOf(answered, figure(note.before));
+  // a read before that went the other way says so beside its count
+  const way = t.byVia[note.beforeVia];
+  const before = `${figure(note.before)}${way ? ` (${way})` : ""}`;
+  const counts = note.before === null ? t.answered(answered) : t.answeredOf(answered, before);
   const names = silent.map((one) => one.name).join(", ");
   return [counts, t.noAnswer(figure(silent.length), names)];
 }

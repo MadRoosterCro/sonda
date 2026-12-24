@@ -216,6 +216,9 @@ App:
   that module, with the earlier date. A software list that was not understood is
   not compared. The saved files carry no marks. For the Software screen's "Before
   and now" view (`ui/versions.js`, the design system's ScreenSoftverUsporedba) it
+  saves what differs from the newest earlier read as `software_changes_*.csv`
+  (`export::changes`: one row per field that differs, one row for a module with
+  none), when there is an earlier read, and
   also compares the new read with each of the ten newest earlier ones, module by
   module: the programming date, every software unit by its kind and number, the
   calibration id and the check number, a module that is new and one that answered
@@ -492,7 +495,10 @@ App:
   gateway or the gearbox answers TesterPresent. With the adapter chosen the
   cable is never tried in its place, not even when no device is named. The
   connection bar says what the car is reached through, and the print does too.
-  The saved files do not record it.
+  A fault read that is not the whole car says in its `incomplete` note, as
+  `beforeVia`, when the read before it went the other way (told by the `link`
+  the saved report holds), and the window and the text file put "(by cable)" or
+  "(by adapter)" beside the earlier count.
 - Views that read the car show one of three states: not connected, reading, or a
   result. They offer no read until a connection check has reached the car. A loader
   appears only after 200 ms and then stays at least 400 ms.
@@ -524,7 +530,9 @@ App:
   kept starts with one line before the header, `# vin=<VIN>`, hidden as everywhere
   else when "Hide VIN" was on as the recording began; a VIN that could not be read
   leaves the line out. Lines that start with `#` before the header are skipped by
-  everything that reads the table, so recordings from before the note still open; a
+  everything that reads the table, so recordings from before the note still open. A
+  recording made through an OBD adapter has one more such line, `# via=adapter`,
+  which says why it is slow; one made through the cable has none. A
   Sonda from before the note does not open a recording that has it. Turning "Hide
   VIN" on later hides the VIN where Sonda shows it and does not rewrite the file. A cell that a
   spreadsheet would run as a formula
@@ -642,7 +650,8 @@ made-up data only, never a real car. Retake them when a pictured view changes.
   and `fn` blocks too, so its threshold is 5.
 - Comments are short and say why, not what.
 - Output files: `faults_*.json`, `faults_*.txt`, `versions_*.json`, `drive_*.csv`,
-  `chart_*.png`, `sweep_*.csv`, `compare_*.csv`, with `SIM_` in the name for simulated
+  `chart_*.png`, `sweep_*.csv`, `compare_*.csv`, `software_changes_*.csv`, with `SIM_`
+  in the name for simulated
   data. Field and column names are English.
 
 ## Dependencies
