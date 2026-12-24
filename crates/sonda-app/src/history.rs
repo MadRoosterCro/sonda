@@ -7,6 +7,7 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 
+use sonda_core::transport::{ENGINE, GEARBOX};
 use sonda_core::uds::{module_name, vin_shown};
 
 use crate::commands::stamp;
@@ -158,6 +159,152 @@ pub fn mark_changed(report: &mut Value, earlier: &[Value]) {
             module["date_before"] = before["date"].clone();
         }
     }
+}
+
+/// How many earlier reads the window is given to compare the newest one with.
+const COMPARED_MOST: usize = 10;
+
+// A list of text values as one text, or nothing when the module gave none.
+fn joined(list: &Value) -> Option<String> {
+    let items: Vec<&str> = list.as_array()?.iter().filter_map(Value::as_str).collect();
+    (!items.is_empty()).then(|| items.join(", "))
+}
+
+// One field that is not what it was. `unit` says whether a software unit is new
+// or was removed.
+fn field(kind: &str, label: Value, sides: (Option<String>, Option<String>)) -> Option<Value> {
+    let (before, now) = sides;
+    if before == now {
+        return None;
+    }
+    let unit = match (kind, &before, &now) {
+        ("unit", None, _) => json!("new"),
+        ("unit", _, None) => json!("removed"),
+        _ => Value::Null,
+    };
+    Some(json!({ "kind": kind, "label": label, "before": before, "now": now, "unit": unit }))
+}
+
+// The versions of a module's software units by their class and id, in its order.
+fn units_of(units: &Value) -> Vec<(String, String)> {
+    let named = |unit: &Value| {
+        let class = unit["class"].as_str()?.split(' ').next()?;
+        let key = format!("{class} {}", unit["id"].as_str()?);
+        Some((key, unit["version"].as_str()?.to_string()))
+    };
+    units
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(named)
+        .collect()
+}
+
+// The software units that differ: by class and id, the version on each side.
+fn unit_fields(before: &Value, now: &Value) -> Vec<Value> {
+    let (old, new) = (units_of(before), units_of(now));
+    let version = |units: &[(String, String)], key: &str| {
+        units
+            .iter()
+            .find(|unit| unit.0 == key)
+            .map(|unit| unit.1.clone())
+    };
+    let gone = old.iter().filter(|unit| version(&new, &unit.0).is_none());
+    let keys = new.iter().chain(gone).map(|unit| &unit.0);
+    keys.filter_map(|key| field("unit", json!(key), (version(&old, key), version(&new, key))))
+        .collect()
+}
+
+// The fields of one module that differ between two reads, in the screen's order:
+// the date, the units, the calibration id and its check number. The date and the
+// units are compared only when both reads understood the module's list, the
+// calibration only when both reads got any.
+fn fields(before: &Value, now: &Value) -> Vec<Value> {
+    let text = |value: &Value| value.as_str().map(str::to_string);
+    let mut found = Vec::new();
+    if let Some((old, new)) = listed(before).zip(listed(now)) {
+        found.extend(field("date", Value::Null, (text(old.0), text(new.0))));
+        found.extend(unit_fields(old.1, new.1));
+    }
+    // a read that got no calibration at all says nothing about a change of it
+    if calibration(before).is_some() && calibration(now).is_some() {
+        let sides = |name: &str| (joined(&before[name]), joined(&now[name]));
+        found.extend(field("calid", Value::Null, sides("calid")));
+        found.extend(field("cvn", Value::Null, sides("cvn")));
+    }
+    found
+}
+
+// Whether a read asked the module at `address`: it lists it, answered or not, or it
+// asked every module, which shows in a module other than the engine and gearbox.
+// A read of the two alone does not say anything about the others.
+fn asked(report: &Value, address: &Value) -> bool {
+    let two = [json!(ENGINE), json!(GEARBOX)];
+    modules_of(report)
+        .any(|module| &module["address"] == address || !two.contains(&module["address"]))
+}
+
+// The module at `address` in a read, when it answered.
+fn answered<'a>(report: &'a Value, address: &Value) -> Option<&'a Value> {
+    modules_of(report).find(|module| &module["address"] == address && module["note"].is_null())
+}
+
+// The state of one module between two reads and its fields that differ. `None`
+// when one of the reads did not ask it, so there is nothing to compare.
+fn compared(before: &Value, now: &Value, address: &Value) -> Option<(&'static str, Vec<Value>)> {
+    if !asked(before, address) || !asked(now, address) {
+        return None;
+    }
+    Some(match (answered(before, address), answered(now, address)) {
+        (None, None) => return None,
+        (None, _) => ("new", Vec::new()),
+        (_, None) => ("silent", Vec::new()),
+        (Some(old), Some(new)) => {
+            let differing = fields(old, new);
+            let state = if differing.is_empty() {
+                "same"
+            } else {
+                "changed"
+            };
+            (state, differing)
+        }
+    })
+}
+
+/// What differs between an earlier software read and the one made now, module by
+/// module: `changed` with the fields that differ, `new` for one the earlier read
+/// asked and did not get, `silent` for one that answered then and does not now,
+/// `same` otherwise. A module one of the reads did not ask is left out. `counts`
+/// holds how many modules are in each state, and `time` when the earlier read was.
+pub fn compare(before: &Value, now: &Value) -> Value {
+    let lost = modules_of(before).filter(|old| answered(now, &old["address"]).is_none());
+    let here = modules_of(now).filter(|module| module["note"].is_null());
+    let mut counts = serde_json::Map::new();
+    let mut modules = Vec::new();
+    for module in here.chain(lost) {
+        let address = &module["address"];
+        let Some((state, differing)) = compared(before, now, address) else {
+            continue;
+        };
+        let count = counts.entry(state).or_insert(json!(0));
+        *count = json!(count.as_u64().unwrap_or(0) + 1);
+        // named by its address, so in the language of this read
+        let name = address
+            .as_u64()
+            .and_then(|a| u8::try_from(a).ok())
+            .map(module_name);
+        modules.push(json!({
+            "address": address, "name": name, "state": state, "fields": differing,
+        }));
+    }
+    json!({ "time": before["time"], "modules": modules, "counts": counts })
+}
+
+/// The newest read against each of the earlier ones, newest first, as many as the
+/// window offers to choose from.
+pub fn comparisons(report: &Value, earlier: &[Value]) -> Vec<Value> {
+    let compared = earlier.iter().take(COMPARED_MOST);
+    compared.map(|before| compare(before, report)).collect()
 }
 
 // The address of a module that gave its faults, and of any other its address alone.
@@ -340,6 +487,143 @@ mod tests {
             (&dated["changed"], &dated["date_before"]),
             (&json!(true), &json!("2023-04-24"))
         );
+    }
+
+    fn unit(class: &str, id: &str, version: &str) -> Value {
+        json!({ "class": class, "id": id, "version": version })
+    }
+
+    fn software(address: u64, date: &str, units: Value, cvn: &str) -> Value {
+        json!({
+            "address": address, "name": module_name(address as u8), "note": null,
+            "layout_confirmed": true, "date": date, "units": units,
+            "calid": ["CAL1"], "cvn": [cvn],
+        })
+    }
+
+    /// An earlier read and a later one: the engine reprogrammed, one module the
+    /// same, one that fell silent and one that is new.
+    fn two_reads() -> (Value, Value) {
+        let old_units = json!([
+            unit("SWFL (software)", "A1", "1.0"),
+            unit("BTLD", "B1", "2.0")
+        ]);
+        let new_units = json!([
+            unit("SWFL (software)", "A1", "1.1"),
+            unit("SWFL", "A2", "0.4")
+        ]);
+        let mut gone = software(41, "2023-04-24", json!([]), "AA");
+        let before = json!({ "time": "2026-12-21T10:00:00", "modules": [
+            software(18, "2023-04-24", old_units, "AA"),
+            software(24, "2023-04-24", json!([]), "BB"),
+            gone.clone(),
+        ]});
+        gone["note"] = json!("no response");
+        let now = json!({ "modules": [
+            software(18, "2026-02-24", new_units, "CC"),
+            software(24, "2023-04-24", json!([]), "BB"),
+            gone,
+            software(97, "2024-01-01", json!([]), "DD"),
+        ]});
+        (before, now)
+    }
+
+    #[test]
+    fn two_software_reads_are_compared_field_by_field() {
+        let (before, now) = two_reads();
+        let told = compare(&before, &now);
+        assert_eq!(told["time"], "2026-12-21T10:00:00");
+        let counts = json!({ "changed": 1, "same": 1, "new": 1, "silent": 1 });
+        assert_eq!(told["counts"], counts);
+        let states: Vec<&str> = modules_of(&told)
+            .filter_map(|m| m["state"].as_str())
+            .collect();
+        assert_eq!(states, ["changed", "same", "new", "silent"]);
+        let differing = |kind: &str, label: Value, before: Value, now: Value, unit: Value| {
+            let (was, is) = (before, now);
+            json!({ "kind": kind, "label": label, "before": was, "now": is, "unit": unit })
+        };
+        let none = Value::Null;
+        // in the screen's order: the date, the units by class and id, the check number
+        let expected = json!([
+            differing(
+                "date",
+                json!(null),
+                json!("2023-04-24"),
+                json!("2026-02-24"),
+                json!(null)
+            ),
+            differing(
+                "unit",
+                json!("SWFL A1"),
+                json!("1.0"),
+                json!("1.1"),
+                json!(null)
+            ),
+            differing(
+                "unit",
+                json!("SWFL A2"),
+                none.clone(),
+                json!("0.4"),
+                json!("new")
+            ),
+            differing(
+                "unit",
+                json!("BTLD B1"),
+                json!("2.0"),
+                none.clone(),
+                json!("removed")
+            ),
+            differing("cvn", json!(null), json!("AA"), json!("CC"), json!(null)),
+        ]);
+        assert_eq!(told["modules"][0]["fields"], expected);
+        assert_eq!(told["modules"][1]["fields"], json!([]));
+    }
+
+    #[test]
+    fn a_list_not_understood_is_left_out_and_only_the_newest_reads_are_offered() {
+        // a list one read did not understand is left out; a missing id is a difference
+        let mut odd = software(18, "2020-01-01", json!([]), "AA");
+        odd["layout_confirmed"] = json!(false);
+        odd["calid"] = json!([]);
+        let plain = software(18, "2023-04-24", json!([]), "AA");
+        let calid = json!({
+            "kind": "calid", "label": null, "before": null, "now": "CAL1", "unit": null,
+        });
+        assert_eq!(fields(&odd, &plain), vec![calid]);
+        // the newest earlier reads are offered, and no more than the limit
+        let many = vec![json!({ "modules": [odd] }); COMPARED_MOST + 3];
+        let now = json!({ "modules": [plain] });
+        assert_eq!(comparisons(&now, &many).len(), COMPARED_MOST);
+    }
+
+    #[test]
+    fn a_module_one_read_did_not_ask_is_not_compared() {
+        let (all, _) = two_reads();
+        let two = json!({ "modules": [
+            software(18, "2023-04-24", json!([]), "AA"),
+            software(24, "2023-04-24", json!([]), "BB"),
+        ]});
+        // the read of engine and gearbox says nothing of the others, either way round
+        for (before, now) in [(&all, &two), (&two, &all)] {
+            let told = compare(before, now);
+            let addresses: Vec<u64> = modules_of(&told)
+                .filter_map(|m| m["address"].as_u64())
+                .collect();
+            assert_eq!(addresses, [18, 24]);
+            assert!(told["counts"]["new"].is_null() && told["counts"]["silent"].is_null());
+        }
+        // the gearbox it asked and did not get is silent, and is named by its address
+        let mut quiet = two.clone();
+        quiet["modules"][1]["note"] = json!("no response");
+        let told = compare(&two, &quiet);
+        assert_eq!(told["modules"][1]["state"], "silent");
+        assert_eq!(told["modules"][1]["name"], module_name(24));
+        // a read that got no calibration at all does not make one a change
+        let mut bare = software(18, "2023-04-24", json!([]), "AA");
+        bare["calid"] = json!([]);
+        bare["cvn"] = json!([]);
+        assert_eq!(fields(&bare, &two["modules"][0]), Vec::<Value>::new());
     }
 
     #[test]

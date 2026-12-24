@@ -621,3 +621,13 @@ button.sd-accel__row::after { content: "›"; position: absolute; right: var(--s
 .sd-cmp--stack td { border: 0; padding: 0; text-align: left !important; }
 .sd-cmp--stack td:first-child { grid-column: 1 / -1; font-weight: 600; }
 .sd-cmp--stack td[data-k]::before { content: attr(data-k); display: block; font: 600 11px/16px var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
+
+/* Usporedba softvera: redak modula i ispod njega polja koja su se promijenila */
+.sd-cmp tr.sd-cmp__group td { background: var(--surface-raised); font-weight: 600; }
+.sd-cmp tr.sd-cmp__group .sd-code { font-weight: 400; }
+.sd-cmp tr.sd-cmp__group .sd-status { float: right; }
+.sd-cmp td.k { color: var(--ink-muted); padding-left: var(--space-5); }
+.sd-cmp td.mono { overflow-wrap: anywhere; }
+.sd-cmp--stack tr.sd-cmp__group { display: block; background: var(--surface-raised); }
+.sd-cmp--stack tr:not(.sd-cmp__group) { grid-template-columns: 1fr 1fr; }
+.sd-cmp--stack td.k { padding-left: 0; font-weight: 400 !important; }

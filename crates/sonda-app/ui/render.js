@@ -500,11 +500,22 @@ function renderVersions(t, data, common, actions) {
   const flagged = verdict.kind === "gearbox_before_engine" || verdict.kind === "unknown";
   const said = t.verdict[verdict.kind](verdictDates(verdict, common.locale));
   const head = panelHead(said, flagged && status("caution", t.check));
+  const compare = actions.compare;
+  const usable = (data.compared || []).length > 0;
+  const diff = usable && compare.view === "diff";
+  const bar = el("div", "sd-toolbar");
+  bar.append(compareSwitch(t.compare, diff ? "diff" : "now", usable, compare.show));
+  const shown = diff
+    ? versionsDiff(t.compare, data, common.locale, compare)
+    : [
+      panel(head, el("p", "note", t.cvnNote)),
+      ...data.report.modules.map((m) => versionModule(t, m, common.locale, explained)),
+    ];
   return [
     saveNotice(common, data, actions),
     incompleteNote(common, data),
-    panel(head, el("p", "note", t.cvnNote)),
-    ...data.report.modules.map((m) => versionModule(t, m, common.locale, explained)),
+    bar,
+    ...shown,
     savedPane(common, data, actions),
   ].filter(Boolean);
 }

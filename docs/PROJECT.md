@@ -212,7 +212,15 @@ App:
   marks a module whose programming date, software units, calibration id or check
   number differ from the newest saved `versions_*.json` of the same car that read
   that module, with the earlier date. A software list that was not understood is
-  not compared. The saved files carry no marks.
+  not compared. The saved files carry no marks. For the Software screen's "Before
+  and now" view (`ui/versions.js`, the design system's ScreenSoftverUsporedba) it
+  also compares the new read with each of the ten newest earlier ones, module by
+  module: the programming date, every software unit by its kind and number, the
+  calibration id and the check number, a module that is new and one that answered
+  before and does not now. A module one of the two reads did not ask is left out:
+  a read of the engine and gearbox alone says nothing about the others. The
+  calibration is compared only when both reads got any. The window shows and
+  prints only what differs; the saved files do not hold the comparison.
 - `sonda-app/ui`: `strings.js` (interface text), `settings.js` (what a setting may
   be), `render.js` (JSON to DOM), `app.js` (navigation, calls). The Analysis view has
   three of its own: `library.js` (the rules of the recordings list, no page needed),

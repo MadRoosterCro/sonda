@@ -205,8 +205,11 @@ function printFaults(t, reply) {
   );
 }
 
-function printVersions(t, reply) {
+// `before` says which earlier read the software is compared with, newest first.
+function printVersions(t, reply, before) {
   const v = t.versions;
+  const held = (reply.compared || [])[before];
+  const compared = held ? printedCompare(v.compare, reply, before, t.locale) : [];
   // one code on a line, so a long list cannot push the table off the page
   const list = (items) => {
     const cell = el("div");
@@ -225,6 +228,7 @@ function printVersions(t, reply) {
     reply.engineSilent ? el("div", "", `${t.incomplete}. ${t.engineSilent}`) : null,
     printTable([t.print.module, v.programmed, t.print.calid, t.print.cvn], rows, [2, 3]),
     el("div", "", v.verdict[verdict.kind](verdictDates(verdict, t.locale))),
+    ...compared,
   );
 }
 
@@ -366,7 +370,7 @@ function printSheet(t, results, about) {
     about.sim ? el("div", "", t.simNote) : null,
     printVehicle(t, about.conn, parts.faults ? results.faults : null),
     parts.faults ? printFaults(t, results.faults) : null,
-    parts.versions ? printVersions(t, results.versions) : null,
+    parts.versions ? printVersions(t, results.versions, about.before) : null,
     parts.analysis ? printAnalysis(t, results.analysis) : null,
     foot,
   ].filter(Boolean));

@@ -205,6 +205,11 @@ pub fn reword(lang: &str, mut data: Value) -> Value {
             reword_module(module);
         }
     }
+    for comparison in list_mut(&mut data, "/compared") {
+        for module in list_mut(comparison, "/modules") {
+            reword_module(module);
+        }
+    }
     for list in ["/signals", "/missing"] {
         for value in list_mut(&mut data, list) {
             if let Some(pid) = hex_byte(&value["pid"]).and_then(by_pid) {
@@ -349,7 +354,10 @@ pub fn read_versions(
     let modules = report["modules"].as_array().cloned().unwrap_or_default();
     let verdict = verdict_json(&verdict_of(&modules));
     let silent = report["engine_silent"] == true;
-    let reply = json!({ "report": report, "verdict": verdict, "engineSilent": silent });
+    let compared = history::comparisons(&report, &before);
+    let reply = json!({
+        "report": report, "verdict": verdict, "engineSilent": silent, "compared": compared,
+    });
     Ok(with_saved(reply, saved))
 }
 
@@ -775,6 +783,11 @@ mod tests {
                 fault["status_text"] = json!(["?"]);
             }
         }
+        for comparison in list_mut(&mut data, "/compared") {
+            for module in list_mut(comparison, "/modules") {
+                module["name"] = json!("?");
+            }
+        }
         for list in ["/signals", "/missing"] {
             for value in list_mut(&mut data, list) {
                 value["label"] = json!("?");
@@ -793,7 +806,11 @@ mod tests {
             read_faults(&request, &out.0, &mut |_| true).unwrap(),
             read_versions(&request, true, &out.0, &mut |_| true).unwrap(),
             read_pids(&request, Ok(&out.0)).unwrap(),
+            // the second software read holds a comparison with the first
+            read_versions(&request, true, &out.0, &mut |_| true).unwrap(),
         ];
+        assert_eq!(reads[3]["compared"][0]["counts"]["changed"], Value::Null);
+        assert!(reads[3]["compared"][0]["counts"]["same"].as_u64() > Some(0));
         for read in reads {
             let blank = unworded(read.clone());
             assert_ne!(blank, read);

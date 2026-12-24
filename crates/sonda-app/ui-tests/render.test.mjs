@@ -6,7 +6,7 @@ import { loadUi } from "./load.mjs";
 const FILES = [
   "strings.js", "settings.js", "render.js", "tip.js", "trace.js", "library.js", "faults.js",
   "print.js", "live.js", "panels.js", "pulls.js", "drops.js", "accel.js", "picture.js",
-  "recording.js",
+  "recording.js", "versions.js",
 ];
 const ui = loadUi(FILES);
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -1506,4 +1506,51 @@ test("a dotted line has a point on every reading, another only on the lone ones"
   // the commanded line of a value has only its lone samples too
   const asked = ui("chartSeries")([{ setpoint: [1] }], colors)[2];
   assert.deepEqual(plain(asked.points.filter({ data: [[], [], values] }, 2)), [3]);
+});
+
+test("a software comparison says its counts, states and differing fields", () => {
+  const t = ui("STRINGS").hr.versions.compare;
+  const field = (kind, label, before, now, unit = null) => ({ kind, label, before, now, unit });
+  const comparison = {
+    time: "2026-12-21T10:02:11",
+    counts: { changed: 1, silent: 1, same: 9 },
+    modules: [
+      { address: 18, name: "DME/DDE (motor)", state: "changed", fields: [
+        field("date", null, "2023-04-24", "2026-02-24"),
+        field("unit", "SWFL 00003A61", null, "001.000.004", "new"),
+        field("unit", "BTLD 00001B22", "002.000.001", null, "removed"),
+        field("cvn", null, "5E0A71C2", "A91B33F0"),
+      ] },
+      { address: 24, name: "EGS (mjenjač)", state: "same", fields: [] },
+      { address: 41, name: "DSC (kočnice/stabilnost)", state: "silent", fields: [] },
+    ],
+  };
+  // a state no module is in is told as zero, in the fixed order
+  assert.equal(
+    ui("comparedCounts")(t, comparison.counts, "hr"),
+    "Promijenjeno: 1 · Novi moduli: 0 · Bez odgovora: 1 · Bez promjene: 9",
+  );
+  const told = plain(ui("comparedGroups")(t, comparison, "hr"));
+  assert.deepEqual(told.same, ["EGS (mjenjač)"]);
+  assert.deepEqual(told.groups.map((group) => [group.word, group.mark]), [
+    ["Promijenjeno", "caution"], ["Bez odgovora", "hollow"],
+  ]);
+  const day = (iso) => ui("dayText")(iso, "hr");
+  const [was, is] = [day("2023-04-24"), day("2026-02-24")];
+  assert.deepEqual(told.groups[0].fields, [
+    { label: "Zadnje programiranje", before: was, now: is, note: null },
+    { label: "SWFL 00003A61", before: "–", now: "001.000.004", note: "nova jedinica" },
+    { label: "BTLD 00001B22", before: "002.000.001", now: "–", note: "uklonjena jedinica" },
+    { label: "CVN", before: "5E0A71C2", now: "A91B33F0", note: null },
+  ]);
+  assert.equal(ui("comparedDay")(comparison.time, "hr"), day("2026-12-21"));
+  // two reads of one day are told apart by the hour, another day needs none
+  const read = (time) => ({ time });
+  const data = {
+    compared: [read("2026-12-24T09:15:00"), read("2026-12-21T10:02:11")],
+    report: read("2026-12-24T18:40:00"),
+  };
+  assert.deepEqual(plain(ui("comparedTimes")(data, "hr")), [
+    `${day("2026-12-24")} 09:15`, day("2026-12-21"), `${day("2026-12-24")} 18:40`,
+  ]);
 });

@@ -29,6 +29,9 @@ const MOD = IS_MAC ? "\u2318" : "Ctrl+";
 
 const state = {
   view: "check",
+  // The Software screen: the read as it is ("now") or against an earlier one
+  // ("diff"), and which of the earlier reads, newest first.
+  compare: { view: "now", before: 0 },
   busy: false,
   busyAction: null,
   busyView: null,
@@ -408,11 +411,38 @@ function showView(view) {
       showView(view);
     },
     redraw: () => showView(view),
+    compare: compareActions(view),
     retry: () => saveAgain(view, "save_again"),
     saveAs: () => saveAgain(view, "save_elsewhere"),
     print: PRINTED_VIEWS.includes(view) ? printReport : null,
   };
   showResult([...bar, ...RENDERERS[view](t[view], data, t, actions)]);
+}
+
+// Which of the two views of a software read is shown and which earlier read it is
+// compared with, and how to change either. Focus goes back to what was used.
+function compareActions(view) {
+  const shown = state.compare;
+  const set = (change, focusId) => {
+    state.compare = { ...shown, ...change };
+    showView(view);
+    const focus = byId(focusId);
+    if (focus) focus.focus();
+  };
+  return {
+    view: shown.view, before: shown.before,
+    narrow: Boolean(narrowQuery && narrowQuery.matches),
+    show: (which) => set({ view: which }, COMPARE_IDS[which]),
+    choose: (before) => set({ before }, COMPARE_IDS.before),
+  };
+}
+
+// The comparison is laid out for the width of the window, so it is drawn anew
+// when the window turns narrow or wide.
+if (narrowQuery) {
+  narrowQuery.addEventListener("change", () => {
+    if (state.view === "versions" && state.compare.view === "diff") showView("versions");
+  });
 }
 
 // What is open and closed in the fault list, kept with the read it belongs to, and
@@ -492,6 +522,8 @@ function finishRun(view, action, generation, data, error) {
     setConnection(error ? { ...newConnection(), state: "failed" } : connectionFrom(data));
     if (!error) takeCar(data.car);
   }
+  // a new software read is compared with the read before it
+  if (!error && view === "versions") state.compare = { ...state.compare, before: 0 };
   if (!error) state.results[view] = data;
   else if (isCheck) state.results[view] = null;
   else delete state.results[view];
@@ -1208,10 +1240,11 @@ async function rewordAll() {
   for (let view = otherLanguageRead(); view; view = otherLanguageRead()) {
     const data = state.results[view];
     const asked = request();
-    const { report, signals, missing } = data;
+    const { report, signals, missing, compared } = data;
+    const said = { report, signals, missing, compared };
     let worded = null;
     try {
-      worded = await invoke("reword", { request: asked, data: { report, signals, missing } });
+      worded = await invoke("reword", { request: asked, data: said });
     } catch {
       refused = true;
       break;
@@ -1296,7 +1329,8 @@ function printReport() {
   // an open menu would lie over the page
   setMenu(false);
   for (const old of document.querySelectorAll(`.${PRINT_CLASS}`)) old.remove();
-  const about = { conn: state.conn, version: state.version, sim: printedSim() };
+  const before = state.compare.before;
+  const about = { conn: state.conn, version: state.version, sim: printedSim(), before };
   document.body.append(printSheet(strings(), state.results, about));
   const bridge = window.__TAURI__ && window.__TAURI__.core;
   if (!bridge) return window.print();
